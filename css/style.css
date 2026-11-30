@@ -2095,6 +2095,29 @@ body::after {
   overflow: visible;        /* 배지가 버튼 바깥으로 튀어나올 수 있도록 */
 }
 
+.has-location-guide > .group-select-wrap {
+  min-height: calc(100% - 44px);
+}
+
+.location-guide-button {
+  display: block;
+  min-height: 36px;
+  margin: 0 auto 8px;
+  padding: 4px 12px;
+  border: 1px solid var(--hotel-bronze);
+  border-radius: var(--radius-btn);
+  background: linear-gradient(155deg, #355278, #192d49);
+  color: var(--hotel-title);
+  box-shadow: var(--hotel-small-edge);
+  font: inherit;
+  cursor: pointer;
+}
+
+.location-guide-detail {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .group-layout-two {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

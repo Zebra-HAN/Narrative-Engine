@@ -2566,6 +2566,22 @@ sg.cards.forEach((card, cIdx) => {
   html += '</div>';
 
   page.innerHTML = html;
+  const category = getSubInfo(subId);
+  if (category?.guide) {
+    const guide = category.guide;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'location-guide-button pressable';
+    button.textContent = guide.label;
+    button.addEventListener('click', () => openLocationInfo({
+      item: { label: guide.label, img: category.img },
+      description: guide.description,
+      detail: guide.detail,
+      isGuide: true,
+    }));
+    page.classList.add('has-location-guide');
+    page.prepend(button);
+  }
   area.appendChild(page);
 
  setupGroupButtonActions(page);
@@ -3429,6 +3445,7 @@ function openLocationInfo(context) {
   body.replaceChildren();
   const content = document.createElement('div');
   content.className = 'location-info-detail';
+  if (context.isGuide) content.classList.add('location-guide-detail');
   if (context.isTitleCard && detail?.trim()) content.classList.add('detail-idea-block');
   content.textContent = detail;
   if (!context.isTitleCard || detail?.trim()) body.appendChild(content);
@@ -5557,13 +5574,15 @@ function initCardMinimap() {
     const name = document.createElement('span');
     name.className = 'card-minimap-label';
     name.textContent = label;
+    element.append(name);
+    if (count === undefined) return;
     const separator = document.createElement('span');
     separator.className = 'card-minimap-separator';
     separator.textContent = ' — ';
     const total = document.createElement('span');
     total.className = 'card-minimap-total';
     total.textContent = String(count);
-    element.append(name, separator, total);
+    element.append(separator, total);
   }
   function show(preview = false) {
     if (!overlay.hidden) return;
@@ -5572,6 +5591,7 @@ function initCardMinimap() {
     if (!page) return;
     if (isExtraMenuOpen()) closeExtraMenu({ instant: true });
     const cards = page.minimapCards || [];
+    const hideCardTotals = CARD_DATA[currentSubId]?.hideCardTotals;
     const outline = buildCardMinimapGroups(cards);
     const renderedCards = page.querySelectorAll('.data-card');
     const renderedItems = page.querySelectorAll('.card-section-header, .data-card');
@@ -5587,7 +5607,8 @@ function initCardMinimap() {
     const groupShortcut = document.createElement('button');
     groupShortcut.type = 'button';
     groupShortcut.className = 'card-minimap-group pressable';
-    setOutlineLabel(groupShortcut, page.minimapGroup?.label || getSubInfo(currentSubId)?.label || '카드', cards.filter(card => !isSectionItem(card)).length);
+    setOutlineLabel(groupShortcut, page.minimapGroup?.label || getSubInfo(currentSubId)?.label || '카드',
+      hideCardTotals ? undefined : cards.filter(card => !isSectionItem(card)).length);
     groupShortcut.addEventListener('click', () => {
       hide(true, false, () => scrollToPosition(page, 0));
     });
@@ -5602,7 +5623,8 @@ function initCardMinimap() {
       const heading = document.createElement('summary');
       heading.classList.add('pressable');
       heading.dataset.sound = 'softTouch5';
-      setOutlineLabel(heading, `${sectionIndex + 1}. ${group.label}`, group.cards.length);
+      setOutlineLabel(heading, hideCardTotals ? group.label : `${sectionIndex + 1}. ${group.label}`,
+        hideCardTotals ? undefined : group.cards.length);
       const badge = document.createElement('span');
       badge.className = 'card-minimap-count';
       badge.hidden = true;
@@ -5891,10 +5913,12 @@ function createPageTitleCard(group, subId, preparedAssets = null, groupCount = C
   const hint = document.createElement('span');
   hint.className = 'page-title-hint';
   hint.textContent = '터치하여 상세 정보 보기';
-  const count = document.createElement('span');
-  count.className = 'page-title-count';
-  count.textContent = String((group.cards || []).filter(card => !isSectionItem(card)).length);
-  footer.appendChild(count);
+  if (!CARD_DATA[subId]?.hideCardTotals) {
+    const count = document.createElement('span');
+    count.className = 'page-title-count';
+    count.textContent = String((group.cards || []).filter(card => !isSectionItem(card)).length);
+    footer.appendChild(count);
+  }
   frame.append(hint, media, copy, footer);
   const assets = preparedAssets || getPreparedTitleAssets(group);
   if (assets) mountAssets(assets);
