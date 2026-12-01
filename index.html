@@ -64,7 +64,7 @@
     <button class="home-link pressable" id="btn-idea-mine" data-sound="walkClick"><span class="home-menu-label">아이디어 광산</span></button>
     <button class="home-link pressable" id="btn-create" data-sound="card" onclick="goToCreate()"><span class="home-menu-label">창작 여행</span></button>
   </div>
-  <p class="home-version">v26.1201.1818</p>
+  <p class="home-version">v26.1201.1912</p>
 </div>
 
 
@@ -443,6 +443,7 @@
   <div class="detail-overlay" id="detail-overlay" onclick="closeDetailSheet(event)">
     <div class="popup-swipe-frame">
       <div class="detail-sheet">
+        <button type="button" class="detail-state-action pressable" onclick="activateDetailStateAction(event)" hidden disabled></button>
         <button type="button" class="detail-close pressable" onclick="closeDetailSheet(null, true)" aria-label="상세정보 창 닫기">
           <img class="close-icon" src="images/core/buttons/cancel.webp" alt="" aria-hidden="true" draggable="false">
         </button>

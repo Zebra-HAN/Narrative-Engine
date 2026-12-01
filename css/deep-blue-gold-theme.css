@@ -861,14 +861,26 @@
 /* Keep the corner seal fixed while only the detail content scrolls. */
 .detail-sheet { overflow: visible; }
 .detail-content { height: 100%; box-sizing: border-box; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #8fa7b6 transparent; }
-.detail-sheet.card-selected::after, .detail-sheet.card-locked::after {
-  content: ''; position: absolute; z-index: 10;
-  width: clamp(76px, 23vw, 140px); aspect-ratio: 1;
-  left: -12px; top: -20px;
+.detail-state-action {
+  position: absolute;
+  z-index: 10;
+  width: clamp(76px, 23vw, 140px);
+  aspect-ratio: 1;
+  left: -12px;
+  top: -20px;
+  padding: 0;
+  border: 0;
   background: url('../images/core/buttons/check.webp') center / contain no-repeat;
-  pointer-events: none;
+  cursor: pointer;
 }
-.detail-sheet.card-locked::after { background-image: url('../images/core/buttons/lock.webp'); width: clamp(84px, 25vw, 154px); top: -16px; }
+.detail-sheet.card-locked .detail-state-action {
+  background-image: url('../images/core/buttons/lock.webp');
+  width: clamp(84px, 25vw, 154px);
+  top: -16px;
+}
+.detail-state-action:focus-visible { outline: 2px solid var(--hotel-glint); }
+#status-body .status-chip { transition: transform 120ms ease; }
+#status-body .status-chip.status-pan-cancelled { transform: none; }
 .detail-body .detail-idea-block { position: relative; overflow: visible; }
 .detail-body .detail-idea-block.checked::after {
   content: ''; position: absolute; top: 0; right: 0;

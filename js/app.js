@@ -3587,9 +3587,11 @@ function isCardLocked(subId, idx) {
 }
 
 function toggleCurrentCardLock() {
-  if (!focusedCard || !selectedCards[focusedCard.subId]?.has(focusedCard.idx)) return;
+  if (focusedCard) toggleCardLock(focusedCard.subId, focusedCard.idx);
+}
 
-  const { subId, idx } = focusedCard;
+function toggleCardLock(subId, idx) {
+  if (!selectedCards[subId]?.has(idx)) return;
   if (!lockedCards[subId]) lockedCards[subId] = new Set();
   if (lockedCards[subId].has(idx)) {
     lockedCards[subId].delete(idx);
@@ -3598,11 +3600,9 @@ function toggleCurrentCardLock() {
     lockedCards[subId].add(idx);
   }
 
-  const cardEl = getFocusedCardElement();
-  if (cardEl) cardEl.classList.toggle('locked', isCardLocked(subId, idx));
-  refreshCardInfo();
+  _syncCardSelectedDOM(subId, idx);
+  if (focusedCard?.subId === subId && focusedCard.idx === idx) refreshCardInfo();
   syncDetailDescSelection(subId, idx);
-  syncDetailCardState(subId, idx);
   // Synchronize the existing disabled presentation without changing any choices.
   document.querySelectorAll('#detail-body button[onclick]').forEach(button => {
     const action = button.getAttribute('onclick');
@@ -3611,6 +3611,7 @@ function toggleCurrentCardLock() {
       button.disabled = isCardLocked(subId, idx);
     }
   });
+  refreshStatusIfOpen();
 }
 
 function clearCardDetailSelection(subId, idx, { resetExclusions = false } = {}) {
@@ -3669,14 +3670,7 @@ function toggleCardSelect(subId, idx) {
     selectCardWithDefaults(subId, idx);
   }
 
-  // 카드 UI 업데이트
-  const page = document.getElementById('page-' + subId);
-  if (page) {
-    const cardEl = page.querySelector(`.data-card[onclick*="cardClick('${subId}', ${idx})"]`);
-    if (cardEl) {
-      cardEl.classList.toggle('selected', selectedCards[subId].has(idx));
-    }
-  }
+  _syncCardSelectedDOM(subId, idx);
 
   // 서브메뉴 배지 업데이트
   renderSubnav(currentNav, false);
@@ -3862,8 +3856,30 @@ divEl.style.display = 'none';
 function syncDetailCardState(subId, idx) {
   const sheet = document.querySelector('.detail-sheet');
   if (sheet.dataset.cardKey !== `${subId}__${idx}`) return;
-  sheet.classList.toggle('card-locked', isCardLocked(subId, idx));
-  sheet.classList.toggle('card-selected', Boolean(selectedCards[subId]?.has(idx)));
+  const locked = isCardLocked(subId, idx);
+  const selected = Boolean(selectedCards[subId]?.has(idx));
+  sheet.classList.toggle('card-locked', locked);
+  sheet.classList.toggle('card-selected', selected);
+  const button = sheet.querySelector('.detail-state-action');
+  button.hidden = button.disabled = !selected;
+  button.setAttribute('aria-label', locked ? '카드 잠금 해제' : '카드 선택 해제');
+}
+
+function activateDetailStateAction(event) {
+  event.stopPropagation();
+  const sheet = event.currentTarget.closest('.detail-sheet');
+  const key = sheet.dataset.cardKey;
+  if (!key) return;
+  const [subId, rawIdx] = key.split('__');
+  const idx = Number(rawIdx);
+  if (!selectedCards[subId]?.has(idx)) return;
+  if (isCardLocked(subId, idx)) {
+    toggleCardLock(subId, idx);
+  } else {
+    const hadFocus = document.activeElement === event.currentTarget;
+    toggleCardSelect(subId, idx);
+    if (hadFocus) sheet.querySelector('.detail-close').focus({ preventScroll: true });
+  }
 }
 
 function showDetailOverlay(openingSound = 'touchNew1') {
@@ -3871,6 +3887,8 @@ function showDetailOverlay(openingSound = 'touchNew1') {
   const key = sheet.dataset.cardKey;
   sheet.classList.toggle('detail-modern', Boolean(key) || document.getElementById('detail-desc').classList.contains('detail-static-desc'));
   sheet.classList.remove('card-locked', 'card-selected');
+  const stateAction = sheet.querySelector('.detail-state-action');
+  stateAction.hidden = stateAction.disabled = true;
   if (key) { const [subId, idx] = key.split('__'); syncDetailCardState(subId, Number(idx)); }
   const content = document.getElementById('detail-content');
   const behavior = content.style.scrollBehavior;
@@ -4074,6 +4092,7 @@ function _syncCardSelectedDOM(subId, globalIdx) {
   if (cardEl) {
     cardEl.classList.remove('card-deal');
     cardEl.classList.toggle('selected', Boolean(selectedCards[subId]?.has(globalIdx)));
+    cardEl.classList.toggle('locked', isCardLocked(subId, globalIdx));
   }
    
   if (focusedCard && focusedCard.subId === subId && focusedCard.idx === globalIdx) {
@@ -4137,19 +4156,26 @@ function restoreStatusAfterDetail() {
 let statusCardPointer = null;
 statusBody.addEventListener('pointerdown', event => {
   if (!event.isPrimary) {
-    if (statusCardPointer) statusCardPointer.moved = true;
+    cancelStatusCardPress();
     return;
   }
+  event.target.closest('.status-chip')?.classList.remove('status-pan-cancelled');
   statusCardPointer = {
     id: event.pointerId, x: event.clientX, y: event.clientY,
-    scrollTop: statusBody.scrollTop, moved: false
+    scrollTop: statusBody.scrollTop, moved: false, chip: event.target.closest('.status-chip')
   };
 }, { passive: true });
+function cancelStatusCardPress() {
+  if (!statusCardPointer) return;
+  statusCardPointer.moved = true;
+  statusCardPointer.chip?.classList.remove('is-pressing');
+  statusCardPointer.chip?.classList.add('status-pan-cancelled');
+}
 function trackStatusCardPointer(event) {
   if (statusCardPointer?.id !== event.pointerId) return;
   if (event.type === 'pointercancel'
       || Math.hypot(event.clientX - statusCardPointer.x, event.clientY - statusCardPointer.y) > 8) {
-    statusCardPointer.moved = true;
+    cancelStatusCardPress();
   }
 }
 for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
@@ -4275,7 +4301,7 @@ function renderStatusContent() {
             ? `<div class="status-chip-extra">${detailHtml}${subImageHtml}</div>`
             : '';
           itemsHtml += `<div class="status-chip-wrap">
-            <div class="status-chip" role="button" tabindex="0" aria-haspopup="dialog"
+            <div class="status-chip pressable" role="button" tabindex="0" aria-haspopup="dialog"
                  aria-label="${escapeHtml(card.name)} 상세 정보" data-status-card-sub="${escapeHtml(sub.id)}" data-status-card-index="${globalIdx}">
               ${metaHtml}
               ${chipImgHtml}
@@ -4337,6 +4363,7 @@ function createStatusExportClone() {
   clone.removeAttribute('style');
   clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
   clone.querySelectorAll('[data-status-card-index]').forEach(chip => {
+    chip.classList.remove('pressable', 'is-pressing', 'status-pan-cancelled');
     for (const attribute of ['role', 'tabindex', 'aria-haspopup', 'aria-label', 'data-status-card-sub', 'data-status-card-index']) {
       chip.removeAttribute(attribute);
     }
