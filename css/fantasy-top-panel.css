@@ -2,7 +2,8 @@
   --hud-safe-top: calc(env(safe-area-inset-top, 0px) + 5px);
   --hud-height: clamp(106px, 32vw, 140px);
   --hud-tab-height: 13px;
-  --top-chrome-height: calc(var(--hud-safe-top) + var(--hud-height) + var(--hud-tab-height));
+  --hud-expanded-height: calc(var(--hud-safe-top) + var(--hud-height) + var(--hud-tab-height));
+  --top-chrome-height: var(--hud-expanded-height);
 }
 #screen-create.creative-hud-collapsed {
   --top-chrome-height: calc(var(--hud-safe-top) + 24px);
@@ -15,9 +16,10 @@
   position: absolute;
   z-index: 21;
   inset: 0 5px auto;
-  height: var(--top-chrome-height);
+  height: var(--hud-expanded-height);
   touch-action: none;
-  transition: height 190ms ease-out;
+  transform: translateY(calc(var(--top-chrome-height) - var(--hud-expanded-height)));
+  transition: transform 190ms ease-out;
   font-family: 'Noto Sans KR', sans-serif;
 }
 #screen-create:not(.active) .creative-hud { visibility: hidden; }
@@ -38,7 +40,7 @@
     radial-gradient(ellipse at 50% 0%, #144968 0%, #0a2436 63%, #080f19) padding-box,
     var(--hud-gold) border-box;
   box-shadow: inset 0 0 0 1px #fcda8a80, inset 0 -3px #0006, 0 3px 6px #0009;
-  transition: transform 190ms ease-out, opacity 160ms ease-out, visibility 190ms;
+  transition: opacity 160ms ease-out, visibility 190ms;
 }
 .creative-hud-frame::before {
   content: '';
@@ -194,6 +196,7 @@
   overflow: hidden;
 }
 .creative-hud-value:not(:disabled) { pointer-events: auto; cursor: pointer; }
+.creative-hud-value { -webkit-tap-highlight-color: transparent; transition: transform 120ms ease; }
 .creative-hud-value > span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -262,13 +265,12 @@
 .creative-hud-collapsed .creative-hud-frame {
   visibility: hidden;
   opacity: 0;
-  transform: translateY(calc(-100% - var(--hud-safe-top)));
 }
 .creative-hud-collapsed .creative-hud-toggle .panel-toggle-chevron {
   transform: translateY(-2px) rotate(135deg);
 }
 @media (prefers-reduced-motion: reduce) {
-  .creative-hud, .creative-hud-frame { transition: none; }
+  .creative-hud, .creative-hud-frame, .creative-hud-value { transition: none; }
 }
 
 /* 카드에 부착되는 정보 패널이다. 스크롤 페이지 안에 절대 위치로 배치되므로

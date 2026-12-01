@@ -1344,6 +1344,7 @@ const CREATIVE_HUD_SLOTS = [
 ];
 
 const creativeHudValues = new Map();
+let creativeHudDetailTrigger = null;
 
 function initCreativeHud() {
   const screen = document.getElementById('screen-create');
@@ -1361,7 +1362,7 @@ function initCreativeHud() {
         <span class="creative-hud-slot-icon" aria-hidden="true">${renderIcon(sub?.icon || entry.icon, sub?.img, 'creative-hud-icon-img')}</span>
         <span>${escapeHtml(label)}</span>
       </div>
-      <button class="creative-hud-value" type="button" disabled><span></span></button>
+      <button class="creative-hud-value pressable" type="button" aria-haspopup="dialog" disabled><span></span></button>
       <span class="creative-hud-badge" hidden></span>`;
     slots.appendChild(slot);
     if (!entry.id) continue;
@@ -1369,8 +1370,16 @@ function initCreativeHud() {
     const value = slot.querySelector('.creative-hud-value');
     const title = value.firstElementChild;
     const badge = slot.querySelector('.creative-hud-badge');
-    value.addEventListener('click', () => showAppNotice(title.textContent));
-    creativeHudValues.set(entry.id, { label, value, title, badge });
+    const state = { label, value, title, badge, idx: null };
+    creativeHudValues.set(entry.id, state);
+    value.addEventListener('click', () => {
+      const { idx } = state;
+      const card = getCardByGlobalIdx(entry.id, idx);
+      if (!card || !selectedCards[entry.id]?.has(idx)) return;
+      creativeHudDetailTrigger = value;
+      openDetailSheet('card', 'softTouch1', { ...card, subId: entry.id, idx });
+      document.querySelector('.detail-close').focus({ preventScroll: true });
+    });
   }
   const isCollapsed = () => screen.classList.contains('creative-hud-collapsed');
   toggle.addEventListener('click', () => setCreativeHudCollapsed(!isCollapsed()));
@@ -1378,7 +1387,7 @@ function initCreativeHud() {
     getDirection(target, y) {
       if (hud.contains(target)) return isCollapsed() ? 1 : -1;
       if (!isCollapsed() || !target.closest('#center-area')) return 0;
-      const expandedBottom = frame.offsetHeight + hud.getBoundingClientRect().top
+      const expandedBottom = frame.offsetHeight + screen.getBoundingClientRect().top
         + frame.offsetTop + parseFloat(getComputedStyle(screen).getPropertyValue('--hud-tab-height'));
       return y < expandedBottom ? 1 : 0;
     },
@@ -1493,12 +1502,17 @@ function initPanelEdgeGestures(screen, { getDirection, onGesture }) {
 }
 
 function updateCreativeHud() {
-  for (const [subId, { label, value, title, badge }] of creativeHudValues) {
+  for (const [subId, state] of creativeHudValues) {
+    const { label, value, title, badge } = state;
     const selected = selectedCards[subId];
     let latestTitle = '';
+    state.idx = null;
     for (const index of selected || []) {
       const card = getCardByGlobalIdx(subId, index);
-      if (card?.name) latestTitle = card.name;
+      if (card?.name) {
+        latestTitle = card.name;
+        state.idx = index;
+      }
     }
     const count = selected?.size ?? 0;
     if (title.textContent !== latestTitle) {
@@ -3984,6 +3998,12 @@ function closeDetailSheet(e, silent = false) {
   }
   document.getElementById('detail-overlay').classList.remove('active');
   restoreStatusAfterDetail();
+  if (creativeHudDetailTrigger) {
+    const trigger = creativeHudDetailTrigger;
+    creativeHudDetailTrigger = null;
+    const fallback = document.getElementById('creative-hud-toggle');
+    (trigger.disabled || trigger.closest('[inert]') ? fallback : trigger).focus({ preventScroll: true });
+  }
 }
 
 
@@ -4068,7 +4088,7 @@ statusBody.addEventListener('keydown', event => {
   if (!event.repeat) openStatusCardDetail(event.target);
 });
 detailOverlay.addEventListener('keydown', event => {
-  if (!statusDetailOrigin) return;
+  if (!statusDetailOrigin && !creativeHudDetailTrigger) return;
   if (event.key === 'Escape') {
     event.preventDefault();
     closeDetailSheet();
