@@ -1622,7 +1622,9 @@ function fitGroupTitles(banners) {
   banners.forEach(banner => {
     const text = banner.querySelector('.group-title-text');
     if (!text || !banner.clientWidth || !banner.clientHeight) return;
-    const key = titleFitKey(banner, text, true);
+    const description = banner.querySelector('.group-title-description');
+    const descriptionSpace = description ? description.offsetHeight + 7 : 0;
+    const key = `${titleFitKey(banner, text, true)}|${descriptionSpace}`;
     if (groupTitleFitCache.get(banner) === key) return;
     const result = groupTitleFitResults.get(key);
     if (result) {
@@ -1632,7 +1634,7 @@ function fitGroupTitles(banners) {
     const style = getComputedStyle(banner);
     jobs.push({ banner, text, key,
       width: banner.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
-      height: banner.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - 4 });
+      height: banner.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - (description ? descriptionSpace : 4) });
   });
   reused.forEach(({ banner, text, key, result }) => {
     text.style.fontSize = result.fontSize;
@@ -2385,9 +2387,13 @@ function getGroupLayoutClass(count) {
   return 'group-layout-list';
 }
 
-function renderGroupTitle(group) {
-  return `<span class="group-title-banner" title="${escapeHtml(group.label)}">
+function renderGroupTitle(group, descriptionId) {
+  const description = group.buttonDescription?.trim();
+  const tooltip = description ? `${group.label} — ${description}` : group.label;
+  return `<span class="group-title-banner${description ? ' has-description' : ''}" title="${escapeHtml(tooltip)}">
     <span class="group-title-text">${escapeHtml(group.label)}</span>
+    ${description ? `<span class="group-title-divider" aria-hidden="true"></span>
+      <span class="group-title-description" id="${descriptionId}">${escapeHtml(description)}</span>` : ''}
   </span>`;
 }
 
@@ -2529,6 +2535,7 @@ function showGroupPage(subId, animate = true, backgroundPrepared = false) {
     // delay makes re-entry (including the same category and swipe-back) replay
     // only the reveal animation without touching selection/UI state.
     const delay = `style="animation-delay:${getGroupRevealDelayMs(i, data.groups.length)}ms"`;
+    const descriptionId = `${page.id}-description-${i}`;
 
     // 배지 카운트 — subgroups 있으면 하위 모든 카드, 없으면 직속 카드
     let grpCount = 0;
@@ -2553,12 +2560,13 @@ sg.cards.forEach((card, cIdx) => {
         class="group-select-btn pressable"
         ${delay}
         aria-label="${escapeHtml(grp.label)}"
+        ${grp.buttonDescription?.trim() ? `aria-describedby="${descriptionId}"` : ''}
         data-group-action="${grp.subgroups ? 'subgroups' : 'cards'}"
         data-sub-id="${subId}"
         data-group-idx="${i}"
       >
         <span class="group-btn-icon">${renderIcon(grp.icon, grp.img, 'group-btn-img')}</span>
-        ${renderGroupTitle(grp)}
+        ${renderGroupTitle(grp, descriptionId)}
         ${grpCount > 0 ? `<div class="group-badge">${grpCount}</div>` : ''}
       </button>
     `;
@@ -2624,7 +2632,8 @@ function showSubgroupPage(subId, groupIdx, backgroundPrepared = false) {
       if (selectedCards[subId]?.has(getSubgroupCardGlobalIdx(groupIdx, sgIdx, cIdx))) sgCount++;
     });
 
-     const delay = `style="animation-delay:${getGroupRevealDelayMs(sgIdx, grp.subgroups.length)}ms"`;
+    const delay = `style="animation-delay:${getGroupRevealDelayMs(sgIdx, grp.subgroups.length)}ms"`;
+    const descriptionId = `${page.id}-description-${sgIdx}`;
      
     html += `
       <button
@@ -2632,13 +2641,14 @@ function showSubgroupPage(subId, groupIdx, backgroundPrepared = false) {
         class="group-select-btn pressable"
         ${delay}
         aria-label="${escapeHtml(sg.label)}"
+        ${sg.buttonDescription?.trim() ? `aria-describedby="${descriptionId}"` : ''}
         data-group-action="subgroup-cards"
         data-sub-id="${subId}"
         data-group-idx="${groupIdx}"
         data-subgroup-idx="${sgIdx}"
       >
         <span class="group-btn-icon">${renderIcon(sg.icon, sg.img, 'group-btn-img')}</span>
-        ${renderGroupTitle(sg)}
+        ${renderGroupTitle(sg, descriptionId)}
         ${sgCount > 0 ? `<div class="group-badge">${sgCount}</div>` : ''}
       </button>
     `;

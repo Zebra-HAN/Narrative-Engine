@@ -2465,6 +2465,55 @@ body::after {
   text-shadow: 0 1px 0 rgba(255, 255, 245, .8);
 }
 
+.group-title-banner.has-description {
+  bottom: calc(-1 * var(--group-title-outset) - 2px);
+  width: min(98%, calc(var(--group-title-width) + 20%));
+  max-width: 370px;
+  height: calc(var(--group-title-height) + 35px);
+  padding: 4px 5px;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.has-description > .group-title-text {
+  font-size: calc(var(--group-title-font) - 1px);
+}
+
+.group-title-divider {
+  position: relative;
+  flex: 0 0 1px;
+  width: 76%;
+  background: linear-gradient(90deg, transparent, var(--group-metal-mid), transparent);
+}
+
+.group-title-divider::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--group-metal-mid);
+}
+
+.group-title-description {
+  position: relative;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  flex-shrink: 0;
+  width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--group-metal-shade);
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+}
+
 @keyframes groupBtnSlideFromRight {
   from { transform: translate3d(72px, 0, 0); }
   to   { transform: translate3d(0, 0, 0); }

@@ -1,8 +1,8 @@
 // 서사 유형 원본의 제목과 설명. 섹션 안의 카드 순서는 원본과 동일합니다.
 const NARRATIVE_TYPE_CARDS = {
   groups: [
-    { id: "central", label: "중심 서사", icon: "📖", layoutType: "2", subgroups: [
-      { id: "goals", label: "목표 · 도전 · 성취",
+    { id: "central", label: "중심 서사", buttonDescription: "목표와 모험으로 이야기의 줄기를 잡습니다.", icon: "📖", layoutType: "2", subgroups: [
+      { id: "goals", label: "목표 · 도전 · 성취", buttonDescription: "보물 쟁탈과 경쟁, 사명 완수와 계승으로 인물의 목표를 정합니다.",
         description: "무언가를 이루거나, 얻거나, 뛰어넘는 이야기.", cards: [
           { type: "section", label: "추구·획득" },
           { name: "전설의 보물 탐색", desc: "존재조차 불확실한 보물을 찾아 미지의 세계로 떠나 위험과 경쟁자를 돌파한다." },
@@ -69,7 +69,7 @@ const NARRATIVE_TYPE_CARDS = {
           { name: "육성자의 성장", desc: "가르치는 인물이 제자들의 실패와 성공을 통해 자신도 성장한다." },
           { name: "계승의 종결과 새로운 시작", desc: "더는 적합하지 않은 전통과 사명의 굴레를 끝내고 새로운 미래를 연다." },
       ] },
-      { id: "adventure", label: "모험 · 탐색 · 귀환",
+      { id: "adventure", label: "모험 · 탐색 · 귀환", buttonDescription: "미지의 땅을 탐험하거나 진실을 찾아 귀환하는 여정을 고릅니다.",
         description: "미지의 세계로 나아가거나, 무언가를 찾아 돌아오는 이야기.", cards: [
           { type: "section", label: "모험·여정" },
           { name: "영웅의 대모험", desc: "익숙한 세계를 떠나 동료와 적을 만나고 시련을 겪으며 거대한 사명을 완수한다." },
@@ -136,7 +136,7 @@ const NARRATIVE_TYPE_CARDS = {
           { name: "회복 불가능한 것과의 화해", desc: "되찾을 수 없는 상실을 복구하려 애쓰던 인물이 과거를 돌려놓는 대신 상실을 받아들이고 새로운 삶을 시작한다." },
           { name: "무너진 세계의 재생", desc: "멸망 이후 살아남은 사람들이 파괴된 문명과 질서를 다시 세우며 과거의 잘못을 반복하지 않는 사회를 모색한다." },
       ] },
-      { id: "crisis", label: "위기 · 생존 · 대결",
+      { id: "crisis", label: "위기 · 생존 · 대결", buttonDescription: "재난과 탈출, 대결과 구출로 위기의 중심 사건을 정합니다.",
         description: "위협에 맞서 싸우거나, 살아남거나, 벗어나는 이야기.", cards: [
           { type: "section", label: "생존·재난" },
           { name: "고립된 개인의 생존", desc: "문명과 단절된 장소에 홀로 남겨진 인물이 제한된 자원과 환경을 활용해 구조 또는 자력 탈출을 시도한다." },
@@ -223,7 +223,7 @@ const NARRATIVE_TYPE_CARDS = {
           { name: "구원할 수 없는 세계", desc: "반복되는 실패와 상실 속에서 구원의 한계를 받아들이고 지킬 수 있는 것을 선택한다." },
           { name: "구원의 대가", desc: "누군가를 구할 때마다 큰 대가가 발생해 구원을 계속할 것인지 갈등한다." },
       ] },
-      { id: "community", label: "관계 · 사회 · 공동체",
+      { id: "community", label: "관계 · 사회 · 공동체", buttonDescription: "사랑과 가족, 동료부터 공동체 운영까지 관계에서 이야기를 시작합니다.",
         description: "사람들과 관계를 맺고, 함께 살아가며, 사회를 변화시키는 이야기.", cards: [
           { type: "section", label: "사랑·연애" },
           { name: "첫사랑의 성취", desc: "서로에게 끌리지만 감정을 표현하지 못하던 두 사람이 오해와 두려움을 넘어 사랑을 확인한다." },
@@ -327,7 +327,7 @@ const NARRATIVE_TYPE_CARDS = {
           { name: "운영자의 세대교체", desc: "오랫동안 조직을 이끌던 인물이 새로운 운영자에게 권한을 넘기는 과정에서 방식과 신념의 충돌을 겪는다." },
           { name: "붕괴한 경제의 재건", desc: "거래와 생산이 멈춘 지역에서 주인공이 공급망과 신뢰를 다시 연결해 생활 경제를 회복시킨다." },
       ] },
-      { id: "identity", label: "일상 · 사건 · 자아",
+      { id: "identity", label: "일상 · 사건 · 자아", buttonDescription: "작은 가게의 일상부터 소동과 범죄, 정체성 탐구까지 살펴봅니다.",
         description: "일상과 특별한 사건, 인물의 삶과 정체성을 다루는 이야기.", cards: [
           { type: "section", label: "일상·생활" },
           { name: "평범한 일상의 성장기", desc: "학교·직장·마을의 반복되는 하루 속에서 작은 도전과 실패를 경험한 주인공이 조금씩 성숙해 간다." },
@@ -398,8 +398,8 @@ const NARRATIVE_TYPE_CARDS = {
           { name: "정체성의 통합", desc: "서로 모순되는 출신·가치관·삶의 모습을 가진 인물이 어느 하나를 버리는 대신 충돌하는 자아를 통합해 새로운 자신이 된다." },
       ] },
     ] },
-    { id: "change", label: "변화 서사", icon: "🔄", layoutType: "2", subgroups: [
-      { id: "growth", label: "성장 · 각성 · 변화",
+    { id: "change", label: "변화 서사", buttonDescription: "성장과 몰락, 회복의 흐름을 고릅니다.", icon: "🔄", layoutType: "2", subgroups: [
+      { id: "growth", label: "성장 · 각성 · 변화", buttonDescription: "미숙함을 극복하거나 새 힘과 정체성을 발견하는 변화를 고릅니다.",
         description: "인물이 새로운 능력이나 가치관을 얻고 달라지는 이야기.", cards: [
           { type: "section", label: "성장·성숙" },
           { name: "미숙한 자의 성장", desc: "세상 물정을 모르고 실수를 반복하던 인물이 여러 실패와 만남을 통해 스스로 판단하고 행동할 수 있는 사람으로 성장한다." },
@@ -452,7 +452,7 @@ const NARRATIVE_TYPE_CARDS = {
           { name: "인간과 비인간의 경계 재인식", desc: "인간만이 감정과 존엄을 가진다고 믿던 인물이 이질적인 존재와 관계를 맺으며 생명의 의미를 다시 정의한다." },
           { name: "자신의 삶에 대한 화해", desc: "자신의 능력과 처지를 부정하던 인물이 바꿀 수 없는 것과 바꿀 수 있는 것을 구분하며 현재의 자신을 받아들인다." },
       ] },
-      { id: "fortune", label: "성공 · 실패 · 운명의 역전",
+      { id: "fortune", label: "성공 · 실패 · 운명의 역전", buttonDescription: "밑바닥에서의 상승과 정상에서의 추락, 재기의 경로를 고릅니다.",
         description: "인물의 지위와 상황이 상승하거나 추락하는 이야기.", cards: [
           { type: "section", label: "상승·성공" },
           { name: "밑바닥에서 정상으로", desc: "가난하거나 무명인 인물이 수많은 경쟁과 시련을 넘어 한 분야의 정상에 오른다." },
@@ -501,7 +501,7 @@ const NARRATIVE_TYPE_CARDS = {
           { name: "재기의 대가와 선택", desc: "과거의 지위로 돌아갈 기회를 얻은 인물이 그 대가로 현재의 소중한 것을 잃을 수 있음을 알고 복귀의 의미를 재평가한다." },
           { name: "과거를 넘어선 새로운 부활", desc: "잃어버린 옛 삶을 그대로 되찾을 수 없음을 깨달은 인물이 이전과 다른 모습으로 더 나은 미래를 만든다." },
       ] },
-      { id: "morality", label: "선악 · 타락 · 구원",
+      { id: "morality", label: "선악 · 타락 · 구원", buttonDescription: "권력에 물들거나 잘못을 뉘우치며 돌아서는 과정을 살펴봅니다.",
         description: "인물의 도덕성과 신념이 무너지거나 회복되는 이야기.", cards: [
           { type: "section", label: "타락·변질" },
           { name: "선인의 악인화", desc: "타인을 돕던 인물이 반복된 배신과 상실을 겪으며 선의를 버리고 자신이 증오하던 악행을 저지르는 존재로 변한다." },
@@ -537,7 +537,7 @@ const NARRATIVE_TYPE_CARDS = {
           { name: "과거의 죄와 새로운 삶의 충돌", desc: "새로운 삶을 살던 인물에게 과거의 죄가 드러나고, 모든 것을 잃을 위험을 감수하며 진실과 책임을 선택한다." },
           { name: "자기희생을 넘어선 갱생", desc: "죽음으로 죗값을 치르려던 인물이 살아서 오랫동안 책임을 지는 것이 더 어려운 속죄임을 깨닫는다." },
       ] },
-      { id: "resilience", label: "극복 · 붕괴 · 수호",
+      { id: "resilience", label: "극복 · 붕괴 · 수호", buttonDescription: "공포와 억압을 이겨 내거나 소중한 것을 끝까지 지키는 흐름을 고릅니다.",
         description: "위기와 억압에서 벗어나거나, 무너지거나, 소중한 것을 지키는 이야기.", cards: [
           { type: "section", label: "극복·해방" },
           { name: "공포의 극복", desc: "오랫동안 삶을 제한해 온 두려움의 근원과 마주한 인물이 두려움이 남아 있어도 행동할 수 있게 된다." },
@@ -588,7 +588,7 @@ const NARRATIVE_TYPE_CARDS = {
           { name: "다음 세대에 남기는 유산", desc: "자신의 시대가 끝나 감을 아는 인물이 평생 지켜 온 가치와 성과를 후대가 이어 갈 수 있도록 준비한다." },
           { name: "끝내 지켜 내지 못한 가치", desc: "소중한 것을 지키려던 인물이 상실을 막지 못하지만, 그 가치가 다른 사람들의 선택 속에서 이어지도록 만든다." },
       ] },
-      { id: "cycles", label: "관계 · 구조 · 순환",
+      { id: "cycles", label: "관계 · 구조 · 순환", buttonDescription: "가족과 집단이 갈라졌다 다시 합치거나 같은 일을 반복하는 흐름을 고릅니다.",
         description: "관계나 질서가 분열·통합되거나 반복되는 이야기.", cards: [
           { type: "section", label: "분열·통합" },
           { name: "동료 집단의 분열", desc: "공동의 목표로 모였던 동료들이 가치관과 이해관계의 충돌로 갈라져 서로 다른 길을 걷는다." },
