@@ -2458,8 +2458,7 @@ body::after {
   font-weight: 900;
   line-height: 1.14;
   text-wrap: balance;
-  -webkit-text-stroke: .25px rgba(20, 14, 18, .85);
-  text-shadow: 0 1px 4px rgba(0, 0, 0, .65);
+  text-shadow: 0 0 1px rgba(0, 0, 0, .9), 0 1px 4px rgba(0, 0, 0, .65);
 }
 
 .group-title-description {

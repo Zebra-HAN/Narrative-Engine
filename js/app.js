@@ -1715,6 +1715,8 @@ if (document.fonts) {
   const fontChanged = () => {
     titleFontRevision++;
     requestCardTitleAutoFit();
+    document.querySelectorAll(`#center-area .center-page.active ${verticalGroupTitleSelector}`)
+      .forEach(fitVerticalGroupTitle);
   };
   document.fonts.ready.then(fontChanged);
   document.fonts.addEventListener('loadingdone', fontChanged);
@@ -4992,7 +4994,32 @@ subs.forEach(sub => {
    ─ 클릭 동작만 연결해서 손을 뗀 뒤 별도 팝/스프링 애니메이션이 끼어들지 않도록 한다.
 ════════════════════════════════════════════════ */
 
+const verticalGroupTitleSelector = '.group-layout-two .group-title-text';
+
+function fitVerticalGroupTitle(title) {
+  if (!title.isConnected || title.clientWidth === 0) return;
+  const minSize = 19;
+  const maxSize = 28;
+  const available = title.clientWidth - 6;
+  const range = document.createRange();
+  range.selectNodeContents(title);
+  title.style.fontSize = `${maxSize}px`;
+  title.style.whiteSpace = 'nowrap';
+  const fullWidth = range.getBoundingClientRect().width;
+  const fitted = Math.floor(maxSize * available / Math.max(1, fullWidth));
+  title.style.fontSize = `${Math.max(minSize, Math.min(maxSize, fitted))}px`;
+  title.style.removeProperty('white-space');
+}
+
+const verticalGroupTitleObserver = new ResizeObserver(entries => {
+  entries.forEach(({ target }) => fitVerticalGroupTitle(target.querySelector('.group-title-text')));
+});
+
 function setupGroupButtonActions(containerEl) {
+  verticalGroupTitleObserver.disconnect();
+  containerEl.querySelectorAll(verticalGroupTitleSelector).forEach(title => {
+    verticalGroupTitleObserver.observe(title.closest('.group-select-btn'));
+  });
   containerEl.querySelectorAll('.group-select-btn').forEach(btn => {
     const usesFastReveal = btn.closest('.group-reveal-flow');
     const finishReveal = (event) => {
