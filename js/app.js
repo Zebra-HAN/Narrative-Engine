@@ -1373,14 +1373,7 @@ function initCreativeHud() {
     creativeHudValues.set(entry.id, { label, value, title, badge });
   }
   const isCollapsed = () => screen.classList.contains('creative-hud-collapsed');
-  function setCollapsed(collapsed) {
-    screen.classList.toggle('creative-hud-collapsed', collapsed);
-    toggle.setAttribute('aria-expanded', String(!collapsed));
-    toggle.setAttribute('aria-label', collapsed ? '창작 상태창 펼치기' : '창작 상태창 접기');
-    frame.inert = collapsed;
-    requestCardEdgePosition();
-  }
-  toggle.addEventListener('click', () => setCollapsed(!isCollapsed()));
+  toggle.addEventListener('click', () => setCreativeHudCollapsed(!isCollapsed()));
   initPanelEdgeGestures(screen, {
     getDirection(target, y) {
       if (hud.contains(target)) return isCollapsed() ? 1 : -1;
@@ -1389,9 +1382,19 @@ function initCreativeHud() {
         + frame.offsetTop + parseFloat(getComputedStyle(screen).getPropertyValue('--hud-tab-height'));
       return y < expandedBottom ? 1 : 0;
     },
-    onGesture: direction => setCollapsed(direction < 0),
+    onGesture: direction => setCreativeHudCollapsed(direction < 0),
   });
   updateCreativeHud();
+}
+
+function setCreativeHudCollapsed(collapsed) {
+  const screen = document.getElementById('screen-create');
+  const toggle = document.getElementById('creative-hud-toggle');
+  screen.classList.toggle('creative-hud-collapsed', collapsed);
+  toggle.setAttribute('aria-expanded', String(!collapsed));
+  toggle.setAttribute('aria-label', collapsed ? '창작 상태창 펼치기' : '창작 상태창 접기');
+  document.getElementById('creative-hud-frame').inert = collapsed;
+  requestCardEdgePosition();
 }
 
 function initPanelEdgeGestures(screen, { getDirection, onGesture }) {
@@ -1517,7 +1520,7 @@ function getCreativeHudBottom() {
 }
 
 initCenterBackSwipe();
-initScrollResponsiveChrome();
+const showMainBottomPanel = initScrollResponsiveChrome();
 initCardMinimap();
 initCreativeHud();
 initUiSounds();
@@ -1862,7 +1865,6 @@ function initScrollResponsiveChrome() {
   const originalMenu = document.getElementById('btn-extra-menu');
   const originalMenuHeight = originalMenu.style.height;
   let cardMenuSize = null;
-  let bottomHeight = bottomChrome.offsetHeight;
   const addressHome = document.createComment('address original location');
   address.before(addressHome);
   const cardMenu = originalMenu.cloneNode(true);
@@ -1878,8 +1880,6 @@ function initScrollResponsiveChrome() {
   cardMenu.setAttribute('aria-expanded', 'false');
   row.appendChild(document.getElementById('card-minimap-toggle'));
   row.appendChild(cardMenu);
-  let cardPanelMode = false;
-  let manualHierarchyPanels = false;
   let dockMode = false;
   function measureDock() {
     if (!dockMode) return;
@@ -1913,16 +1913,11 @@ function initScrollResponsiveChrome() {
     renderAddressTrail();
   }
   new ResizeObserver(measureDock).observe(dock);
-  let cardPanelsLocked = true;
-
-  const INTENT_DISTANCE = 18;
-  const INTENT_VELOCITY = 0.32;
   const GESTURE_GAP = 140;
   const ANIMATION_DURATION = 220;
   const scrollPositions = new WeakMap();
   let gestureDirection = 0;
   let gestureDistance = 0;
-  let gestureStartedAt = 0;
   let lastGestureAt = 0;
   let lastTouchX = null;
   let lastTouchY = null;
@@ -1943,7 +1938,6 @@ function initScrollResponsiveChrome() {
   function resetGesture() {
     gestureDirection = 0;
     gestureDistance = 0;
-    gestureStartedAt = 0;
     lastGestureAt = 0;
   }
 
@@ -1960,9 +1954,6 @@ function initScrollResponsiveChrome() {
       + (targetBottomProgress - animationStartBottomProgress) * easedProgress));
     // transform는 상속되지 않으므로 패널 밖 카드의 스타일을 무효화하지 않는다.
     bottomChrome.style.transform = `translate3d(0, ${renderedBottomProgress * 100}%, 0)`;
-    if (dockMode) {
-      panelToggle.style.setProperty('--bottom-panel-exposed-height', `${bottomHeight * (1 - renderedBottomProgress)}px`);
-    }
     bottomChrome.classList.toggle('bottom-chrome-hidden', renderedBottomProgress > 0.98);
     screen.classList.toggle('bottom-panel-visible', dockMode
       && (targetBottomProgress < 1 || renderedBottomProgress < 1));
@@ -1972,6 +1963,7 @@ function initScrollResponsiveChrome() {
       renderedBottomProgress = targetBottomProgress;
       animationFrame = 0;
       bottomChrome.classList.toggle('chrome-render-suspended', targetBottomProgress === 1);
+      if (targetBottomProgress === 1) panelToggle.hidden = false;
       APP_PERF?.mark('panel.animation-finish', { bottom: targetBottomProgress });
     }
     APP_PERF?.end(perfRender);
@@ -1998,42 +1990,26 @@ function initScrollResponsiveChrome() {
     });
   }
 
-  function setProgress(progress, { manual = false } = {}) {
-    if (manualHierarchyPanels && progress === 0 && !manual) return;
-    if (cardPanelMode) {
-      if (progress === 0 && cardPanelsLocked) return;
-      if (progress > 0) {
-        cardPanelsLocked = true;
-        if (panelToggle) panelToggle.setAttribute('aria-expanded', 'false');
-      }
-    }
-    if (dockMode && progress > 0) panelToggle?.setAttribute('aria-expanded', 'false');
-    // 하단 크롬이 숨기 시작하면 열린 유틸리티 메뉴도 함께 닫는다.
-    // 메뉴를 단순히 아래로 끌고 가지 않아 다음 표시 때 닫힌 상태가 유지된다.
-    if (progress > 0 && isExtraMenuOpen()) closeExtraMenu();
-    else if (progress === 0 && extraMenuState.dock) closeExtraMenu({ instant: true, scope: 'dock' });
-    animateChrome(progress);
-  }
-
   function setMainBottomPanel(opening) {
-    cardPanelsLocked = !opening;
     panelToggle.setAttribute('aria-expanded', String(opening));
+    if (opening) panelToggle.hidden = true;
     resetGesture();
-    setProgress(opening ? 0 : 1, { manual: true });
+    if (!opening && isExtraMenuOpen()) closeExtraMenu();
+    else if (opening && extraMenuState.dock) closeExtraMenu({ instant: true, scope: 'dock' });
+    animateChrome(opening ? 0 : 1);
   }
 
-  panelToggle.addEventListener('click', () => {
-    if (dockMode) setMainBottomPanel(targetBottomProgress > 0.5);
-  });
+  panelToggle.addEventListener('click', () => setMainBottomPanel(true));
   initPanelEdgeGestures(screen, {
     getDirection(target, y) {
-      if (!dockMode || isExtraMenuOpen()) return 0;
-      if (targetBottomProgress < 0.5) {
-        return (bottomChrome.contains(target) || panelToggle.contains(target)) ? 1 : 0;
-      }
+      if (isExtraMenuOpen()) return 0;
+      if (targetBottomProgress < 0.5) return bottomChrome.contains(target) ? 1 : 0;
       if (panelToggle.contains(target)) return -1;
-      if (dock.contains(target)) return target.closest('button, [role="button"], .extra-menu-panel') ? 0 : -1;
-      return target.closest('#center-area') && y >= dock.getBoundingClientRect().top - 36 ? -1 : 0;
+      if (dockMode && dock.contains(target)) {
+        return target.closest('button, [role="button"], .extra-menu-panel') ? 0 : -1;
+      }
+      const edge = dockMode ? dock.getBoundingClientRect().top : screen.getBoundingClientRect().bottom;
+      return target.closest('#center-area') && y >= edge - 36 ? -1 : 0;
     },
     onGesture: direction => setMainBottomPanel(direction < 0),
   });
@@ -2045,18 +2021,12 @@ function initScrollResponsiveChrome() {
     if (direction !== gestureDirection || (lastGestureAt && timestamp - lastGestureAt > GESTURE_GAP)) {
       gestureDirection = direction;
       gestureDistance = 0;
-      gestureStartedAt = timestamp;
     }
     lastGestureAt = timestamp;
     gestureDistance += Math.abs(delta);
-    // An open menu may retreat on a deliberate upward drag without blocking scrolling.
-    if (direction > 0 && gestureDistance >= 24 && isExtraMenuOpen()) closeExtraMenu();
-
-    const elapsed = Math.max(16, timestamp - gestureStartedAt);
-    const velocity = gestureDistance / elapsed;
-    if (gestureDistance >= INTENT_DISTANCE && velocity >= INTENT_VELOCITY) {
-      // 빠른 제스처는 중간 위치를 만들지 않고 항상 한쪽 끝까지 같은 속도로 안착한다.
-      setProgress(direction > 0 ? 1 : 0);
+    // Center gestures can still dismiss the utility menu.
+    if (direction > 0 && gestureDistance >= 24 && isExtraMenuOpen()) {
+      closeExtraMenu();
       resetGesture();
     }
   }
@@ -2071,8 +2041,7 @@ function initScrollResponsiveChrome() {
     if (performance.now() < ignoreLayoutScrollUntil
         || performance.now() - lastDirectInputAt < 100
         || currentTop === previousTop) return;
-    if (currentTop <= 0) setProgress(0);
-    else trackGesture(currentTop - previousTop, event.timeStamp);
+    trackGesture(currentTop - previousTop, event.timeStamp);
   }
 
   area.addEventListener('scroll', onScroll, { capture: true, passive: true });
@@ -2121,15 +2090,14 @@ function initScrollResponsiveChrome() {
   area.addEventListener('touchmove', onChromeTouchMove, { passive: true });
 
   const chromeResizeObserver = new ResizeObserver(() => {
-    bottomHeight = bottomChrome.getBoundingClientRect().height;
+    const bottomHeight = bottomChrome.getBoundingClientRect().height;
     screen.style.setProperty('--bottom-chrome-height', `${bottomHeight}px`);
-    if (dockMode) panelToggle.style.setProperty('--bottom-panel-exposed-height', `${bottomHeight * (1 - renderedBottomProgress)}px`);
   });
   chromeResizeObserver.observe(bottomChrome);
   area.addEventListener('touchend', onChromeTouchEnd, { passive: true });
   area.addEventListener('touchcancel', onChromeTouchEnd, { passive: true });
   bottomChrome.addEventListener('touchstart', event => {
-    if (!dockMode || isExtraMenuOpen()) onChromeTouchStart(event);
+    if (isExtraMenuOpen()) onChromeTouchStart(event);
   }, { passive: true });
   bottomChrome.addEventListener('touchmove', onChromeTouchMove, { passive: true });
   bottomChrome.addEventListener('touchend', onChromeTouchEnd, { passive: true });
@@ -2170,31 +2138,28 @@ function initScrollResponsiveChrome() {
     const hideOnEntry = view === 'cards' || view === 'group'
       || (view === 'subgroup' && (previousView === 'cards'
         || targetBottomProgress === 1));
-    cardPanelMode = view === 'cards';
-    manualHierarchyPanels = view === 'group' || view === 'subgroup';
     dockMode = hierarchyView;
     syncCardDock();
     // Suppress route-level CSS intros throughout the hierarchy. Explicit panel
     // calls and scroll gestures still use the existing chrome animation.
     screen.classList.toggle('card-panels-mode', hierarchyView);
-    panelToggle.hidden = !dockMode;
-    panelToggle.setAttribute('aria-expanded', String(dockMode && !hideOnEntry && targetBottomProgress < 0.5));
     if (hideOnEntry) {
       // Set entry/return state before paint, including when the button had opened chrome.
-      cardPanelsLocked = true;
       if (animationFrame) cancelAnimationFrame(animationFrame);
       animationFrame = 0;
       targetBottomProgress = renderedBottomProgress = animationStartBottomProgress = 1;
       animationStartedAt = performance.now();
       if (isExtraMenuOpen()) closeExtraMenu({ instant: true });
+      panelToggle.setAttribute('aria-expanded', 'false');
       renderChrome();
-    } else if (view !== 'subgroup') setProgress(0);
+    } else if (view !== 'subgroup') setMainBottomPanel(true);
     screen.classList.toggle('bottom-panel-visible', dockMode
       && (targetBottomProgress < 1 || renderedBottomProgress < 1));
     previousView = view;
     resetGesture();
   });
   pageObserver.observe(area, { childList: true });
+  return () => setMainBottomPanel(true);
 }
 
 /* ════════════════════════════════════════════════
@@ -2480,6 +2445,8 @@ function showDefaultCenter(backgroundPrepared = false) {
 
   const def = document.getElementById('page-default');
   def.classList.add('active');
+  setCreativeHudCollapsed(false);
+  showMainBottomPanel?.();
   return true;
 }
 
@@ -2712,6 +2679,7 @@ sg.cards.forEach((card, cIdx) => {
     page.classList.add('has-location-guide');
     page.appendChild(button);
   }
+  setCreativeHudCollapsed(true);
   area.appendChild(page);
 
  setupGroupButtonActions(page);
@@ -2778,6 +2746,7 @@ function showSubgroupPage(subId, groupIdx, backgroundPrepared = false) {
   html += '</div>';
 
   page.innerHTML = html;
+  setCreativeHudCollapsed(true);
   area.appendChild(page);
 
   setupGroupButtonActions(page);

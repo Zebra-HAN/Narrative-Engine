@@ -532,13 +532,17 @@
   box-shadow: inset 0 0 0 .6px #ffd46a55, inset 0 2px 1px #fff0ad44,
     inset 0 -2px 3px #6a380e66, 0 3px 7px #0c1c2e66;
 }
-#screen-create.card-controls-mode > .card-panel-toggle {
+#screen-create > .card-panel-toggle {
   top: auto;
-  bottom: calc(max(var(--card-dock-plate-height, 65px), var(--bottom-panel-exposed-height, 0px)) - 12px);
+  bottom: max(4px, env(safe-area-inset-bottom, 0px));
   z-index: 51;
   width: 41px;
   height: 24px;
   border-radius: 18px;
+}
+
+#screen-create.card-controls-mode > .card-panel-toggle {
+  bottom: calc(var(--card-dock-plate-height, 65px) - 12px);
 }
 
 /* Keep the new book's native 1179:2556 ratio. Crop its transparent top inset,
@@ -761,7 +765,7 @@
 .detail-icon.main-image-selectable:is(:active, .is-pressing) { transform: scale(.96); transition-duration: 80ms; }
 :is(.detail-icon.main-image-selectable, .detail-desc.card-desc-selectable)[aria-disabled="true"] { transform: none; }
 
-#screen-create.card-controls-mode > .card-panel-toggle:is(:active, .is-pressing) {
+#screen-create > .card-panel-toggle:is(:active, .is-pressing) {
   transform: translateX(-50%) scale(.94);
   transition-duration: 80ms;
 }

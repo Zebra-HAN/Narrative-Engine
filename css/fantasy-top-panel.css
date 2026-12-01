@@ -264,8 +264,7 @@
   opacity: 0;
   transform: translateY(calc(-100% - var(--hud-safe-top)));
 }
-.creative-hud-collapsed .creative-hud-toggle .panel-toggle-chevron,
-.card-panel-toggle[aria-expanded="true"] .panel-toggle-chevron {
+.creative-hud-collapsed .creative-hud-toggle .panel-toggle-chevron {
   transform: translateY(-2px) rotate(135deg);
 }
 @media (prefers-reduced-motion: reduce) {
