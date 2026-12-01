@@ -1343,6 +1343,7 @@ const CREATIVE_HUD_SLOTS = [
   { id: 'ending' }
 ];
 
+const PANEL_OPEN_ZONE_SCALE = 1.15;
 const creativeHudValues = new Map();
 let creativeHudDetailTrigger = null;
 
@@ -1387,9 +1388,9 @@ function initCreativeHud() {
     getDirection(target, y) {
       if (hud.contains(target)) return isCollapsed() ? 1 : -1;
       if (!isCollapsed() || !target.closest('#center-area')) return 0;
-      const expandedBottom = frame.offsetHeight + screen.getBoundingClientRect().top
-        + frame.offsetTop + parseFloat(getComputedStyle(screen).getPropertyValue('--hud-tab-height'));
-      return y < expandedBottom ? 1 : 0;
+      const expandedHeight = frame.offsetHeight + frame.offsetTop
+        + parseFloat(getComputedStyle(screen).getPropertyValue('--hud-tab-height'));
+      return y < screen.getBoundingClientRect().top + expandedHeight * PANEL_OPEN_ZONE_SCALE ? 1 : 0;
     },
     onGesture: direction => setCreativeHudCollapsed(direction < 0),
   });
@@ -1901,8 +1902,11 @@ function initScrollResponsiveChrome() {
       if (dockMode && dock.contains(target)) {
         return target.closest('button, [role="button"], .extra-menu-panel') ? 0 : -1;
       }
-      const edge = dockMode ? dock.getBoundingClientRect().top : screen.getBoundingClientRect().bottom;
-      return target.closest('#center-area') && y >= edge - 36 ? -1 : 0;
+      if (!target.closest('#center-area')) return 0;
+      const bottom = screen.getBoundingClientRect().bottom;
+      const dockHeight = dockMode ? bottom - dock.getBoundingClientRect().top : 0;
+      const openDepth = (dockHeight + 36) * PANEL_OPEN_ZONE_SCALE;
+      return y >= bottom - openDepth ? -1 : 0;
     },
     onGesture: direction => setMainBottomPanel(direction < 0),
   });
