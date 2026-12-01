@@ -1347,6 +1347,7 @@ const creativeHudValues = new Map();
 
 function initCreativeHud() {
   const screen = document.getElementById('screen-create');
+  const hud = document.getElementById('creative-hud');
   const frame = document.getElementById('creative-hud-frame');
   const toggle = document.getElementById('creative-hud-toggle');
   const slots = document.getElementById('creative-hud-slots');
@@ -1371,14 +1372,86 @@ function initCreativeHud() {
     value.addEventListener('click', () => showAppNotice(title.textContent));
     creativeHudValues.set(entry.id, { label, value, title, badge });
   }
-  toggle.addEventListener('click', () => {
-    const collapsed = screen.classList.toggle('creative-hud-collapsed');
+  const isCollapsed = () => screen.classList.contains('creative-hud-collapsed');
+  function setCollapsed(collapsed) {
+    screen.classList.toggle('creative-hud-collapsed', collapsed);
     toggle.setAttribute('aria-expanded', String(!collapsed));
     toggle.setAttribute('aria-label', collapsed ? '창작 상태창 펼치기' : '창작 상태창 접기');
     frame.inert = collapsed;
     requestCardEdgePosition();
-  });
+  }
+  toggle.addEventListener('click', () => setCollapsed(!isCollapsed()));
+  initCreativeHudGestures(hud, isCollapsed, setCollapsed);
   updateCreativeHud();
+}
+
+function initCreativeHudGestures(hud, isCollapsed, setCollapsed) {
+  const swipeDistance = 36;
+  let pointer = null;
+  let suppressClick = false;
+
+  hud.addEventListener('pointerdown', event => {
+    if (!event.isPrimary) {
+      if (pointer) pointer.cancelled = true;
+      return;
+    }
+    if (event.button !== 0) return;
+    suppressClick = false;
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: null };
+    // Capturing on the original element keeps short presses on their own control.
+    event.target.setPointerCapture(event.pointerId);
+  });
+
+  function trackPointer(event) {
+    if (pointer?.id !== event.pointerId) return;
+    const dx = event.clientX - pointer.x;
+    const dy = event.clientY - pointer.y;
+    const vertical = Math.abs(dy) > Math.abs(dx) * 1.25;
+    if (!pointer.axis && Math.hypot(dx, dy) >= 10) {
+      pointer.axis = vertical ? 'vertical' : 'other';
+      suppressClick = true;
+    }
+    if (event.type !== 'pointerup') return;
+    if (!pointer.cancelled && pointer.axis === 'vertical' && vertical && Math.abs(dy) >= swipeDistance
+        && (isCollapsed() ? dy > 0 : dy < 0)) {
+      setCollapsed(dy < 0);
+    }
+    pointer = null;
+  }
+  hud.addEventListener('pointermove', trackPointer);
+  hud.addEventListener('pointerup', trackPointer);
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    hud.addEventListener(type, event => {
+      if (pointer?.id !== event.pointerId) return;
+      suppressClick = true;
+      pointer = null;
+    });
+  }
+  hud.addEventListener('click', event => {
+    if (!suppressClick || !event.detail) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+
+  let wheelDistance = 0;
+  let lastWheelTime = 0;
+  hud.addEventListener('wheel', event => {
+    if (event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    const collapsed = isCollapsed();
+    if (collapsed ? event.deltaY <= 0 : event.deltaY >= 0) {
+      wheelDistance = 0;
+      return;
+    }
+    event.preventDefault();
+    if (event.timeStamp - lastWheelTime > 180) wheelDistance = 0;
+    lastWheelTime = event.timeStamp;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
+    wheelDistance += Math.abs(event.deltaY) * unit;
+    if (wheelDistance >= swipeDistance) {
+      wheelDistance = 0;
+      setCollapsed(!collapsed);
+    }
+  }, { passive: false });
 }
 
 function updateCreativeHud() {

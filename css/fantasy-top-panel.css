@@ -16,7 +16,7 @@
   z-index: 21;
   inset: 0 5px auto;
   height: var(--top-chrome-height);
-  pointer-events: none;
+  touch-action: none;
   transition: height 190ms ease-out;
   font-family: 'Noto Sans KR', sans-serif;
 }
