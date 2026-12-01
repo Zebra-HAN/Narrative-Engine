@@ -1381,77 +1381,112 @@ function initCreativeHud() {
     requestCardEdgePosition();
   }
   toggle.addEventListener('click', () => setCollapsed(!isCollapsed()));
-  initCreativeHudGestures(hud, isCollapsed, setCollapsed);
+  initPanelEdgeGestures(screen, {
+    getDirection(target, y) {
+      if (hud.contains(target)) return isCollapsed() ? 1 : -1;
+      if (!isCollapsed() || !target.closest('#center-area')) return 0;
+      const expandedBottom = frame.offsetHeight + hud.getBoundingClientRect().top
+        + frame.offsetTop + parseFloat(getComputedStyle(screen).getPropertyValue('--hud-tab-height'));
+      return y < expandedBottom ? 1 : 0;
+    },
+    onGesture: direction => setCollapsed(direction < 0),
+  });
   updateCreativeHud();
 }
 
-function initCreativeHudGestures(hud, isCollapsed, setCollapsed) {
+function initPanelEdgeGestures(screen, { getDirection, onGesture }) {
   const swipeDistance = 36;
-  let pointer = null;
+  let gesture = null;
   let suppressClick = false;
+  let wheelDistance = 0;
+  let lastWheelTime = 0;
+  let wheelDirection = 0;
 
-  hud.addEventListener('pointerdown', event => {
-    if (!event.isPrimary) {
-      if (pointer) pointer.cancelled = true;
+  function begin(event, point, input) {
+    suppressClick = false;
+    const direction = getDirection(event.target, point.clientY);
+    gesture = screen.classList.contains('active') && direction
+      ? { x: point.clientX, y: point.clientY, direction, input, claimed: false }
+      : null;
+  }
+
+  function move(event, point) {
+    if (!gesture) return;
+    const dx = point.clientX - gesture.x;
+    const dy = point.clientY - gesture.y;
+    if (!gesture.claimed && Math.hypot(dx, dy) < 6) return;
+    const matches = Math.sign(dy) === gesture.direction && Math.abs(dy) > Math.abs(dx) * 1.25;
+    if (!gesture.claimed && !matches) {
+      gesture = null;
       return;
     }
-    if (event.button !== 0) return;
-    suppressClick = false;
-    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: null };
-    // Capturing on the original element keeps short presses on their own control.
-    event.target.setPointerCapture(event.pointerId);
-  });
+    if (!gesture.claimed) {
+      cancelLongPress();
+      if (gesture.input === 'mouse') screen.setPointerCapture(event.pointerId);
+    }
+    gesture.claimed = true;
+    if (event.cancelable) event.preventDefault();
+    event.stopPropagation();
+  }
 
-  function trackPointer(event) {
-    if (pointer?.id !== event.pointerId) return;
-    const dx = event.clientX - pointer.x;
-    const dy = event.clientY - pointer.y;
-    const vertical = Math.abs(dy) > Math.abs(dx) * 1.25;
-    if (!pointer.axis && Math.hypot(dx, dy) >= 10) {
-      pointer.axis = vertical ? 'vertical' : 'other';
-      suppressClick = true;
+  function end(event, point, input) {
+    if (gesture?.input !== input) return;
+    const { x, y, direction, claimed } = gesture;
+    gesture = null;
+    if (!claimed) return;
+    suppressClick = true;
+    if (event.cancelable) event.preventDefault();
+    const dy = point.clientY - y;
+    if (dy * direction >= swipeDistance && Math.abs(dy) > Math.abs(point.clientX - x) * 1.25) {
+      onGesture(direction);
     }
-    if (event.type !== 'pointerup') return;
-    if (!pointer.cancelled && pointer.axis === 'vertical' && vertical && Math.abs(dy) >= swipeDistance
-        && (isCollapsed() ? dy > 0 : dy < 0)) {
-      setCollapsed(dy < 0);
-    }
-    pointer = null;
   }
-  hud.addEventListener('pointermove', trackPointer);
-  hud.addEventListener('pointerup', trackPointer);
-  for (const type of ['pointercancel', 'lostpointercapture']) {
-    hud.addEventListener(type, event => {
-      if (pointer?.id !== event.pointerId) return;
-      suppressClick = true;
-      pointer = null;
-    });
-  }
-  hud.addEventListener('click', event => {
+
+  screen.addEventListener('touchstart', event => {
+    if (event.touches.length === 1) begin(event, event.touches[0], 'touch');
+    else gesture = null;
+  }, { capture: true, passive: true });
+  screen.addEventListener('touchmove', event => {
+    if (gesture?.input === 'touch' && event.touches.length === 1) move(event, event.touches[0]);
+  }, { capture: true, passive: false });
+  screen.addEventListener('touchend', event => {
+    end(event, event.changedTouches[0], 'touch');
+  }, { capture: true, passive: false });
+  screen.addEventListener('touchcancel', () => { gesture = null; }, true);
+  screen.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse' && event.button === 0) begin(event, event, 'mouse');
+  }, true);
+  screen.addEventListener('pointermove', event => {
+    if (gesture?.input === 'mouse' && event.buttons === 1) move(event, event);
+  }, true);
+  screen.addEventListener('pointerup', event => end(event, event, 'mouse'), true);
+  screen.addEventListener('pointercancel', () => { gesture = null; }, true);
+  screen.addEventListener('click', event => {
     if (!suppressClick || !event.detail) return;
+    suppressClick = false;
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
 
-  let wheelDistance = 0;
-  let lastWheelTime = 0;
-  hud.addEventListener('wheel', event => {
+  screen.addEventListener('wheel', event => {
     if (event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-    const collapsed = isCollapsed();
-    if (collapsed ? event.deltaY <= 0 : event.deltaY >= 0) {
+    const direction = getDirection(event.target, event.clientY);
+    if (!direction || Math.sign(event.deltaY) !== direction) {
       wheelDistance = 0;
       return;
     }
     event.preventDefault();
-    if (event.timeStamp - lastWheelTime > 180) wheelDistance = 0;
+    event.stopPropagation();
+    if (direction !== wheelDirection || event.timeStamp - lastWheelTime > 180) wheelDistance = 0;
+    wheelDirection = direction;
     lastWheelTime = event.timeStamp;
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
     wheelDistance += Math.abs(event.deltaY) * unit;
     if (wheelDistance >= swipeDistance) {
       wheelDistance = 0;
-      setCollapsed(!collapsed);
+      onGesture(direction);
     }
-  }, { passive: false });
+  }, { capture: true, passive: false });
 }
 
 function updateCreativeHud() {
@@ -1827,6 +1862,7 @@ function initScrollResponsiveChrome() {
   const originalMenu = document.getElementById('btn-extra-menu');
   const originalMenuHeight = originalMenu.style.height;
   let cardMenuSize = null;
+  let bottomHeight = bottomChrome.offsetHeight;
   const addressHome = document.createComment('address original location');
   address.before(addressHome);
   const cardMenu = originalMenu.cloneNode(true);
@@ -1924,11 +1960,12 @@ function initScrollResponsiveChrome() {
       + (targetBottomProgress - animationStartBottomProgress) * easedProgress));
     // transform는 상속되지 않으므로 패널 밖 카드의 스타일을 무효화하지 않는다.
     bottomChrome.style.transform = `translate3d(0, ${renderedBottomProgress * 100}%, 0)`;
+    if (dockMode) {
+      panelToggle.style.setProperty('--bottom-panel-exposed-height', `${bottomHeight * (1 - renderedBottomProgress)}px`);
+    }
     bottomChrome.classList.toggle('bottom-chrome-hidden', renderedBottomProgress > 0.98);
     screen.classList.toggle('bottom-panel-visible', dockMode
       && (targetBottomProgress < 1 || renderedBottomProgress < 1));
-    screen.classList.toggle('bottom-panel-closing', dockMode
-      && targetBottomProgress === 1 && renderedBottomProgress < 1);
     if (timeProgress < 1) {
       animationFrame = requestAnimationFrame(renderChrome);
     } else {
@@ -1944,8 +1981,6 @@ function initScrollResponsiveChrome() {
     const nextBottomProgress = Math.max(0, Math.min(1, bottomProgress));
     screen.classList.toggle('bottom-panel-visible', dockMode
       && (nextBottomProgress < 1 || renderedBottomProgress < 1));
-    screen.classList.toggle('bottom-panel-closing', dockMode
-      && nextBottomProgress === 1 && renderedBottomProgress < 1);
     if (nextBottomProgress === targetBottomProgress && animationFrame) return;
     if (nextBottomProgress === renderedBottomProgress && !animationFrame) return;
     // Restore painting at the existing offscreen transform before the two RAFs.
@@ -1980,14 +2015,27 @@ function initScrollResponsiveChrome() {
     animateChrome(progress);
   }
 
-  panelToggle?.addEventListener('click', () => {
-    if (!dockMode) return;
-    const opening = targetBottomProgress > 0.5;
+  function setMainBottomPanel(opening) {
     cardPanelsLocked = !opening;
     panelToggle.setAttribute('aria-expanded', String(opening));
     resetGesture();
-    if (opening) setProgress(0, { manual: true });
-    else setProgress(1);
+    setProgress(opening ? 0 : 1, { manual: true });
+  }
+
+  panelToggle.addEventListener('click', () => {
+    if (dockMode) setMainBottomPanel(targetBottomProgress > 0.5);
+  });
+  initPanelEdgeGestures(screen, {
+    getDirection(target, y) {
+      if (!dockMode || isExtraMenuOpen()) return 0;
+      if (targetBottomProgress < 0.5) {
+        return (bottomChrome.contains(target) || panelToggle.contains(target)) ? 1 : 0;
+      }
+      if (panelToggle.contains(target)) return -1;
+      if (dock.contains(target)) return target.closest('button, [role="button"], .extra-menu-panel') ? 0 : -1;
+      return target.closest('#center-area') && y >= dock.getBoundingClientRect().top - 36 ? -1 : 0;
+    },
+    onGesture: direction => setMainBottomPanel(direction < 0),
   });
 
   function trackGesture(delta, timestamp = performance.now()) {
@@ -2073,14 +2121,16 @@ function initScrollResponsiveChrome() {
   area.addEventListener('touchmove', onChromeTouchMove, { passive: true });
 
   const chromeResizeObserver = new ResizeObserver(() => {
-    const bottomHeight = bottomChrome.getBoundingClientRect().height;
+    bottomHeight = bottomChrome.getBoundingClientRect().height;
     screen.style.setProperty('--bottom-chrome-height', `${bottomHeight}px`);
+    if (dockMode) panelToggle.style.setProperty('--bottom-panel-exposed-height', `${bottomHeight * (1 - renderedBottomProgress)}px`);
   });
   chromeResizeObserver.observe(bottomChrome);
   area.addEventListener('touchend', onChromeTouchEnd, { passive: true });
   area.addEventListener('touchcancel', onChromeTouchEnd, { passive: true });
-  // With the call arrow hidden, the open panel must still accept its closing gesture.
-  bottomChrome.addEventListener('touchstart', onChromeTouchStart, { passive: true });
+  bottomChrome.addEventListener('touchstart', event => {
+    if (!dockMode || isExtraMenuOpen()) onChromeTouchStart(event);
+  }, { passive: true });
   bottomChrome.addEventListener('touchmove', onChromeTouchMove, { passive: true });
   bottomChrome.addEventListener('touchend', onChromeTouchEnd, { passive: true });
   bottomChrome.addEventListener('touchcancel', onChromeTouchEnd, { passive: true });
@@ -2127,7 +2177,8 @@ function initScrollResponsiveChrome() {
     // Suppress route-level CSS intros throughout the hierarchy. Explicit panel
     // calls and scroll gestures still use the existing chrome animation.
     screen.classList.toggle('card-panels-mode', hierarchyView);
-    if (panelToggle) { panelToggle.hidden = !dockMode; panelToggle.setAttribute('aria-expanded', 'false'); }
+    panelToggle.hidden = !dockMode;
+    panelToggle.setAttribute('aria-expanded', String(dockMode && !hideOnEntry && targetBottomProgress < 0.5));
     if (hideOnEntry) {
       // Set entry/return state before paint, including when the button had opened chrome.
       cardPanelsLocked = true;
@@ -2140,8 +2191,6 @@ function initScrollResponsiveChrome() {
     } else if (view !== 'subgroup') setProgress(0);
     screen.classList.toggle('bottom-panel-visible', dockMode
       && (targetBottomProgress < 1 || renderedBottomProgress < 1));
-    screen.classList.toggle('bottom-panel-closing', dockMode
-      && targetBottomProgress === 1 && renderedBottomProgress < 1);
     previousView = view;
     resetGesture();
   });

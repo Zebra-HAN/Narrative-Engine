@@ -533,47 +533,13 @@
     inset 0 -2px 3px #6a380e66, 0 3px 7px #0c1c2e66;
 }
 #screen-create.card-controls-mode > .card-panel-toggle {
-  position: absolute;
   top: auto;
-  bottom: calc(var(--card-dock-plate-height, 65px) - 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 39;
-  width: 50px;
-  height: 50px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  color: #f0e9dc;
-  display: grid;
-  place-items: center;
+  bottom: calc(max(var(--card-dock-plate-height, 65px), var(--bottom-panel-exposed-height, 0px)) - 12px);
+  z-index: 51;
+  width: 41px;
+  height: 24px;
+  border-radius: 18px;
 }
-#screen-create.card-controls-mode > .card-panel-toggle[hidden] { display: none; }
-#screen-create.card-controls-mode > .card-panel-toggle::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 35px;
-  height: 35px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 1px solid #d0b88a;
-  background: linear-gradient(155deg, #2a4b62, #19354b);
-  box-shadow: inset 0 1px 0 #f0e9dc22, 0 1px 3px #10243955;
-  pointer-events: none;
-}
-#screen-create.card-controls-mode > .card-panel-toggle .card-panel-arrow {
-  position: relative;
-  pointer-events: none;
-  width: 21px;
-  height: 21px;
-  opacity: 1;
-  transform: none;
-  transition: none;
-}
-#screen-create.card-controls-mode > .card-panel-toggle[aria-expanded="true"] .card-panel-arrow { transform: none; }
 
 /* Keep the new book's native 1179:2556 ratio. Crop its transparent top inset,
    while the existing full-screen swipe frame and native list scroll stay intact. */
@@ -768,8 +734,6 @@
 .card-section-title { color: #d6ae55; }
 .card-section-detail { color: #bfb8a8; }
 .detail-sheet .detail-sub-image-row:disabled { opacity: 1; cursor: default; }
-#screen-create.card-controls-mode > .card-panel-toggle,
-#screen-create.card-controls-mode > .card-panel-toggle::before { opacity: 1; }
 
 /* Match only the two popup scroll surfaces to their ivory frame accents. */
 .detail-sheet, .status-body { scrollbar-width: thin; scrollbar-color: #8fa7b6 transparent; }
@@ -782,20 +746,6 @@
 .status-panel .status-card-meta + .status-chip-img { margin-top: -5px; }
 
 #screen-create.extra-menu-active > .card-panel-toggle { visibility: hidden; pointer-events: none; }
-#screen-create.card-controls-mode > .card-panel-toggle {
-  -webkit-tap-highlight-color: transparent;
-  outline: none;
-}
-#screen-create.card-controls-mode > .card-panel-toggle:is(:active, :focus, :focus-visible) {
-  background: transparent;
-  box-shadow: none;
-  outline: none;
-  filter: none;
-}
-#screen-create.card-controls-mode > .card-panel-toggle:focus-visible::before {
-  outline: 2px solid #f0e9dc;
-  outline-offset: 2px;
-}
 
 /* A single live location marker on the parchment outline; card sections are unchanged. */
 .card-minimap details.is-current-section > summary {
@@ -811,8 +761,6 @@
 .detail-icon.main-image-selectable:is(:active, .is-pressing) { transform: scale(.96); transition-duration: 80ms; }
 :is(.detail-icon.main-image-selectable, .detail-desc.card-desc-selectable)[aria-disabled="true"] { transform: none; }
 
-#screen-create.bottom-panel-visible:not(.bottom-panel-closing) > .card-panel-toggle { visibility: hidden; pointer-events: none; }
-#screen-create.card-controls-mode > .card-panel-toggle { transition: transform 120ms ease; }
 #screen-create.card-controls-mode > .card-panel-toggle:is(:active, .is-pressing) {
   transform: translateX(-50%) scale(.94);
   transition-duration: 80ms;
