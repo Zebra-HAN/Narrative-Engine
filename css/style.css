@@ -2393,33 +2393,28 @@ body::after {
   -webkit-user-drag: none;
 }
 
-/* 명판의 65%는 이미지 안쪽, 35%는 바깥쪽에 걸친다.
-   버튼 여백은 명판 위치/높이와 분리해 기존 행 간격을 유지한다. */
+/* Keep the existing button gaps and lay captions over the artwork. */
 .group-select-wrap {
-  --group-title-height: 33.6px;
-  --group-title-width: 80%;
-  --group-title-font: 18px;
-  --group-title-outset: calc(var(--group-title-height) * 0.35);
   --group-title-clearance: 9px;
+  --group-title-limit: 20px;
+  --group-caption-fade: 21px;
 }
 
-.group-layout-two,
+.group-layout-two {
+  --group-title-limit: 19px;
+  --group-caption-fade: 23px;
+}
+
 .group-layout-four,
 .group-layout-six {
-  --group-title-font: 17px;
+  --group-title-limit: 18px;
+  --group-caption-fade: 17px;
 }
 
 .group-layout-grid {
-  --group-title-height: 30.4px;
   --group-title-clearance: 7px;
-  --group-title-font: 16px;
-}
-
-/* 목록형 중 정확히 3개/5개일 때만 기존 80% 명판 폭의 70%를 사용한다.
-   테두리와 모서리는 px 단위로 그리므로 폭이 줄어도 두께/장식이 압축되지 않는다. */
-.group-layout-list:has(> .group-select-btn:nth-child(3):last-child),
-.group-layout-list:has(> .group-select-btn:nth-child(5):last-child) {
-  --group-title-width: 56%;
+  --group-title-limit: 16px;
+  --group-caption-fade: 9px;
 }
 
 .group-select-btn {
@@ -2427,111 +2422,65 @@ body::after {
   flex-shrink: 0;
 }
 
-.group-title-banner {
+.group-title-overlay {
   position: absolute;
-  left: 50%;
-  bottom: calc(-1 * var(--group-title-outset));
-  transform: translateX(-50%);
-  width: var(--group-title-width);
-  max-width: 310px;
-  height: var(--group-title-height);
-  padding: 1px 5px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2;
-  /* 양끝을 작게 깎아 이미지 프레임에 걸친 금속 명판 형태를 만든다. */
-  clip-path: polygon(0 5px, 6px 0, calc(100% - 6px) 0, 100% 5px,
-    100% calc(100% - 5px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 5px));
-  background: linear-gradient(135deg,
-    var(--group-metal-light) 0%, #fff3d8 12%,
-    var(--group-metal-mid) 30%, var(--group-metal-light) 42%,
-    var(--group-metal-mid) 55%, var(--group-metal-shade) 82%,
-    var(--group-metal-edge) 100%);
-  box-shadow: inset 0 0 0 1px var(--group-metal-edge);
+  inset: auto 2px 2px;
+  container-type: inline-size;
+  isolation: isolate;
+  z-index: 1;
+  display: grid;
+  gap: 2px;
+  padding: 0 5px 5px;
+  pointer-events: none;
+  text-align: center;
 }
 
-.group-title-banner::before {
+.group-title-overlay::before {
   content: '';
   position: absolute;
-  inset: 2px;
-  pointer-events: none;
-  clip-path: polygon(0 4.5px, 5.5px 0, calc(100% - 5.5px) 0, 100% 4.5px,
-    100% calc(100% - 4.5px), calc(100% - 5.5px) 100%, 5.5px 100%, 0 calc(100% - 4.5px));
-  background:
-    repeating-linear-gradient(8deg, rgba(130, 99, 53, .035) 0 1px, transparent 1px 5px),
-    radial-gradient(ellipse at 28% 15%, rgba(255, 255, 245, .75), transparent 70%),
-    linear-gradient(165deg, #fff8e7 0%, #f5e8cd 58%, #e9d6af 100%);
-  box-shadow:
-    inset 0 0 0 1px var(--group-metal-mid),
-    inset 2px 2px 0 rgba(255, 255, 240, .7),
-    inset -2px -2px 0 rgba(86, 61, 30, .18);
+  z-index: -1;
+  inset: calc(-1 * var(--group-caption-fade)) 0 0;
+  border-radius: 0 0 7px 7px;
+  background: linear-gradient(to bottom, transparent 0%, rgba(12, 10, 14, .72) 62%, rgba(12, 10, 14, .90) 100%);
+}
+
+.group-title-text,
+.group-title-description {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .group-title-text {
-  position: relative;
-  display: block;
-  width: 100%;
-  min-width: 0;
-  flex-shrink: 0;
-  white-space: nowrap;
-  overflow-wrap: anywhere;
-  font-family: 'Noto Sans KR', sans-serif;
-  font-size: var(--group-title-font);
-  font-weight: 700;
-  line-height: 1.1;
-  text-align: center;
-  color: var(--group-metal-shade);
-  text-shadow: 0 1px 0 rgba(255, 255, 245, .8);
-}
-
-.group-title-banner.has-description {
-  bottom: calc(-1 * var(--group-title-outset) - 2px);
-  width: min(98%, calc(var(--group-title-width) + 20%));
-  max-width: 370px;
-  height: calc(var(--group-title-height) + 35px);
-  padding: 4px 5px;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.has-description > .group-title-text {
-  font-size: calc(var(--group-title-font) - 1px);
-}
-
-.group-title-divider {
-  position: relative;
-  flex: 0 0 1px;
-  width: 76%;
-  background: linear-gradient(90deg, transparent, var(--group-metal-mid), transparent);
-}
-
-.group-title-divider::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  transform: translate(-50%, -50%) rotate(45deg);
-  background: var(--group-metal-mid);
+  color: #fff5e4;
+  font-family: 'Gothic A1', 'Noto Sans KR', sans-serif;
+  font-size: clamp(13px, 10cqw, var(--group-title-limit));
+  font-weight: 900;
+  line-height: 1.14;
+  text-wrap: balance;
+  -webkit-text-stroke: .25px rgba(20, 14, 18, .85);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .65);
 }
 
 .group-title-description {
-  position: relative;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  flex-shrink: 0;
-  width: 100%;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  color: var(--group-metal-shade);
+  color: #e4e0da;
   font-family: 'Noto Sans KR', sans-serif;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.2;
-  text-align: center;
+  font-size: clamp(10px, 5.5cqw, 11px);
+  font-weight: 400;
+  line-height: 1.24;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .70);
+}
+
+.group-layout-grid .group-title-overlay {
+  padding-inline: 3px;
+}
+
+.group-layout-grid :is(.group-title-text, .group-title-description) {
+  word-break: normal;
+}
+
+.group-layout-grid .group-title-description {
+  line-height: 1.16;
 }
 
 @keyframes groupBtnSlideFromRight {

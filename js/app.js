@@ -1536,19 +1536,12 @@ const CARD_TITLE_COMPACT_LINE_HEIGHT_SCALE = 0.92;
 let cardTitleFitFrame = 0;
 let titleFontRevision = 0;
 const cardTitleFitCache = new WeakMap();
-const groupTitleFitCache = new WeakMap();
-// Rebuilt group/subgroup pages can reuse the same exact fitted text styles.
-// The key includes content, space, typography and font-loading revision.
-const groupTitleFitResults = new Map();
-const GROUP_TITLE_FIT_RESULT_LIMIT = 256;
-
-function titleFitKey(container, text, group = false) {
+function titleFitKey(container, text) {
   const style = getComputedStyle(container);
   const type = getComputedStyle(text);
   return [text.textContent, container.clientWidth, container.clientHeight,
     style.paddingTop, style.paddingBottom, style.paddingLeft, style.paddingRight,
-    group ? style.getPropertyValue('--group-title-font') : style.fontSize,
-    group ? window.innerWidth : style.lineHeight,
+    style.fontSize, style.lineHeight,
     type.fontFamily, type.fontWeight, type.fontStyle, type.letterSpacing,
     type.wordBreak, type.overflowWrap, titleFontRevision].join('|');
 }
@@ -1718,129 +1711,10 @@ function initCardTitleAutoFit() {
 // 벗어난 뒤에만 초기화한다.
 initCardTitleAutoFit();
 
-/* 그룹 명판은 실제 렌더링 폭으로 맞춘다. 기존 기본 크기를 상한으로 유지한다. */
-let groupTitleFitFrame = 0;
-const groupTitleResizeObserver = new ResizeObserver(requestGroupTitleAutoFit);
-
-function fitGroupTitle(banner) {
-  fitGroupTitles([banner]);
-}
-
-function fitGroupTitles(banners) {
-  // 모든 측정 조건을 먼저 읽는다. 이미 맞춘 제목은 DOM을 쓰지 않고 재사용한다.
-  const jobs = [];
-  const reused = [];
-  banners.forEach(banner => {
-    const text = banner.querySelector('.group-title-text');
-    if (!text || !banner.clientWidth || !banner.clientHeight) return;
-    const description = banner.querySelector('.group-title-description');
-    const descriptionSpace = description ? description.offsetHeight + 7 : 0;
-    const key = `${titleFitKey(banner, text, true)}|${descriptionSpace}`;
-    if (groupTitleFitCache.get(banner) === key) return;
-    const result = groupTitleFitResults.get(key);
-    if (result) {
-      reused.push({ banner, text, key, result });
-      return;
-    }
-    const style = getComputedStyle(banner);
-    jobs.push({ banner, text, key,
-      width: banner.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
-      height: banner.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - (description ? descriptionSpace : 4) });
-  });
-  reused.forEach(({ banner, text, key, result }) => {
-    text.style.fontSize = result.fontSize;
-    text.style.whiteSpace = result.whiteSpace;
-    groupTitleFitCache.set(banner, key);
-  });
-  jobs.forEach(({ text }) => { text.style.removeProperty('font-size'); text.style.whiteSpace = 'nowrap'; });
-  jobs.forEach(job => {
-    job.base = parseFloat(getComputedStyle(job.text).fontSize);
-    job.size = job.base;
-    job.phase = 'one';
-    job.minimum = Math.max(12, job.base * 0.8);
-    job.low = 0;
-    job.high = 12;
-    job.steps = 0;
-  });
-  let pending = jobs;
-  while (pending.length) {
-    // 같은 탐색 단계를 쓰기 일괄 → 읽기 일괄로 처리한다. 후보/허용 오차는 기존과 같다.
-    pending.forEach(job => {
-      job.text.style.whiteSpace = job.phase === 'one' ? 'nowrap' : 'normal';
-      job.text.style.fontSize = `${job.size}px`;
-    });
-    const next = [];
-    pending.forEach(job => {
-      const fits = job.text.scrollWidth <= job.width + 0.5
-        && job.text.scrollHeight <= job.height + 0.5;
-      const twoLines = job.phase === 'one' || job.text.getBoundingClientRect().height
-        <= parseFloat(getComputedStyle(job.text).lineHeight) * 2 + 0.5;
-      if (job.phase === 'binary') {
-        if (fits && twoLines) job.low = job.size;
-        else job.high = job.size;
-        if (++job.steps === 16) {
-          job.finalSize = Math.floor(job.low * 100) / 100;
-          return;
-        }
-        job.size = (job.low + job.high) / 2;
-      } else if (fits && twoLines) {
-        return;
-      } else {
-        job.size -= 0.25;
-        if (job.size < (job.phase === 'one' ? job.minimum : 12)) {
-          if (job.phase === 'one' && job.base >= 12) {
-            job.phase = 'two';
-            job.size = job.base;
-          } else {
-            job.phase = 'binary';
-            job.size = 6;
-          }
-        }
-      }
-      next.push(job);
-    });
-    pending = next;
-  }
-  jobs.forEach(job => {
-    if (job.finalSize !== undefined) job.text.style.fontSize = `${job.finalSize}px`;
-    groupTitleFitCache.set(job.banner, job.key);
-    groupTitleFitResults.set(job.key, {
-      fontSize: job.text.style.fontSize, whiteSpace: job.text.style.whiteSpace
-    });
-    if (groupTitleFitResults.size > GROUP_TITLE_FIT_RESULT_LIMIT) {
-      groupTitleFitResults.delete(groupTitleFitResults.keys().next().value);
-    }
-  });
-}
-
-function requestGroupTitleAutoFit() {
-  if (groupTitleFitFrame) return;
-  groupTitleFitFrame = requestAnimationFrame(() => {
-    groupTitleFitFrame = 0;
-    if (!document.getElementById('screen-create').classList.contains('active')) return;
-    fitGroupTitles(document.querySelectorAll('#center-area .center-page.active .group-title-banner'));
-  });
-}
-
-function observeGroupTitles(container) {
-  groupTitleResizeObserver.disconnect();
-  container.querySelectorAll('.group-title-banner').forEach(banner => groupTitleResizeObserver.observe(banner));
-  requestGroupTitleAutoFit();
-}
-
-// 제목 내용 변경만 감시한다. 이미지·주소·패널 변경은 그룹 맞춤을 예약하지 않는다.
-new MutationObserver(records => {
-  if (records.some(record => {
-    const target = record.target instanceof Element ? record.target : record.target.parentElement;
-    return target?.closest('.group-title-text');
-  })) requestGroupTitleAutoFit();
-}).observe(document.getElementById('center-area'), { childList: true, subtree: true, characterData: true });
-
 if (document.fonts) {
   const fontChanged = () => {
     titleFontRevision++;
     requestCardTitleAutoFit();
-    requestGroupTitleAutoFit();
   };
   document.fonts.ready.then(fontChanged);
   document.fonts.addEventListener('loadingdone', fontChanged);
@@ -2482,10 +2356,9 @@ function getGroupLayoutClass(count) {
 function renderGroupTitle(group, descriptionId) {
   const description = group.buttonDescription?.trim();
   const tooltip = description ? `${group.label} — ${description}` : group.label;
-  return `<span class="group-title-banner${description ? ' has-description' : ''}" title="${escapeHtml(tooltip)}">
+  return `<span class="group-title-overlay" title="${escapeHtml(tooltip)}">
     <span class="group-title-text">${escapeHtml(group.label)}</span>
-    ${description ? `<span class="group-title-divider" aria-hidden="true"></span>
-      <span class="group-title-description" id="${descriptionId}">${escapeHtml(description)}</span>` : ''}
+    ${description ? `<span class="group-title-description" id="${descriptionId}">${escapeHtml(description)}</span>` : ''}
   </span>`;
 }
 
@@ -5120,7 +4993,6 @@ subs.forEach(sub => {
 ════════════════════════════════════════════════ */
 
 function setupGroupButtonActions(containerEl) {
-  observeGroupTitles(containerEl);
   containerEl.querySelectorAll('.group-select-btn').forEach(btn => {
     const usesFastReveal = btn.closest('.group-reveal-flow');
     const finishReveal = (event) => {
