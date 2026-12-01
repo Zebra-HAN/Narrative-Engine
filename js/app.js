@@ -1963,7 +1963,6 @@ function initScrollResponsiveChrome() {
       renderedBottomProgress = targetBottomProgress;
       animationFrame = 0;
       bottomChrome.classList.toggle('chrome-render-suspended', targetBottomProgress === 1);
-      if (targetBottomProgress === 1) panelToggle.hidden = false;
       APP_PERF?.mark('panel.animation-finish', { bottom: targetBottomProgress });
     }
     APP_PERF?.end(perfRender);
@@ -1990,9 +1989,13 @@ function initScrollResponsiveChrome() {
     });
   }
 
+  function setPanelToggleExpanded(expanded) {
+    panelToggle.setAttribute('aria-expanded', String(expanded));
+    panelToggle.inert = expanded;
+  }
+
   function setMainBottomPanel(opening) {
-    panelToggle.setAttribute('aria-expanded', String(opening));
-    if (opening) panelToggle.hidden = true;
+    setPanelToggleExpanded(opening);
     resetGesture();
     if (!opening && isExtraMenuOpen()) closeExtraMenu();
     else if (opening && extraMenuState.dock) closeExtraMenu({ instant: true, scope: 'dock' });
@@ -2150,7 +2153,7 @@ function initScrollResponsiveChrome() {
       targetBottomProgress = renderedBottomProgress = animationStartBottomProgress = 1;
       animationStartedAt = performance.now();
       if (isExtraMenuOpen()) closeExtraMenu({ instant: true });
-      panelToggle.setAttribute('aria-expanded', 'false');
+      setPanelToggleExpanded(false);
       renderChrome();
     } else if (view !== 'subgroup') setMainBottomPanel(true);
     screen.classList.toggle('bottom-panel-visible', dockMode

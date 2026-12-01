@@ -535,7 +535,8 @@
 #screen-create > .card-panel-toggle {
   top: auto;
   bottom: max(4px, env(safe-area-inset-bottom, 0px));
-  z-index: 51;
+  /* The moving panel reveals the stationary opener as it slides down. */
+  z-index: 19;
   width: 41px;
   height: 24px;
   border-radius: 18px;
@@ -543,6 +544,7 @@
 
 #screen-create.card-controls-mode > .card-panel-toggle {
   bottom: calc(var(--card-dock-plate-height, 65px) - 12px);
+  z-index: 41;
 }
 
 /* Keep the new book's native 1179:2556 ratio. Crop its transparent top inset,
