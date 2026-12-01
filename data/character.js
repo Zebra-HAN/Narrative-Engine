@@ -73,7 +73,7 @@ const CHARACTER_CARDS = {
   character_axis: {
     groups: [
       {
-        id: 'character_axis_qualities', label: "존재·자질", buttonDescription: "영웅과 초월자가 위기를 넘는 법을 봅니다.", icon: "✦", layoutType: '3',
+        id: 'character_axis_qualities', label: "존재·자질", buttonDescription: "어떤 자질과 가능성을 지닌 인물인가?", icon: "✦", layoutType: '3',
         cards: [
           {
             name: "영웅",
@@ -791,7 +791,7 @@ const CHARACTER_CARDS = {
         ]
       },
       {
-        id: 'character_axis_identity_fate', label: "처지·정체성·운명", buttonDescription: "몰락과 위장이 낳는 갈등을 고릅니다.", icon: "🧭", layoutType: '3',
+        id: 'character_axis_identity_fate', label: "처지·정체성·운명", buttonDescription: "어떤 처지와 운명을 짊어졌는가?", icon: "🧭", layoutType: '3',
         cards: [
           {
             name: "몰락자",
@@ -2482,7 +2482,7 @@ const CHARACTER_CARDS = {
         ]
       },
       {
-        id: 'character_axis_life_direction', label: "삶의 방향·존재 방식", buttonDescription: "탐구와 창조 등 삶의 방향을 고릅니다.", icon: "🌱", layoutType: '3',
+        id: 'character_axis_life_direction', label: "삶의 방향·존재 방식", buttonDescription: "무엇을 추구하며 살아가는가?", icon: "🌱", layoutType: '3',
         cards: [
           {
             name: "탐구자",
@@ -3873,7 +3873,7 @@ const CHARACTER_CARDS = {
         ]
       },
       {
-        id: 'character_axis_relationships_roles', label: "관계·서사적 역할", buttonDescription: "조력자와 경쟁자의 역할을 고릅니다.", icon: "🤝", layoutType: '3',
+        id: 'character_axis_relationships_roles', label: "관계·서사적 역할", buttonDescription: "다른 인물의 이야기에서 어떤 역할인가?", icon: "🤝", layoutType: '3',
         cards: [
           {
             name: "조력자",
@@ -5099,7 +5099,7 @@ const CHARACTER_CARDS = {
    archetype: {
   groups: [
     {
-      id: 'archetype_goals_desires', label: '목적·욕망', buttonDescription: "애정과 생존, 성취 등 인물을 행동하게 하는 욕망과 선택을 고릅니다.", icon: '🎯', layoutType: '2',
+      id: 'archetype_goals_desires', label: '목적·욕망', buttonDescription: "무엇이 인물을 움직이게 하는가?", icon: '🎯', layoutType: '2',
       cards: [
         { type: 'section', label: "관계 · 애정 · 유대" },
         {
@@ -6345,7 +6345,7 @@ const CHARACTER_CARDS = {
       ]
     },
     {
-      id: 'archetype_positive_neutral', label: '긍정·중립', buttonDescription: "낙관과 성실이 낳는 선택을 봅니다.", icon: '☀️', layoutType: '2',
+      id: 'archetype_positive_neutral', label: '긍정·중립', buttonDescription: "인물의 강점과 개성을 만드는 성향.", icon: '☀️', layoutType: '2',
       cards: [
         { type: 'section', label: "긍정·희망·회복력" },
         {
@@ -7270,7 +7270,7 @@ const CHARACTER_CARDS = {
       ]
     },
     {
-      id: 'archetype_negative_flaws', label: '부정·결점', buttonDescription: "회피와 기만, 집착이 판단을 흐리고 관계를 흔드는 모습을 살펴봅니다.", icon: '⚡', layoutType: '2',
+      id: 'archetype_negative_flaws', label: '부정·결점', buttonDescription: "인물의 판단과 행동을 그르치는 결점.", icon: '⚡', layoutType: '2',
       cards: [
         { type: 'section', label: "나태·회피·편의" },
         {
@@ -8543,11 +8543,11 @@ const CHARACTER_CARDS = {
 race: {   /* ═══  [종족]  ═══ */
   groups: [
     {
-      id: 'race_animals', label: '동물 종족', buttonDescription: "육지와 물, 고대의 동물을 고릅니다.", layoutType: '2',
+      id: 'race_animals', label: '동물 종족', buttonDescription: "동물의 생태를 바탕으로 한 종족.", layoutType: '2',
       img: 'images/character/group/animal.jpg',
       subgroups: [
         {
-          id: 'race_animals_land', label: "육상 동물", buttonDescription: "땅 위 동물에서 종족 소재를 찾습니다.", img: "images/character/group/animal.jpg",
+          id: 'race_animals_land', label: "육상 동물", buttonDescription: "땅 위의 생태를 바탕으로 한 종족.", img: "images/character/group/animal.jpg",
           cards: [
             { type: 'section', label: "고양잇과" },
             { name: "고양이" },
@@ -8830,7 +8830,7 @@ race: {   /* ═══  [종족]  ═══ */
           ]
         },
         {
-          id: 'race_animals_aquatic', label: "수중 생물", buttonDescription: "고래와 물고기 등 물속 생물을 고릅니다.", img: "images/core/home/bg_island.jpg",
+          id: 'race_animals_aquatic', label: "수중 생물", buttonDescription: "물속 생활에 적응한 종족의 모티프.", img: "images/core/home/bg_island.jpg",
           cards: [
             { type: 'section', label: "고래류" },
             { name: "흰긴수염고래" },
@@ -9082,7 +9082,7 @@ race: {   /* ═══  [종족]  ═══ */
           ]
         },
         {
-          id: 'race_animals_semiaquatic', label: "반수생・양서류", buttonDescription: "수달과 악어 등 물가 생물을 고릅니다.", img: "images/character/race/kappa.jpg",
+          id: 'race_animals_semiaquatic', label: "반수생・양서류", buttonDescription: "물과 육지를 오가는 생물의 모티프.", img: "images/character/race/kappa.jpg",
           cards: [
             { type: 'section', label: "반수생 포유류" },
             { name: "수달" },
@@ -9215,7 +9215,7 @@ race: {   /* ═══  [종족]  ═══ */
           ]
         },
         {
-          id: 'race_animals_extinct', label: "고대・멸종 동물", buttonDescription: "공룡과 익룡 등 멸종 동물을 고릅니다.", img: "images/core/home/bg_dinosaur.jpg",
+          id: 'race_animals_extinct', label: "고대・멸종 동물", buttonDescription: "사라진 생물에서 비롯된 종족의 모티프.", img: "images/core/home/bg_dinosaur.jpg",
           cards: [
             { type: 'section', label: "대형 육식 공룡" },
             { name: "티라노사우루스" },
@@ -9444,11 +9444,11 @@ race: {   /* ═══  [종족]  ═══ */
       ]
     },
     {
-      id: 'race_insects_plants', label: '곤충・식물', buttonDescription: "곤충과 식물, 균류를 소재로 삼습니다.", layoutType: '2',
+      id: 'race_insects_plants', label: '곤충・식물', buttonDescription: "작은 생물과 식생에서 비롯된 종족.", layoutType: '2',
       img: 'images/character/race/greenman.jpg',
       subgroups: [
         {
-          id: 'race_insects_plants_invertebrates', label: "곤충・소형 무척추동물", buttonDescription: "딱정벌레와 나비, 거미 등 작은 생물에서 외형 소재를 고릅니다.", img: "images/character/race/arachne.jpg",
+          id: 'race_insects_plants_invertebrates', label: "곤충・소형 무척추동물", buttonDescription: "작은 무척추동물에서 비롯된 몸과 생태.", img: "images/character/race/arachne.jpg",
           cards: [
             { type: 'section', label: "딱정벌레류" },
             { name: "장수풍뎅이" },
@@ -9668,7 +9668,7 @@ race: {   /* ═══  [종족]  ═══ */
           ]
         },
         {
-          id: 'race_insects_plants_plants', label: "식물", buttonDescription: "나무와 꽃, 덩굴과 작물 중에서 식물 종족의 모티프를 고릅니다.", img: "images/core/home/forestglow.jpg",
+          id: 'race_insects_plants_plants', label: "식물", buttonDescription: "뿌리내리고 자라는 생명에서 얻는 모티프.", img: "images/core/home/forestglow.jpg",
           cards: [
             { type: 'section', label: "활엽수" },
             { name: "참나무" },
@@ -10047,7 +10047,7 @@ race: {   /* ═══  [종족]  ═══ */
           ]
         },
         {
-          id: 'race_insects_plants_microorganisms', label: "균류・미생물", buttonDescription: "버섯과 곰팡이, 미세조류 같은 생물에서 종족의 모티프를 고릅니다.", img: "images/character/race/amoeba.jpg",
+          id: 'race_insects_plants_microorganisms', label: "균류・미생물", buttonDescription: "눈에 잘 띄지 않는 생명과 그 생태.", img: "images/character/race/amoeba.jpg",
           cards: [
             { type: 'section', label: "친숙한 버섯" },
             { name: "표고버섯" },
@@ -10200,7 +10200,7 @@ race: {   /* ═══  [종족]  ═══ */
       description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
       detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
       id: 'race_human',     /* ─  메인 메뉴 ─ */
-      label: '인간형', buttonDescription: "피부색과 머리색, 눈과 체형을 고릅니다.",
+      label: '인간형', buttonDescription: "인간형 인물의 외모는 어떤 인상인가?",
       layoutType: '3',  /* ← 여기에 '5'/'4'/'3'/'2' 중 원하는 가로 카드 개수를 입력하면 이 그룹 카드 목록에 고정 적용됨 */
       icon: '👤',
       img: 'images/character/group/human.jpg',   /* ─  그룹 이미지 ─ */
@@ -10209,7 +10209,7 @@ race: {   /* ═══  [종족]  ═══ */
           description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
           detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
           id: 'race_human_skin',   /* 🟥🟥🟥🟥🟥🟥🟥 소그룹  1 🟥🟥🟥🟥🟥🟥🟥 */
-          label: '피부', buttonDescription: "피부색과 머리색을 조합합니다.",
+          label: '피부', buttonDescription: "인물의 피부에는 어떤 빛깔이 있는가?",
           icon: '🟫', img: 'images/golem.png',
           cards: [         /* ─────[ ⬇️ 카드 ⬇️ ]───── */
             { icon: '⬜', name: '백색 2015 헤더 에러 이름을 엄청길게하면 어디까지 보이는지 한번 체크해 보아요',   desc:'내용' ,   detail:'【상세】 정보\n【상세】\n\n내용 '}, 
@@ -10231,7 +10231,7 @@ race: {   /* ═══  [종족]  ═══ */
           description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
           detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
           id: 'race_human_hair',     /* 🟧🟧🟧🟧🟧🟧🟧 소그룹  2 🟧🟧🟧🟧🟧🟧🟧 */
-          label: '모발 이름 테스트중 이건 엄청길게 함 해보자', buttonDescription: "금발·흑발·적발·백발을 고릅니다.",
+          label: '모발 이름 테스트중 이건 엄청길게 함 해보자', buttonDescription: "어떤 머리색이 인물의 첫인상을 만드는가?",
           icon: '💇',
           cards: [        /* ─────[ ⬇️ 카드 ⬇️ ]───── */
             { icon: '🟡', name: '금발',   desc:'내용' ,   detail:'【상세】 정보\n【상세】\n\n내용 '}, 
@@ -10244,7 +10244,7 @@ race: {   /* ═══  [종족]  ═══ */
           description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
           detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
           id: 'race_human_eye',    /* 🟨🟨🟨🟨🟨🟨🟨  소그룹  3  🟨🟨🟨🟨🟨🟨🟨 */
-          label: '눈 도 한번', buttonDescription: "푸른색부터 보라색까지 눈빛을 고릅니다.",
+          label: '눈 도 한번', buttonDescription: "눈동자의 색은 어떤 인상을 주는가?",
           icon: '👁',
           cards: [         /* ─────[ ⬇️ 카드 ⬇️ ]───── */
             { icon: '🔵', name: '청안 길이',   desc:'내용' ,   detail:'【상세】 정보\n【상세】\n\n내용 '}, 
@@ -10257,7 +10257,7 @@ race: {   /* ═══  [종족]  ═══ */
           description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
           detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
           id: 'race_human_body',   /* 🟩🟩🟩🟩🟩🟩🟩 소그룹  4  🟩🟩🟩🟩🟩🟩🟩 */
-          label: '신체이름 테스트중 길게해', buttonDescription: "근육질과 날렵한 체형을 비교합니다.",
+          label: '신체이름 테스트중 길게해', buttonDescription: "몸의 윤곽에서 어떤 인상이 드러나는가?",
           icon: '💪',
           cards: [         /* ─────[ ⬇️ 카드 ⬇️ ]───── */
             { icon: '💪', name: '근육질 이름도 길게 해보자 엄청길게',   desc:'내용' ,   detail:'【상세】 정보\n【상세】\n\n내용 '}, 
@@ -10277,7 +10277,7 @@ race: {   /* ═══  [종족]  ═══ */
       description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
       detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
       id: 'race_fantasy',
-      label: '판타지 종족', buttonDescription: "엘프와 용의 특징과 대사를 봅니다.",
+      label: '판타지 종족', buttonDescription: "현실에 존재하지 않는 종족과 그들의 삶.",
       icon: '  ',
       layoutType: '4',
       img: 'images/character/group/fantasy.jpg',
@@ -10469,7 +10469,7 @@ race: {   /* ═══  [종족]  ═══ */
 anthropomorphism: {
   groups: [
     {
-      id: 'anthropomorphism_elements', label: "원소・자연물", buttonDescription: "불과 바위를 인물로 그립니다.", icon: "🔥", layoutType: '2',
+      id: 'anthropomorphism_elements', label: "원소・자연물", buttonDescription: "자연을 이루는 것에 깃든 인격.", icon: "🔥", layoutType: '2',
       cards: [
         { type: 'section', label: "불・열" },
         { name: "불" },
@@ -10611,7 +10611,7 @@ anthropomorphism: {
       ]
     },
     {
-      id: 'anthropomorphism_materials', label: "광물・물질", buttonDescription: "보석과 금속의 질감을 고릅니다.", icon: "💎", layoutType: '2',
+      id: 'anthropomorphism_materials', label: "광물・물질", buttonDescription: "물질의 성질에서 태어난 인격.", icon: "💎", layoutType: '2',
       cards: [
         { type: 'section', label: "금속" },
         { name: "금" },
@@ -10797,7 +10797,7 @@ anthropomorphism: {
       ]
     },
     {
-      id: 'anthropomorphism_objects', label: "사물・생활용품", buttonDescription: "생활용품에 인격을 입힙니다.", icon: "🧺", layoutType: '2',
+      id: 'anthropomorphism_objects', label: "사물・생활용품", buttonDescription: "손에 익은 물건에 깃든 인격.", icon: "🧺", layoutType: '2',
       cards: [
         { type: 'section', label: "문구・필기용품" },
         { name: "연필" },
@@ -11204,7 +11204,7 @@ anthropomorphism: {
       ]
     },
     {
-      id: 'anthropomorphism_machines', label: "기계・인공물", buttonDescription: "기계의 쓰임새를 인물에 담습니다.", icon: "⚙️", layoutType: '2',
+      id: 'anthropomorphism_machines', label: "기계・인공물", buttonDescription: "기계의 기능이 성격이 된 존재.", icon: "⚙️", layoutType: '2',
       cards: [
         { type: 'section', label: "주방 가전제품" },
         { name: "냉장고" },
@@ -11576,7 +11576,7 @@ anthropomorphism: {
       ]
     },
     {
-      id: 'anthropomorphism_food', label: "음식", buttonDescription: "음식의 맛과 모양을 살립니다.", icon: "🍽️", layoutType: '2',
+      id: 'anthropomorphism_food', label: "음식", buttonDescription: "맛과 식감에 인격을 부여한 존재.", icon: "🍽️", layoutType: '2',
       cards: [
         { type: 'section', label: "빵류" },
         { name: "식빵" },
@@ -11889,7 +11889,7 @@ anthropomorphism: {
       ]
     },
     {
-      id: 'anthropomorphism_phenomena', label: "자연현상", buttonDescription: "날씨와 계절을 인물로 그립니다.", icon: "🌩️", layoutType: '2',
+      id: 'anthropomorphism_phenomena', label: "자연현상", buttonDescription: "날씨와 계절에 깃든 인격.", icon: "🌩️", layoutType: '2',
       cards: [
         { type: 'section', label: "구름・안개・대기 현상" },
         { name: "뭉게구름" },
@@ -12079,7 +12079,7 @@ anthropomorphism: {
       ]
     },
     {
-      id: 'anthropomorphism_concepts', label: "비물질・추상 개념", buttonDescription: "감정과 운명에 모습을 줍니다.", icon: "💭", layoutType: '2',
+      id: 'anthropomorphism_concepts', label: "비물질・추상 개념", buttonDescription: "보이지 않는 관념의 의인화.", icon: "💭", layoutType: '2',
       cards: [
         { type: 'section', label: "감정" },
         { name: "기쁨" },
@@ -12466,7 +12466,7 @@ anthropomorphism: {
         description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         id: 'job_1',
-        label: '직업1', buttonDescription: "천사와 기사, 장인 등 역할을 고릅니다.",
+        label: '직업1', buttonDescription: "",
         layoutType: '5',  
         icon: '👤',
         img:'images/core/home/bg_map.jpg',
@@ -12502,7 +12502,7 @@ anthropomorphism: {
          description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
          detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         id: 'job_3',
-        label: '직업3', buttonDescription: "첩보원과 연금술사에 성격을 더합니다.",
+        label: '직업3', buttonDescription: "",
         layoutType: '4',  
         icon: '✨',
         img:'images/core/home/bg_island.jpg',
@@ -12531,7 +12531,7 @@ anthropomorphism: {
    ════════════════════════════════════════════════ */  
   personality: {
   groups: [
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'personality_existing', label:'기존 성격', buttonDescription: "낙관과 비관, 충동과 신중함처럼 대비되는 성향을 고릅니다.", icon:'📚', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'personality_existing', label:'기존 성격', buttonDescription: "인물의 평소 판단과 행동을 이끄는 기질.", icon:'📚', cards:[
     { icon:'🔥', name:'열정적'   }, { icon:'❄',  name:'냉정한'    }, { icon:'🌊', name:'유연한'   },
     { icon:'🪨', name:'완고한'   }, { icon:'🌟', name:'낙관적'     }, { icon:'🌑', name:'비관적'   },
     { icon:'💫', name:'충동적'   }, { icon:'⚖',  name:'신중한'    }, { icon:'🎭', name:'이중적'   },
@@ -12540,28 +12540,28 @@ anthropomorphism: {
     { icon:'🔬', name:'분석적'   }, { icon:'🎨', name:'예술적'     }, { icon:'🤝', name:'친화적'   },
     { icon:'👤', name:'고독한'   }, { icon:'✨', name:'신비로운'    },
   ] },
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'personality_new', label:'상황별 성격', buttonDescription: "위기와 협상, 실수 앞에서 드러나는 성격을 고릅니다.", icon:'🧠', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'personality_new', label:'상황별 성격', buttonDescription: "특정한 상황에서 어떤 성격이 드러나는가?", icon:'🧠', cards:[
       { icon:'🧊', name:'위기에도 침착한' },
       { icon:'🌞', name:'낯선 이에게 다정한' },
       { icon:'🦊', name:'협상에 능숙한' },
       { icon:'🌱', name:'실수를 인정하는' },
       { icon:'⚡', name:'결단이 빠른' }
     ]},
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'personality_social', label:'대인 관계 성격', buttonDescription: "경청과 경계, 중재처럼 사람을 대하는 태도를 정합니다.", icon:'🤝', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'personality_social', label:'대인 관계 성격', buttonDescription: "타인에게 다가가거나 거리를 두는 태도.", icon:'🤝', cards:[
       { icon:'💬', name:'사교적인' },
       { icon:'👂', name:'경청하는' },
       { icon:'🎁', name:'배려심 깊은' },
       { icon:'🧱', name:'경계심이 강한' },
       { icon:'🕊️', name:'갈등을 중재하는' }
     ]},
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'personality_emotion', label:'감정 표현 성격', buttonDescription: "감정을 숨기거나 드러내는 방식과 그 기복을 살펴봅니다.", icon:'💗', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'personality_emotion', label:'감정 표현 성격', buttonDescription: "감정을 얼마나 드러내거나 숨기는가?", icon:'💗', cards:[
       { icon:'😊', name:'감정이 풍부한' },
       { icon:'🎭', name:'감정을 숨기는' },
       { icon:'🔥', name:'쉽게 흥분하는' },
       { icon:'🌊', name:'감정 기복이 큰' },
       { icon:'🪷', name:'평정심을 유지하는' }
     ]},
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'personality_values', label:'가치관별 성격', buttonDescription: "원칙과 자유, 성취와 책임 중 인물이 앞세울 가치를 고릅니다.", icon:'🧭', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'personality_values', label:'가치관별 성격', buttonDescription: "인물은 무엇을 기준으로 판단하는가?", icon:'🧭', cards:[
       { icon:'⚖️', name:'원칙을 중시하는' },
       { icon:'🏆', name:'성취를 추구하는' },
       { icon:'🗽', name:'자유를 사랑하는' },
@@ -12583,7 +12583,7 @@ anthropomorphism: {
         description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         id: 'attribute_1',
-        label: '속성의 이름이 엄청 길어서 어떻게 될지 테스트', buttonDescription: "반신과 검사 등 인물 유형을 고릅니다.", /*그룹 이름*/
+        label: '속성의 이름이 엄청 길어서 어떻게 될지 테스트', buttonDescription: "", /*그룹 이름*/
         layoutType: '4', 
         icon: '👤',
         cards: [
@@ -12604,7 +12604,7 @@ anthropomorphism: {
         description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         id: 'attribute_2',
-        label: '이쪽도 좀 길게', buttonDescription: "사냥꾼과 상인, 점술사를 살펴봅니다.",
+        label: '이쪽도 좀 길게', buttonDescription: "",
         layoutType: '2', 
         icon: '🐾',
         cards: [
@@ -12617,7 +12617,7 @@ anthropomorphism: {
         description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         id: 'attribute_3',
-        label: '속성 3', buttonDescription: "첩보원과 긴 제목 예시를 봅니다.",
+        label: '속성 3', buttonDescription: "",
         layoutType: '5',  
         icon: '✨',
         cards: [
@@ -12629,7 +12629,7 @@ anthropomorphism: {
      description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
      detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         id: 'attribute_4',
-        label: '속성 4', buttonDescription: "해적과 귀족, 드루이드를 살펴봅니다.",
+        label: '속성 4', buttonDescription: "",
         icon: '🐾',
         cards: [
     { icon:'🏴', name:'해적'      }, { icon:'🐾', name:'사냥꾼'      }, { icon:'💰', name:'상인'     },
@@ -12641,7 +12641,7 @@ anthropomorphism: {
         description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         id: 'attribute_5',
-        label: '속성 5', buttonDescription: "연금술사와 첩보원을 비교합니다.",
+        label: '속성 5', buttonDescription: "",
         icon: '✨',
         cards: [
               { icon:'⚗', name:'연금술사'  },
@@ -12652,7 +12652,7 @@ anthropomorphism: {
      description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
      detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         id: 'attribute_6',
-        label: '속성 6번', buttonDescription: "배우와 점술사, 용기사를 비교합니다.",
+        label: '속성 6번', buttonDescription: "",
         icon: '🐾',  img:'images/Peep.png',
         cards: [
     { icon:'🏴', name:'해적'      }, { icon:'🐾', name:'사냥꾼'      }, { icon:'💰', name:'상인'     },
@@ -12675,7 +12675,7 @@ anthropomorphism: {
         description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         id: 'attribute_1',
-        label: '속성의 이름이 엄청 길어서 어떻게 될지 테스트', buttonDescription: "검사와 치유사, 장인을 살펴봅니다.", /*그룹 이름*/
+        label: '속성의 이름이 엄청 길어서 어떻게 될지 테스트', buttonDescription: "", /*그룹 이름*/
         icon: '👤',
         cards: [
    { icon:'⚔', name:'검사' ,     desc:'내용' ,   detail:'【상세】 정보\n【상세】\n\n내용' },
@@ -12691,7 +12691,7 @@ anthropomorphism: {
         description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         id: 'attribute_2',
-        label: '이쪽도 좀 길게', buttonDescription: "해적과 상인, 용기사를 살펴봅니다.",
+        label: '이쪽도 좀 길게', buttonDescription: "",
         icon: '🐾',
         cards: [
     { icon:'🏴', name:'해적'      }, { icon:'🐾', name:'사냥꾼'      }, { icon:'💰', name:'상인'     },
@@ -12703,7 +12703,7 @@ anthropomorphism: {
         description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         id: 'attribute_3',
-        label: '속성 3', buttonDescription: "연금술과 첩보에 어울리는 역할을 봅니다.",
+        label: '속성 3', buttonDescription: "",
         icon: '✨',
         cards: [
               { icon:'⚗', name:'연금술사'  },
@@ -12714,7 +12714,7 @@ anthropomorphism: {
      description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
      detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',
         id: 'attribute_4',
-        label: '속성 4', buttonDescription: "귀족과 배우, 용기사를 살펴봅니다.",
+        label: '속성 4', buttonDescription: "",
         icon: '🐾',
         cards: [
 
@@ -12732,7 +12732,7 @@ anthropomorphism: {
    ════════════════════════════════════════════════ */  
   relation: {
   groups: [
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'relation_existing', label:'기존 관계', buttonDescription: "연인과 동맹, 숙적의 관계를 고릅니다.", icon:'📚', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'relation_existing', label:'기존 관계', buttonDescription: "인물들은 어떤 관계로 연결되어 있는가?", icon:'📚', cards:[
     { icon:'👥', name:'체크 02:17→02:43',   desc:'내용' ,   detail:'【상세】 정보\n【상세】\n\n내용'},
      { type: 'section' ,  label: ' 헤더 — 추가 내용 ' }, 
      { icon:'❤',  name:'연인' ,   desc:'내용' ,   detail:'【상세】 정보\n【상세】\n\n내용' },
@@ -12744,7 +12744,7 @@ anthropomorphism: {
     { icon:'🔮', name:'예언의 관계'  }, { icon:'💫', name:'전생인연'        }, { icon:'🌿', name:'치유자와 상처'},
     { icon:'⚖', name:'거래관계'     }, { icon:'🌑', name:'어둠의 계약'     },
   ] },
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'relation_new', label:'변화하는 관계', buttonDescription: "비밀과 동맹이 관계를 바꾸는 때를 봅니다.", icon:'🔗', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'relation_new', label:'변화하는 관계', buttonDescription: "인물들의 관계는 어떻게 달라지는가?", icon:'🔗', cards:[
       { icon:'🫱🏻‍🫲🏼', name:'불편한 동맹' },
       { icon:'🪢', name:'공동의 비밀' },
       { icon:'🌉', name:'화해를 잇는 사이' },

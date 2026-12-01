@@ -99,7 +99,7 @@ const WORLD_CARDS = {
 /* ════════════════════════════════════════════════     🔻 장애물 - 1 인간·사회: society🔻     ════════════════════════════════════════════════ */
        
     { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id: 'society',
-      label: '인간·사회', buttonDescription: "적대와 제도가 인물을 막는 법을 고릅니다.",
+      label: '인간·사회', buttonDescription: "사람과 사회는 어떻게 인물의 행동을 막는가?",
       layoutType: '2',
       img: 'images/world/group/society.jpg',
       cards: [
@@ -785,7 +785,7 @@ const WORLD_CARDS = {
 
 /* ════════════════════════════════════════════════     🔻 장애물 - 2  세계·환경: environment 🔻     ════════════════════════════════════════════════ */
     { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id: 'environment',
-      label: '세계·환경', buttonDescription: "지형과 재난으로 환경의 위협을 만듭니다.",
+      label: '세계·환경', buttonDescription: "세계의 환경은 무엇을 어렵게 만드는가?",
       layoutType: '2',
       img: 'images/world/group/environment.jpg',
       cards: [
@@ -1246,7 +1246,7 @@ const WORLD_CARDS = {
 /* ════════════════════════════════════════════════     🔻 장애물 - 3 생존·자원·수단: survival🔻     ════════════════════════════════════════════════ */
        
     { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id: 'survival',
-      label: '생존·자원·수단', buttonDescription: "물과 식량 등 생존에 필요한 것을 봅니다.",
+      label: '생존·자원·수단', buttonDescription: "살아남는 데 필요한 무엇이 부족한가?",
       layoutType: '2',
       img: 'images/world/group/survival.jpg',
       cards: [
@@ -1367,7 +1367,7 @@ const WORLD_CARDS = {
 /* ════════════════════════════════════════════════     🔻 장애물 - 4 정보·시간·상황: context 🔻     ════════════════════════════════════════════════ */
        
     { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id: 'context',
-      label: '정보·시간·상황', buttonDescription: "정보·시간·상황의 입력 예시를 봅니다.",
+      label: '정보·시간·상황', buttonDescription: "정보와 시간의 제약이 어떻게 발목을 잡는가?",
       layoutType: '2',
       img: 'images/world/group/context.jpg',
       cards: [
@@ -1381,7 +1381,7 @@ const WORLD_CARDS = {
 /* ════════════════════════════════════════════════     🔻 장애물 - 5 세계 법칙: lars 🔻     ════════════════════════════════════════════════ */
        
     { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id: 'lars',
-      label: '세계 법칙', buttonDescription: "세계 법칙의 임시 카드를 봅니다.",
+      label: '세계 법칙', buttonDescription: "세계의 규칙은 어떤 행동을 가로막는가?",
       layoutType: '2',
       img: 'images/world/group/laws.jpg',
       cards: [
@@ -1395,7 +1395,7 @@ const WORLD_CARDS = {
 /* ════════════════════════════════════════════════     🔻 장애물 - 6 초자연: supernatural 🔻     ════════════════════════════════════════════════ */
        
     { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id: 'supernatural',
-      label: '초자연', buttonDescription: "초자연 분류의 임시 카드를 봅니다.",
+      label: '초자연', buttonDescription: "초자연적 힘은 어떤 장벽이 되는가?",
       layoutType: '2',
       img: 'images/world/group/supernatural.jpg',
       cards: [
@@ -1412,7 +1412,7 @@ const WORLD_CARDS = {
 /* ════════════════════════════════════════════════      세팅 = 배경     ════════════════════════════════════════════════ */  
   setting: {
   groups: [
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'setting_existing', label:'기존 배경', buttonDescription: "관계와 전쟁이 만든 장애물을 봅니다.", icon:'📚', layoutType: '2', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'setting_existing', label:'기존 배경', buttonDescription: "인물의 행동을 제약하는 사회적 배경.", icon:'📚', layoutType: '2', cards:[
         {
           "type": "section",
           "label": " 사람·관계의 장애물 — 다른 사람은 어떤 방식으로 인물의 목적·행동·생존을 방해하는가? "
@@ -2538,7 +2538,7 @@ const WORLD_CARDS = {
           "detailB": "자신이 속한 집단과 개인적 신념이 충돌함\n\n전쟁을 끝내려면 자신의 편에 불리한 선택을 해야 함\n\n적군 안에 은인이 있음\n\n원수를 죽일 기회와 더 큰 임무가 충돌함\n\n전쟁에서 승리하는 것과 소중한 사람을 지키는 것이 양립하지 않음\n\n전쟁 자체에 관심 없지만 계속 선택을 강요받음\n\n원래 목표를 달성하려면 전쟁을 먼저 끝내야 하는 상황이 됨\n\n"
         }
       ] },
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'setting_new', label:'경계의 배경', buttonDescription: "권력과 의무의 방해를 세분해 봅니다.", icon:'🗺️', layoutType: '2', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'setting_new', label:'경계의 배경', buttonDescription: "인물이 넘기 어려운 사회의 경계와 제약.", icon:'🗺️', layoutType: '2', cards:[
         {
           "type": "section",
           "label": "사람·관계의 장애물 1 — 다른 사람은 어떤 방식으로 인물의 목적·행동·생존을 방해하는가?"
@@ -3720,7 +3720,7 @@ const WORLD_CARDS = {
 
   location: {
   groups: [
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'location_existing', label:'기존 장소', buttonDescription: "고성부터 우주 정거장까지 무대를 고릅니다.", icon:'📚', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'location_existing', label:'기존 장소', buttonDescription: "이야기는 어떤 공간에서 벌어지는가?", icon:'📚', cards:[
      
     { icon:'🏰', name:'고성' },
     { icon:'🌲', name:'고대 숲' },
@@ -3731,7 +3731,7 @@ const WORLD_CARDS = {
     { icon:'🚢', name:'해상 도시' },
     { icon:'🌌', name:'우주 정거장' },
   ] },
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'location_new', label:'비밀 장소', buttonDescription: "봉인된 탑처럼 비밀스러운 장소를 고릅니다.", icon:'📍', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'location_new', label:'비밀 장소', buttonDescription: "평범한 세계 너머에 어떤 공간이 숨어 있는가?", icon:'📍', cards:[
       { icon:'🚪', name:'주인 없는 여관' },
       { icon:'🗼', name:'봉인된 관측탑' },
       { icon:'🌉', name:'두 세계의 다리' },
@@ -3746,7 +3746,7 @@ const WORLD_CARDS = {
 
   item: {
   groups: [
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'item_existing', label:'기존 아이템', buttonDescription: "보석과 문서, 열쇠 등 물건을 고릅니다.", icon:'📚', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'item_existing', label:'기존 아이템', buttonDescription: "어떤 물건이 사건에 중요한 역할을 하는가?", icon:'📚', cards:[
      
     { icon:'💎', name:'마력 보석' },
     { icon:'📜', name:'고대 문서' },
@@ -3757,7 +3757,7 @@ const WORLD_CARDS = {
     { icon:'⚔', name:'전설의 검' },
     { icon:'📦', name:'수수께끼 상자' },
   ] },
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'item_new', label:'수수께끼 아이템', buttonDescription: "거짓이나 과거를 비추는 물건을 고릅니다.", icon:'💎', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'item_new', label:'수수께끼 아이템', buttonDescription: "물건의 기묘한 성질이 어떤 사건을 낳는가?", icon:'💎', cards:[
       { icon:'🧭', name:'거짓을 가리키는 나침반' },
       { icon:'🔔', name:'꿈을 깨우는 종' },
       { icon:'🪞', name:'과거를 비추는 거울' },
@@ -3772,7 +3772,7 @@ const WORLD_CARDS = {
 
   tool: {
   groups: [
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'tool_existing', label:'기존 도구', buttonDescription: "제작과 항해에 쓰는 도구를 고릅니다.", icon:'📚', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'tool_existing', label:'기존 도구', buttonDescription: "인물은 무엇을 써서 일을 해내는가?", icon:'📚', cards:[
      
     { icon:'🔨', name:'대장장이 망치' },
     { icon:'🪓', name:'벌목 도끼' },
@@ -3783,7 +3783,7 @@ const WORLD_CARDS = {
     { icon:'🛠', name:'만능 공구' },
     { icon:'⚒', name:'제작 도구' },
   ] },
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'tool_new', label:'탐험 도구', buttonDescription: "길을 잇거나 신호를 찾는 장비를 고릅니다.", icon:'🧰', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'tool_new', label:'탐험 도구', buttonDescription: "미지의 세계를 탐험하는 데 필요한 장비.", icon:'🧰', cards:[
       { icon:'🏮', name:'마력을 밝히는 등불' },
       { icon:'🪝', name:'공간을 잇는 갈고리' },
       { icon:'🔭', name:'시간을 보는 망원경' },
@@ -3798,7 +3798,7 @@ const WORLD_CARDS = {
 
   resource: {
   groups: [
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'resource_existing', label:'기존 자원', buttonDescription: "광석과 연료로 세계의 자원을 정합니다.", icon:'📚', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'resource_existing', label:'기존 자원', buttonDescription: "세계의 생활과 산업은 무엇에 기대는가?", icon:'📚', cards:[
      
     { icon:'⛏', name:'철광석' },
     { icon:'💎', name:'마정석' },
@@ -3809,7 +3809,7 @@ const WORLD_CARDS = {
     { icon:'🔥', name:'연료' },
     { icon:'🔋', name:'에너지 결정' },
   ] },
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'resource_new', label:'희귀 자원', buttonDescription: "별빛 결정 등 희귀한 자원을 고릅니다.", icon:'⛏️', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'resource_new', label:'희귀 자원', buttonDescription: "희소성과 특수한 성질을 지닌 자원.", icon:'⛏️', cards:[
       { icon:'💠', name:'별빛 결정' },
       { icon:'🌿', name:'회복의 이끼' },
       { icon:'🔥', name:'꺼지지 않는 석탄' },
@@ -3824,7 +3824,7 @@ const WORLD_CARDS = {
 
   tech: {
   groups: [
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'tech_existing', label:'기존 기술', buttonDescription: "증기와 통신망 등 문명 기술을 정합니다.", icon:'📚', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'tech_existing', label:'기존 기술', buttonDescription: "기술은 문명의 생활을 어떻게 바꾸는가?", icon:'📚', cards:[
      
     { icon:'⚙', name:'증기 기술', img:'images/Giant_Elf.jpg', subImg:'images/Peep.png' }, 
     { icon:'💡', name:'전기 문명' },
@@ -3844,7 +3844,7 @@ const WORLD_CARDS = {
     { icon:'⚗', name:'연금술' },
     { icon:'📡', name:'통신망' },
   ] },
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'tech_new', label:'금지된 기술', buttonDescription: "기억 편집과 시간 정지를 살펴봅니다.", icon:'⚙️', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'tech_new', label:'금지된 기술', buttonDescription: "기술이 세계에서 허용된 한계를 넘는다면?", icon:'⚙️', cards:[
       { icon:'🧠', name:'기억 편집술' },
       { icon:'🌀', name:'공간 접기 장치' },
       { icon:'🧬', name:'생명 복제 공정' },
@@ -3859,7 +3859,7 @@ const WORLD_CARDS = {
 
   skill: {
   groups: [
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'skill_existing', label:'기존 스킬', buttonDescription: "검술과 치유술, 용 조련을 살펴봅니다.", icon:'📚', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'skill_existing', label:'기존 스킬', buttonDescription: "훈련과 숙련으로 발휘하는 기술.", icon:'📚', cards:[
      
     { icon:'⚔', name:'검술' },
     { icon:'🏹', name:'궁술' },
@@ -3870,7 +3870,7 @@ const WORLD_CARDS = {
     { icon:'🧠', name:'전략 전술' },
     { icon:'🐉', name:'용 조련' },
   ] },
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'skill_new', label:'희귀 스킬', buttonDescription: "감정과 소리를 다루는 능력을 고릅니다.", icon:'✨', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'skill_new', label:'희귀 스킬', buttonDescription: "흔한 기술로는 할 수 없는 일은 무엇인가?", icon:'✨', cards:[
       { icon:'👁️', name:'감정의 흔적 읽기' },
       { icon:'🫥', name:'존재감 지우기' },
       { icon:'🧵', name:'끊어진 인연 잇기' },
@@ -3885,7 +3885,7 @@ const WORLD_CARDS = {
 
   culture: {
   groups: [
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'culture_existing', label:'기존 문화', buttonDescription: "통치와 신앙, 학문으로 문화를 정합니다.", icon:'📚', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'culture_existing', label:'기존 문화', buttonDescription: "공동체는 무엇을 믿고 어떻게 살아가는가?", icon:'📚', cards:[
      
     { icon:'👑', name:'군주제' }, { icon:'⚖', name:'공화제' },
     { icon:'🌿', name:'자연 숭배' }, { icon:'🔥', name:'전쟁 문화' },
@@ -3907,7 +3907,7 @@ const WORLD_CARDS = {
     { icon:'🎨', name:'예술 도시' },
     { icon:'👑', name:'귀족 사회' },
   ] },
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'culture_new', label:'생활과 의례', buttonDescription: "축제와 수확, 장례 의식을 고릅니다.", icon:'🏛️', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'culture_new', label:'생활과 의례', buttonDescription: "공동체는 중요한 순간을 어떻게 기리는가?", icon:'🏛️', cards:[
       { icon:'🌕', name:'보름달 이름짓기' },
       { icon:'🍞', name:'첫 수확 나눔' },
       { icon:'🎭', name:'신분 교환 축제' },
@@ -3922,7 +3922,7 @@ const WORLD_CARDS = {
 
   costume: {
   groups: [
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'costume_existing', label:'기존 의상', buttonDescription: "예복과 갑옷 등 인물의 차림을 고릅니다.", icon:'📚', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'costume_existing', label:'기존 의상', buttonDescription: "인물의 차림은 어떤 정체성을 드러내는가?", icon:'📚', cards:[
      
     { icon:'👑', name:'왕족 의복' },
     { icon:'🛡', name:'기사 갑옷' },
@@ -3933,7 +3933,7 @@ const WORLD_CARDS = {
     { icon:'🦾', name:'강화 슈트' },
     { icon:'🤖', name:'기계 장갑' },
   ] },
-    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'costume_new', label:'기능성 의상', buttonDescription: "활공과 위장에 쓰는 차림을 고릅니다.", icon:'👘', cards:[
+    { description: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.', detail: '추후 이 항목에 대한 설명과 활용 가이드가 추가될 예정입니다.',  id:'costume_new', label:'기능성 의상', buttonDescription: "차림새가 인물의 행동을 어떻게 돕는가?", icon:'👘', cards:[
       { icon:'🌧️', name:'빗물을 튕기는 망토' },
       { icon:'🪽', name:'활공용 날개옷' },
       { icon:'🌡️', name:'기온 적응 예복' },
