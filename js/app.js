@@ -2588,7 +2588,7 @@ sg.cards.forEach((card, cIdx) => {
       isGuide: true,
     }));
     page.classList.add('has-location-guide');
-    page.prepend(button);
+    page.appendChild(button);
   }
   area.appendChild(page);
 

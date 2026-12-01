@@ -583,21 +583,12 @@
   }
 }
 
-/* 그룹 위치는 패널 숨김 상태의 배치로 고정한다. 패널은 콘텐츠 위에 겹친다. */
+/* Group pages use the full canvas. The HUD overlays the canvas in both states. */
 #screen-create .center-page[data-chrome-view="group"],
 #screen-create .center-page[data-chrome-view="subgroup"] {
+  top: 0;
   padding-top: 8px;
   padding-bottom: 8px;
-}
-
-/* 서브그룹은 고정된 선택 화면이다. 제목 행 + min-height 목록이 만드는
-   여분 높이도 스크롤/바운스로 이동시키지 않는다. 커스텀 터치 핸들러는
-   계속 패널의 세로 제스처와 뒤로가기의 가로 제스처를 처리한다. */
-#screen-create .center-page[data-chrome-view="subgroup"] {
-  overflow: hidden;
-  overflow: clip;
-  overscroll-behavior: none;
-  touch-action: none;
 }
 
 /* 7개 이상은 실제 스크롤 뷰포트 안에서 목록 전체를 가운데 놓는다.

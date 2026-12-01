@@ -2095,14 +2095,34 @@ body::after {
   overflow: visible;        /* 배지가 버튼 바깥으로 튀어나올 수 있도록 */
 }
 
+#screen-create .center-page.has-location-guide {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+/* Let the guide scroll clear of the bottom controls without shifting the groups. */
+.has-location-guide::after {
+  content: '';
+  position: absolute;
+  grid-row: 3 / 4;
+  top: 44px;
+  left: 0;
+  width: 1px;
+  height: var(--bottom-chrome-height);
+  pointer-events: none;
+}
+
 .has-location-guide > .group-select-wrap {
-  min-height: calc(100% - 44px);
+  grid-row: 2;
+  min-height: 0;
 }
 
 .location-guide-button {
+  grid-row: 3;
+  align-self: start;
   display: block;
   min-height: 36px;
-  margin: 0 auto 8px;
+  margin: 8px auto 0;
   padding: 4px 12px;
   border: 1px solid var(--hotel-bronze);
   border-radius: var(--radius-btn);
