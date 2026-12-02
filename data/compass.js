@@ -152,7 +152,6 @@ const COMPASS_NAV = {
 
 const COMPASS_CARDS = {
   plot_structure: {
-    hideCardTotals: true,
     groups: [
       {
         id: 'plot_structure_story', label: "서사 설계", buttonDescription: "어떤 이야기를 만들 것인가?", icon: "📝", layoutType: '3',
