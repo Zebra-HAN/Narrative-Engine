@@ -316,17 +316,27 @@ body::after {
       from { opacity: 0; } /* 시작: 완전히 투명 (안 보임) */
       to { opacity: 1; }   /* 끝: 완전히 불투명 (선명해짐) */
     }
+    #screen-home #btn-creator-notebook {
+      font-size: clamp(16px, min(7.3vw, 4.2dvh), 32px);
+      letter-spacing: 0.015em;
+    }
     #screen-home .home-menu-label {
       display: inline-block;
-      color: #edce91;
-      background: linear-gradient(180deg, #fff0c5 0%, #e5bf77 38%, #b88b43 53%, #f2d598 74%, #d8ae63 100%);
+      color: #f0dbb2;
+      background: linear-gradient(180deg, #fff6e0 10%, #f5e6c7 36%, #c5a477 54%, #f1d8a9 77%, #c9a67a 100%);
       -webkit-background-clip: text;
       background-clip: text;
       -webkit-text-fill-color: transparent;
       -webkit-text-stroke: 0;
-      text-shadow: none;
-      filter: none;
+      filter: drop-shadow(0 2px 2px #101019) drop-shadow(0 4px 8px #090e1bd9);
       transition: filter 160ms ease-out;
+    }
+    @media (forced-colors: active) {
+      #screen-home .home-menu-label {
+        background: none;
+        -webkit-text-fill-color: ButtonText;
+        filter: none;
+      }
     }
     #screen-home .home-link:is(:active, .is-pressing) {
       transform: translateY(3px) scale(.96);
@@ -335,7 +345,7 @@ body::after {
       transition-duration: 0s;
     }
     #screen-home .home-link:is(:active, .is-pressing) .home-menu-label {
-      filter: brightness(1.22) drop-shadow(0 0 5px #ffd58080);
+      filter: brightness(1.22) drop-shadow(0 2px 2px #101019);
       transition-duration: 0s;
     }
 

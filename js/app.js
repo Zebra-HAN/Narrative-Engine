@@ -2188,8 +2188,55 @@ function goHome({ instant = false, playSound = true } = {}) {
     easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)'
   });
 }
+// Each shelf is an ordered list of books linked to existing or future screens.
+const CREATOR_NOTEBOOK_SHELVES = [
+  [{ title: '스토리 구조', cover: 'burgundy', screenId: 'screen-narrative' }],
+  [],
+];
+
+const notebookShelves = document.getElementById('notebook-shelves');
+const notebookTitle = document.getElementById('creator-notebook-title');
+let notebookBook = null;
+
+for (const books of CREATOR_NOTEBOOK_SHELVES) {
+  const shelf = document.createElement('div');
+  shelf.className = 'notebook-shelf';
+  if (!books.length) shelf.setAttribute('aria-hidden', 'true');
+  for (const { title, cover, screenId } of books) {
+    const book = document.createElement('button');
+    book.type = 'button';
+    book.className = 'notebook-book pressable';
+    book.dataset.cover = cover;
+    book.dataset.sound = 'card';
+    book.textContent = title;
+    book.addEventListener('click', () => {
+      notebookBook = book;
+      if (screenId === 'screen-narrative') goToNarrative();
+      else switchScreen(screenId, null, { type: 'instant' });
+    });
+    shelf.appendChild(book);
+  }
+  notebookShelves.appendChild(shelf);
+}
+
+function goToCreatorNotebook() {
+  const returning = document.getElementById('screen-narrative').classList.contains('active');
+  switchScreen('screen-creator-notebook', null, { type: 'instant' });
+  (returning && notebookBook ? notebookBook : notebookTitle).focus({ preventScroll: true });
+}
+
 function goToNarrative() {
+  const fromNotebook = document.getElementById('screen-creator-notebook').classList.contains('active');
+  document.querySelector('.narrative-back-btn').textContent = fromNotebook ? '← 비밀노트로' : '← 홈으로';
+  if (!fromNotebook) notebookBook = null;
   switchScreen('screen-narrative', null, { type: 'instant' });
+  if (fromNotebook) document.getElementById('narrative-title').focus({ preventScroll: true });
+}
+
+function leaveNarrative({ playSound = true } = {}) {
+  if (!notebookBook) return goHome({ playSound });
+  if (playSound) playReturnSound();
+  goToCreatorNotebook();
 }
 function goToCreate() {
 
@@ -6057,7 +6104,7 @@ window.BackSwipeMotion=(()=> {
 // storage alone reveal the previous screen, without an additional arrow.
 (()=> {
   let gesture=null, suppressClickUntil=0;
-  for(const id of ['screen-idea-mine','screen-create','screen-narrative']) {
+  for(const id of ['screen-idea-mine','screen-create','screen-narrative','screen-creator-notebook']) {
     const cue=document.createElement('span');cue.className='home-return-cue';cue.setAttribute('aria-hidden','true');document.getElementById(id).appendChild(cue);
   }
   function route() {
@@ -6074,7 +6121,9 @@ window.BackSwipeMotion=(()=> {
       if(document.getElementById('mine-page-main').hidden)return null;
     } else if(screen?.id==='screen-create') {
       if(currentSubId||!document.getElementById('page-default').classList.contains('active')||canNavigateBackInTrail())return null;
-    } else if(screen?.id!=='screen-narrative')return null;
+    } else if(screen?.id==='screen-narrative') {
+      return {screen,kind:'arrow',homeReturn:true,commit:()=>leaveNarrative({playSound:false})};
+    } else if(screen?.id!=='screen-creator-notebook')return null;
     return {screen,kind:'arrow',homeReturn:true,commit:()=>goHome({playSound:false})};
   }
   function resetGesture() {
@@ -6126,9 +6175,9 @@ window.BackSwipeMotion=(()=> {
   document.addEventListener('click',e=>{if(BackSwipeMotion.busy||performance.now()<suppressClickUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
 })();
 
-// An independent home entry, ready for the future character shop.
+// An independent home entry for future character recruitment.
 async function openCharacterShop() {
-  await showAppNotice('캐릭터 상점은 준비 중입니다.');
+  await showAppNotice('캐릭터 모집은 준비 중입니다.');
   document.getElementById('btn-character-shop').focus({preventScroll:true});
 }
 
