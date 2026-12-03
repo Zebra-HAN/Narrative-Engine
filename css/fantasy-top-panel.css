@@ -22,7 +22,8 @@
   transition: transform 190ms ease-out;
   font-family: 'Noto Sans KR', sans-serif;
 }
-#screen-create:not(.active) .creative-hud { visibility: hidden; }
+/* The departing screen still paints its HUD until its shared fade ends. */
+#screen-create:not(.active, .transition-source) .creative-hud { visibility: hidden; }
 .creative-hud-frame {
   --hud-gold: linear-gradient(155deg, #fff3bf 1%, #edb95f 15%, #875329 38%, #ffdd8b 65%, #a76b2b 83%, #efbc66);
   position: absolute;

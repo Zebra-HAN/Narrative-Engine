@@ -319,10 +319,6 @@ body::after {
       transform: translateY(3px) scale(.96);
       transition-duration: 0s;
     }
-    #screen-home #btn-creator-notebook {
-      font-size: clamp(16px, min(7.3vw, 4.2dvh), 32px);
-      letter-spacing: 0.015em;
-    }
     #screen-home .home-menu-label {
       position: relative;
       display: inline-block;
