@@ -20,7 +20,7 @@ const path=require('node:path');
     await page.goto('https://home.test/');await page.waitForTimeout(1600);
     const home=page.locator('#screen-home');
     await page.evaluate(()=>switchScreen('screen-home',null,{type:'instant'}));await page.waitForTimeout(1450);
-    assert.deepEqual(await home.locator('button').allTextContents(),['작가의 비밀노트','아이디어 광산','인물 조각실','창작 여행']);
+    assert.deepEqual(await home.locator('button').allTextContents(),['현자의 서고','아이디어 광산','인물 조각실','창작 여행']);
     assert.equal(await home.locator('.home-menu-divider').count(),0);
     assert(await home.evaluate(n=>getComputedStyle(n).backgroundImage.includes('forestglow.jpg')));
     assert(await home.evaluate(n=>getComputedStyle(n,'::before').backgroundImage.includes('royal-banner.webp')));
@@ -101,8 +101,13 @@ const path=require('node:path');
      if (target==='screen-creator-notebook') {
       const notebook=page.locator('#screen-creator-notebook');
       const book=notebook.getByRole('button',{name:'스토리 구조'});
-      assert.equal(await notebook.getByRole('heading',{name:'작가의 비밀노트'}).count(),1);
-      assert.equal(await notebook.locator('.notebook-shelf').count(),2);
+      assert.equal(await notebook.getByRole('heading',{name:'현자의 서고'}).count(),1);
+      const books=['스토리 구조','창작 개념','창작 이론','창작 용어 사전','창작 지침서','작품 분석'];
+      const covers=notebook.locator('.notebook-book');
+      assert.deepEqual(await covers.allTextContents(),books);
+      assert.deepEqual(await covers.evaluateAll(nodes=>Array.from(nodes.map(node=>node.offsetTop).reduce(
+       (counts,top)=>counts.set(top,(counts.get(top)||0)+1),new Map()
+      ).values())),width<620?[2,2,2]:[3,3]);
       await notebook.evaluate(element=>{
        window.storyEntryPaint=new Promise(resolve=>{
         element.addEventListener('click',event=>{
@@ -119,8 +124,20 @@ const path=require('node:path');
       assert.deepEqual(await page.evaluate(()=>window.storyEntryPaint),{
        storyActive:true, notebookHasBox:false, bookHasBox:false,
       });
-      await page.getByRole('button',{name:'← 비밀노트로'}).click();
+      await page.getByRole('button',{name:'← 서고로'}).click();
       assert.equal(await book.evaluate(n=>document.activeElement===n),true);
+      if (width===393 && height===852) {
+       for (const title of books.slice(1)) {
+        const cover=notebook.getByRole('button',{name:title,exact:true,includeHidden:true});
+        await cover.tap();
+        const volume=page.locator('.notebook-volume.active');
+        assert.equal(await volume.getByRole('heading',{name:title,exact:true}).count(),1);
+        assert.equal(await volume.getByRole('button').count(),1);
+        assert.equal(await cover.evaluate(n=>n.getClientRects().length),0);
+        await volume.getByRole('button',{name:'← 서고로'}).tap();
+        assert.equal(await cover.evaluate(n=>document.activeElement===n),true);
+       }
+      }
       await notebook.getByRole('button',{name:'← 홈으로'}).click();
       await page.locator('#screen-home.active').waitFor();
      }
