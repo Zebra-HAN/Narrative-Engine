@@ -300,12 +300,25 @@ body::after {
       white-space: nowrap;
       -webkit-text-stroke: 0;
       text-shadow: none;
+      opacity: 0;
+      transition: transform 0.12s ease;
       -webkit-tap-highlight-color: transparent;
       -webkit-touch-callout: none;
       -webkit-user-select: none;
       user-select: none;
     }
     #screen-home .home-link:focus-visible { outline: 2px solid #f5dfa0; outline-offset: 3px; border-radius: 8px; }
+    #screen-home.home-animate .home-link {
+      animation: homeLinkReveal 1.2s ease-in-out 0.2s forwards;
+    }
+    @keyframes homeLinkReveal {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    #screen-home .home-link:is(.is-pressing, :active:focus-visible) {
+      transform: translateY(3px) scale(.96);
+      transition-duration: 0s;
+    }
     #screen-home #btn-creator-notebook {
       font-size: clamp(16px, min(7.3vw, 4.2dvh), 32px);
       letter-spacing: 0.015em;
@@ -316,6 +329,10 @@ body::after {
       color: #f0dbb2;
       -webkit-text-fill-color: currentColor;
       text-shadow: 0 2px 2px #101019, 0 4px 8px #090e1bd9;
+    }
+
+    #screen-home .home-link:is(.is-pressing, :active:focus-visible) .home-menu-label {
+      text-shadow: 0 2px 2px #101019, 0 0 5px #ffd58080;
     }
 
     /* Paint the metallic finish over opaque text so a compositing glitch
@@ -340,6 +357,17 @@ body::after {
         text-shadow: none;
         pointer-events: none;
       }
+    }
+
+    #screen-home .home-menu-metallic {
+      transition: filter 160ms ease-out;
+    }
+    @media (hover: hover) {
+      #screen-home .home-link:hover .home-menu-metallic { filter: brightness(1.06); }
+    }
+    #screen-home .home-link:is(.is-pressing, :active:focus-visible) .home-menu-metallic {
+      filter: brightness(1.14) brightness(1.22);
+      transition-duration: 0s;
     }
 
     @media (forced-colors: active) {

@@ -6190,3 +6190,36 @@ document.querySelectorAll('#screen-home .home-menu-label').forEach(label => {
   finish.dataset.label = label.textContent;
   label.appendChild(finish);
 });
+
+// Track the original hit area so scaling the button does not cancel a press.
+{
+  const home = document.getElementById('screen-home');
+  let press = null;
+
+  function release() {
+    press?.button.classList.remove('is-pressing');
+    press = null;
+  }
+
+  home.addEventListener('pointerdown', event => {
+    const button = event.target.closest('.home-link');
+    if (!button || !event.isPrimary || event.button !== 0) return;
+    release();
+    press = { button, id: event.pointerId, bounds: button.getBoundingClientRect() };
+    button.classList.add('is-pressing');
+  }, { passive: true });
+
+  document.addEventListener('pointermove', event => {
+    if (press?.id !== event.pointerId) return;
+    const { left, right, top, bottom } = press.bounds;
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) release();
+  }, { passive: true });
+
+  function endPress(event) {
+    if (press?.id === event.pointerId) release();
+  }
+
+  document.addEventListener('pointerup', endPress, { passive: true });
+  document.addEventListener('pointercancel', endPress, { passive: true });
+  window.addEventListener('blur', release);
+}

@@ -24,6 +24,11 @@ const path=require('node:path');
     assert.equal(await home.locator('.home-menu-divider').count(),0);
     assert(await home.evaluate(n=>getComputedStyle(n).backgroundImage.includes('forestglow.jpg')));
     assert(await home.evaluate(n=>getComputedStyle(n,'::before').backgroundImage.includes('royal-banner.webp')));
+    assert.deepEqual(await home.locator('.home-link').first().evaluate(node=>{
+     const s=getComputedStyle(node);
+     const banner=getComputedStyle(node.closest('#screen-home'),'::before');
+     return [s.animationName,s.animationDuration,s.animationDelay,banner.animationName,banner.animationDuration];
+    }),['homeLinkReveal','1.2s','0.2s','homeRoyalBannerDrop','1.4s']);
     const rects=()=>home.locator('.home-container > *').evaluateAll(ns=>ns.map(n=>{const r=n.getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height};}));
     const geometry=await rects();
     assert(geometry.every((r,i)=>r.y>=0&&r.y+r.h<=height&&(!i||r.y>=geometry[i-1].y+geometry[i-1].h)),'menus and ornaments fit without overlap');
@@ -47,20 +52,41 @@ const path=require('node:path');
       const r=await button.boundingBox();
       const point={x:r.x+r.width/2,y:r.y+r.height/2};
       const initial=await label.screenshot();
+      const pressState=()=>button.evaluate(node=>{
+       const label=node.querySelector('.home-menu-label');
+       const text=getComputedStyle(label);
+       return {scale:new DOMMatrixReadOnly(getComputedStyle(node).transform).a,
+        glow:text.textShadow.includes('255, 213, 128'), fill:text.webkitTextFillColor,
+        pressed:node.classList.contains('is-pressing')};
+      });
+      const expected={scale:.96,glow:true,fill:'rgb(240, 219, 178)',pressed:true};
       await touch('touchStart',[point]);
-      assert.deepEqual(await label.screenshot(),initial,'label survives initial touch');
+      assert.deepEqual(await pressState(),expected);
+      const pressed=await label.screenshot();
+      assert(!pressed.equals(initial),'touch adds the restored visual feedback');
       await page.waitForTimeout(5000);
-      assert.deepEqual(await label.screenshot(),initial,'label survives five seconds of touch');
+      assert.deepEqual(await pressState(),expected);
+      assert((await label.screenshot()).equals(pressed),'pressed glyphs stay visible for five seconds');
+      const finish=await label.locator('.home-menu-metallic').elementHandle();
+      await finish.evaluate(node=>node.style.display='none');
+      const clip=await label.boundingBox();
+      const opaque=await page.screenshot({clip});
+      await label.evaluate(node=>node.style.visibility='hidden');
+      assert(!(await page.screenshot({clip})).equals(opaque),'opaque glyphs remain painted if the gradient layer disappears');
+      await label.evaluate(node=>node.style.removeProperty('visibility'));
+      await finish.evaluate(node=>node.style.removeProperty('display'));
       await touch('touchMove',[{x:2,y:point.y}]);
-      assert.deepEqual(await label.screenshot(),initial,'label survives dragging off the button');
+      assert.equal((await pressState()).pressed,false);
       await touch('touchCancel');
-      assert.deepEqual(await label.screenshot(),initial,'label survives cancellation');
+      await page.waitForFunction(node=>getComputedStyle(node).transform==='none',await button.elementHandle());
+      assert.deepEqual(await pressState(),{...expected,scale:1,glow:false,pressed:false});
       await page.mouse.move(point.x,point.y);
       await page.mouse.down();
-      assert.deepEqual(await label.screenshot(),initial,'label survives mouse press');
+      assert.deepEqual(await pressState(),expected);
       await page.mouse.move(2,point.y);
       await page.mouse.up();
-      assert.deepEqual(await label.screenshot(),initial,'label survives mouse release outside the button');
+      await page.waitForFunction(node=>getComputedStyle(node).transform==='none',await button.elementHandle());
+      assert.deepEqual(await pressState(),{...expected,scale:1,glow:false,pressed:false});
      }
      await cdp.detach();
     }
@@ -84,7 +110,7 @@ const path=require('node:path');
       await page.locator('#screen-home.active').waitFor();
      }
      await page.evaluate(()=>switchScreen('screen-home',null,{type:'instant',skipHomeIntro:true}));
-     assert(await home.locator('.home-link').evaluateAll(buttons=>buttons.every(button=>getComputedStyle(button).opacity==='1')));
+     await page.waitForFunction(()=>[...document.querySelectorAll('#screen-home .home-link')].every(button=>getComputedStyle(button).opacity==='1'));
     }
     assert.deepEqual(errors,[]);
     console.log(`PASS ${engine.name()} ${width}x${height}: four compact menus, no dividers, opaque text with a metallic gradient, stable layout, placeholder and original routes`);
