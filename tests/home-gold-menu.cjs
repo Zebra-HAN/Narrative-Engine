@@ -29,22 +29,38 @@ const path=require('node:path');
     assert(geometry.every((r,i)=>r.y>=0&&r.y+r.h<=height&&(!i||r.y>=geometry[i-1].y+geometry[i-1].h)),'menus and ornaments fit without overlap');
     assert(await home.evaluate(n=>n.scrollHeight<=n.clientHeight),'home has no vertical overflow');
     assert(await home.locator('.home-link').evaluateAll(ns=>ns.every(n=>{const s=getComputedStyle(n),r=n.getBoundingClientRect();return s.backgroundImage==='none'&&s.boxShadow==='none'&&n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})),'text buttons have no panels and are reachable');
-    assert(await home.locator('.home-menu-label').evaluateAll(ns=>ns.every(n=>{const s=getComputedStyle(n);return s.backgroundImage.includes('linear-gradient')&&s.fontWeight==='400'&&s.webkitTextStrokeWidth==='0px'&&s.filter.includes('drop-shadow')&&s.textShadow==='none'&&s.color==='rgb(240, 219, 178)';})),'natural Korean glyphs use subtle gold highlights, without strokes or stacked shadows');
-    if(engine===chromium){
+    for (const label of await home.locator('.home-menu-label').all()) {
+     assert(await label.evaluate(node=>{
+      const text=getComputedStyle(node);
+      const overlay=node.querySelector('.home-menu-metallic');
+      const metal=getComputedStyle(overlay,'::before');
+      return text.webkitTextFillColor==='rgb(240, 219, 178)'&&text.fontWeight==='400'&&
+        text.webkitTextStrokeWidth==='0px'&&text.filter==='none'&&text.textShadow!=='none'&&
+        overlay.dataset.label===node.textContent&&metal.backgroundImage.includes('linear-gradient');
+     }), 'metallic finish is layered over opaque text');
+    }
+    if(engine===chromium && width===393 && height===852){
      const cdp=await page.context().newCDPSession(page);
+     const touch=(type,points=[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
      for(const button of await home.locator('.home-link').all()){
+      const label=button.locator('.home-menu-label');
       const r=await button.boundingBox();
-      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.x+r.width/2,y:r.y+r.height/2}]});
-      assert(await button.evaluate(n=>n.classList.contains('is-pressing')),'feedback begins before touch ends');
-      assert(await button.evaluate(n=>new DOMMatrixReadOnly(getComputedStyle(n).transform).a<=.961));
-      assert(await button.locator('span').evaluate(n=>getComputedStyle(n).filter.includes('brightness(1.22)')),'gold glow is active during touch');
-      assert.equal(await button.evaluate(n=>getComputedStyle(n).boxShadow),'none','press never adds black button shadow');
-      const during=await rects();
-      const current=await button.getAttribute('id');
-      for(let index=0;index<4;index++)if((await home.locator('.home-link').nth(index).getAttribute('id'))!==current)assert.deepEqual(during[index],geometry[index],'other menus never move while pressing');
-      await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});await page.waitForTimeout(180);
-      assert.equal(await button.evaluate(n=>n.classList.contains('is-pressing')),false);
-      assert.equal(await button.locator('span').evaluate(n=>getComputedStyle(n).filter.includes('brightness(1.22)')),false);
+      const point={x:r.x+r.width/2,y:r.y+r.height/2};
+      const initial=await label.screenshot();
+      await touch('touchStart',[point]);
+      assert.deepEqual(await label.screenshot(),initial,'label survives initial touch');
+      await page.waitForTimeout(5000);
+      assert.deepEqual(await label.screenshot(),initial,'label survives five seconds of touch');
+      await touch('touchMove',[{x:2,y:point.y}]);
+      assert.deepEqual(await label.screenshot(),initial,'label survives dragging off the button');
+      await touch('touchCancel');
+      assert.deepEqual(await label.screenshot(),initial,'label survives cancellation');
+      await page.mouse.move(point.x,point.y);
+      await page.mouse.down();
+      assert.deepEqual(await label.screenshot(),initial,'label survives mouse press');
+      await page.mouse.move(2,point.y);
+      await page.mouse.up();
+      assert.deepEqual(await label.screenshot(),initial,'label survives mouse release outside the button');
      }
      await cdp.detach();
     }
@@ -68,9 +84,10 @@ const path=require('node:path');
       await page.locator('#screen-home.active').waitFor();
      }
      await page.evaluate(()=>switchScreen('screen-home',null,{type:'instant',skipHomeIntro:true}));
+     assert(await home.locator('.home-link').evaluateAll(buttons=>buttons.every(button=>getComputedStyle(button).opacity==='1')));
     }
     assert.deepEqual(errors,[]);
-    console.log(`PASS ${engine.name()} ${width}x${height}: four compact menus, no dividers, subtle gold gradient, live touch/cancel, stable layout, placeholder and original routes`);
+    console.log(`PASS ${engine.name()} ${width}x${height}: four compact menus, no dividers, opaque text with a metallic gradient, stable layout, placeholder and original routes`);
     await page.close();
    }
   }finally{await browser.close();}

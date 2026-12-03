@@ -281,7 +281,6 @@ body::after {
     }
     #screen-home .home-link {
       position: relative;
-      isolation: isolate;
       width: min(100%, 300px);
       flex: 0 0 auto;
       min-height: clamp(44px, 7.9dvh, 68px);
@@ -301,52 +300,51 @@ body::after {
       white-space: nowrap;
       -webkit-text-stroke: 0;
       text-shadow: none;
-      opacity: 0;
-      transition: transform 0.12s ease, filter 0.18s ease;
       -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
     }
-    #screen-home .home-link:hover { filter: brightness(1.06); }
     #screen-home .home-link:focus-visible { outline: 2px solid #f5dfa0; outline-offset: 3px; border-radius: 8px; }
-    #screen-home.home-animate .home-link {
-      /*  창작시작,스토리구조 홈버튼의 등장 타이밍. 기존 애니메이션 유지 */
-      /* 1초 뒤에(1s) 시작해서, 1.2초 동안(1.2s)느긋하게 나타남. 더 부드러운 곡선(ease-in-out)을 줬어 */
-      animation: homeLinkReveal 1.2s ease-in-out 0.2s forwards;
-    }
-    @keyframes homeLinkReveal {
-      from { opacity: 0; } /* 시작: 완전히 투명 (안 보임) */
-      to { opacity: 1; }   /* 끝: 완전히 불투명 (선명해짐) */
-    }
     #screen-home #btn-creator-notebook {
       font-size: clamp(16px, min(7.3vw, 4.2dvh), 32px);
       letter-spacing: 0.015em;
     }
     #screen-home .home-menu-label {
+      position: relative;
       display: inline-block;
       color: #f0dbb2;
-      background: linear-gradient(180deg, #fff6e0 10%, #f5e6c7 36%, #c5a477 54%, #f1d8a9 77%, #c9a67a 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      -webkit-text-fill-color: transparent;
-      -webkit-text-stroke: 0;
-      filter: drop-shadow(0 2px 2px #101019) drop-shadow(0 4px 8px #090e1bd9);
-      transition: filter 160ms ease-out;
+      -webkit-text-fill-color: currentColor;
+      text-shadow: 0 2px 2px #101019, 0 4px 8px #090e1bd9;
     }
-    @media (forced-colors: active) {
-      #screen-home .home-menu-label {
-        background: none;
-        -webkit-text-fill-color: ButtonText;
-        filter: none;
+
+    /* Paint the metallic finish over opaque text so a compositing glitch
+       in the clipped layer cannot erase the label. */
+    #screen-home .home-menu-metallic { display: none; }
+
+    @supports ((background-clip: text) or (-webkit-background-clip: text)) {
+      #screen-home .home-menu-metallic {
+        display: block;
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      #screen-home .home-menu-metallic::before {
+        content: attr(data-label);
+        display: block;
+        background: linear-gradient(180deg, #fff6e0 10%, #f5e6c7 36%, #c5a477 54%, #f1d8a9 77%, #c9a67a 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        -webkit-text-fill-color: transparent;
+        text-shadow: none;
+        pointer-events: none;
       }
     }
-    #screen-home .home-link:is(:active, .is-pressing) {
-      transform: translateY(3px) scale(.96);
-      filter: brightness(1.14);
-      box-shadow: none;
-      transition-duration: 0s;
-    }
-    #screen-home .home-link:is(:active, .is-pressing) .home-menu-label {
-      filter: brightness(1.22) drop-shadow(0 2px 2px #101019);
-      transition-duration: 0s;
+
+    @media (forced-colors: active) {
+      #screen-home .home-menu-label { color: ButtonText; text-shadow: none; }
+      #screen-home .home-menu-metallic { display: none; }
     }
 
 

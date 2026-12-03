@@ -6181,17 +6181,12 @@ async function openCharacterShop() {
   document.getElementById('btn-character-shop').focus({preventScroll:true});
 }
 
-// Immediate home feedback for mouse, pen and Safari touch; no click glow persists.
-(()=>{
-  const home=document.getElementById('screen-home');
-  let pressed=null;
-  function release(){pressed?.classList.remove('is-pressing');pressed=null;}
-  home.addEventListener('pointerdown',event=>{
-    release();
-    const button=event.target.closest('.home-link');
-    if(button&&event.isPrimary&&event.button===0){pressed=button;button.classList.add('is-pressing');}
-  },{passive:true});
-  document.addEventListener('pointerup',release,{passive:true});
-  document.addEventListener('pointercancel',release,{passive:true});
-  window.addEventListener('blur',release);
-})();
+// Mirror the label for the decorative gradient. The visible text remains a
+// normal, opaque text node and supplies the button's accessible name.
+document.querySelectorAll('#screen-home .home-menu-label').forEach(label => {
+  const finish = document.createElement('span');
+  finish.className = 'home-menu-metallic';
+  finish.setAttribute('aria-hidden', 'true');
+  finish.dataset.label = label.textContent;
+  label.appendChild(finish);
+});
