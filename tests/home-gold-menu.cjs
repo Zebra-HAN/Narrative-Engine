@@ -20,7 +20,7 @@ const path=require('node:path');
     await page.goto('https://home.test/');await page.waitForTimeout(1600);
     const home=page.locator('#screen-home');
     await page.evaluate(()=>switchScreen('screen-home',null,{type:'instant'}));await page.waitForTimeout(1450);
-    assert.deepEqual(await home.locator('button').allTextContents(),['창조주의 비밀노트','아이디어 광산','캐릭터 모집','창작 여행']);
+    assert.deepEqual(await home.locator('button').allTextContents(),['작가의 비밀노트','아이디어 광산','인물 조각실','창작 여행']);
     assert.equal(await home.locator('.home-menu-divider').count(),0);
     assert(await home.evaluate(n=>getComputedStyle(n).backgroundImage.includes('forestglow.jpg')));
     assert(await home.evaluate(n=>getComputedStyle(n,'::before').backgroundImage.includes('royal-banner.webp')));
@@ -92,7 +92,7 @@ const path=require('node:path');
     }
     await page.locator('#btn-character-shop').click();
     assert(await home.evaluate(n=>n.classList.contains('active')));
-    assert.equal(await page.locator('#app-dialog-msg').textContent(),'캐릭터 모집은 준비 중입니다.');
+    assert.equal(await page.locator('#app-dialog-msg').textContent(),'인물 조각실은 준비 중입니다.');
     await page.locator('#app-dialog-actions button').click();
     assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-character-shop');
     for(const [button,target] of [['btn-creator-notebook','screen-creator-notebook'],['btn-idea-mine','screen-idea-mine'],['btn-create','screen-create']]){
@@ -101,9 +101,24 @@ const path=require('node:path');
      if (target==='screen-creator-notebook') {
       const notebook=page.locator('#screen-creator-notebook');
       const book=notebook.getByRole('button',{name:'스토리 구조'});
+      assert.equal(await notebook.getByRole('heading',{name:'작가의 비밀노트'}).count(),1);
       assert.equal(await notebook.locator('.notebook-shelf').count(),2);
+      await notebook.evaluate(element=>{
+       window.storyEntryPaint=new Promise(resolve=>{
+        element.addEventListener('click',event=>{
+         if(!event.target.closest('.notebook-book'))return;
+         requestAnimationFrame(()=>resolve({
+          storyActive:document.getElementById('screen-narrative').classList.contains('active'),
+          notebookHasBox:element.getClientRects().length>0,
+          bookHasBox:element.querySelector('.notebook-book').getClientRects().length>0,
+         }));
+        },{once:true});
+       });
+      });
       await book.click();
-      await page.locator('#screen-narrative.active').waitFor();
+      assert.deepEqual(await page.evaluate(()=>window.storyEntryPaint),{
+       storyActive:true, notebookHasBox:false, bookHasBox:false,
+      });
       await page.getByRole('button',{name:'← 비밀노트로'}).click();
       assert.equal(await book.evaluate(n=>document.activeElement===n),true);
       await notebook.getByRole('button',{name:'← 홈으로'}).click();

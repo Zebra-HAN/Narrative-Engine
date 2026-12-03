@@ -6177,7 +6177,7 @@ window.BackSwipeMotion=(()=> {
 
 // An independent home entry for future character recruitment.
 async function openCharacterShop() {
-  await showAppNotice('캐릭터 모집은 준비 중입니다.');
+  await showAppNotice('인물 조각실은 준비 중입니다.');
   document.getElementById('btn-character-shop').focus({preventScroll:true});
 }
 

@@ -10,7 +10,7 @@
   font-family: 'Noto Serif KR', 'Noto Serif CJK KR', 'AppleMyungjo', 'Batang', serif;
 }
 
-#screen-creator-notebook:not(.active, .transition-source, .transition-target) { visibility: hidden; }
+#screen-creator-notebook:not(.active, .transition-source, .transition-target) { display: none; }
 
 .notebook-room {
   box-sizing: border-box;
