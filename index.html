@@ -67,7 +67,7 @@
     <button class="home-link" id="btn-story-blueprint" data-sound="card"><span class="home-menu-label">서사 설계도</span></button>
     <button class="home-link" id="btn-create" data-sound="card" onclick="goToCreate()"><span class="home-menu-label">창작 여행</span></button>
   </div>
-  <p class="home-version">v26.1206.1207</p>
+  <p class="home-version">v26.1206.1521</p>
 </div>
 
 
@@ -82,14 +82,16 @@
 </main>
 
 <main id="screen-story-blueprint" class="screen" aria-labelledby="story-blueprint-title">
-  <div class="blueprint-workspace">
-    <header class="blueprint-header">
-      <button type="button" id="blueprint-back">← 홈</button>
-      <h1 id="story-blueprint-title">서사 설계도</h1>
-    </header>
-    <div id="blueprint-notice" role="status"></div>
+  <header class="blueprint-header">
+    <h1 id="story-blueprint-title">서사 설계도</h1>
+  </header>
+  <div id="blueprint-status" hidden></div>
+  <div id="blueprint-body">
     <div id="blueprint-view"></div>
   </div>
+  <div id="blueprint-notice" role="status"></div>
+  <footer id="blueprint-footer"></footer>
+  <dialog id="blueprint-dialog" aria-labelledby="blueprint-dialog-title"></dialog>
 </main>
 
 <div id="screen-idea-mine" class="screen">
