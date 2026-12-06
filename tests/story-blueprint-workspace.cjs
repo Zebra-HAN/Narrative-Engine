@@ -27,7 +27,7 @@ const { chromium } = require('playwright');
     const input = name => screen.getByRole('textbox', { name, exact: true });
     const tap = name => button(name).tap();
     const confirm = name => page.locator('#app-dialog-actions').getByRole('button', { name, exact: true }).tap();
-    const fills = () => screen.locator('.blueprint-segment').evaluateAll(nodes =>
+    const fills = () => screen.locator('.blueprint-page-inputs label').evaluateAll(nodes =>
       nodes.map(node => node.style.getPropertyValue('--fill'))
     );
 
@@ -39,6 +39,14 @@ const { chromium } = require('playwright');
     assert.deepEqual(await fills(), Array(7).fill('0%'));
     assert.equal(await input('작품 제목').getAttribute('placeholder'), '제목 없음');
     assert.equal(await input('작품 제목').inputValue(), '');
+    const stepNav = screen.getByRole('navigation', { name: '단계별 이동' });
+    assert.equal(await footer.getByRole('navigation').count(), 0);
+    await tap('다음 단계 태그 보기');
+    await page.waitForFunction(() => document.querySelector('.blueprint-steps-nav').scrollLeft > 0);
+    await stepNav.getByRole('button', { name: '최종 검수' }).tap();
+    assert.equal(await stepNav.getByRole('button', { name: '최종 검수' }).getAttribute('aria-current'), 'step');
+    await tap('← 이전 단계');
+    assert.equal(await stepNav.getByRole('button', { name: '결말' }).getAttribute('aria-current'), 'step');
     const pageControls = await screen.getByRole('spinbutton').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
     assert.equal(pageControls.length, 7);
     assert(pageControls.every((control, i) => control.y === pageControls[0].y &&
@@ -57,6 +65,12 @@ const { chromium } = require('playwright');
     await tap('기본값');
     await confirm('아니오');
     assert(await screen.getByText('총 47p', { exact: true }).isVisible());
+    const introductionPages = screen.getByRole('spinbutton', { name: '도입 페이지 수' });
+    await introductionPages.fill('0');
+    assert(await screen.getByText('총 40p', { exact: true }).isVisible());
+    assert((await introductionPages.boundingBox()).width >= 30);
+    assert.equal((await fills())[0], '0%');
+    await introductionPages.fill('7');
 
     await tap('설계도 변경');
     await tap('전체 설계');
@@ -66,7 +80,11 @@ const { chromium } = require('playwright');
     assert(await input('주요 인물·관계').isDisabled());
     const width = (await input('훅').boundingBox()).width;
     await tap('훅 예시');
-    assert((await input('훅').boundingBox()).width < width);
+    const inputBox = await input('훅').boundingBox();
+    const examplesBox = await screen.locator('#blueprint-examples-hook').boundingBox();
+    assert.equal(inputBox.width, width);
+    assert.equal(examplesBox.width, width);
+    assert(examplesBox.y >= inputBox.y + inputBox.height);
     assert(await screen.locator('#blueprint-examples-intro').isHidden());
 
     // Simulate the panned visual viewport that a mobile keyboard can produce.
@@ -90,9 +108,20 @@ const { chromium } = require('playwright');
     await footer.waitFor({ state: 'visible' });
     assert.equal((await screen.boundingBox()).y, 0);
 
-    await tap('상태창 펼치기');
+    await tap('메모');
+    const grip = button('상태 정보 접기 또는 펼치기');
+    await grip.tap();
+    assert.equal(await grip.getAttribute('aria-expanded'), 'false');
+    assert(await input('작품 제목').isVisible());
+    assert(await input('메모').isVisible());
+    await tap('메모');
+    assert.equal(await screen.locator('#blueprint-status-memo').evaluate(node => node.inert), true);
+    await grip.tap();
+    assert.equal(await grip.getAttribute('aria-expanded'), 'true');
+    await tap('메모');
     assert.equal(await input('메모').inputValue(), previousDraft.memo);
-    assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey), previousDraft);
+    const reopened = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
+    assert.deepEqual(reopened, { ...previousDraft, updatedAt: reopened.updatedAt });
 
     await tap('주요 인물·관계 생략');
     assert.equal(await input('주요 인물·관계').inputValue(), previousDraft.values.relation);

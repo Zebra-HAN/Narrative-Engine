@@ -16,7 +16,8 @@
   let type = 'short';
   let draft, activeStep, mode, expanded, oneColumn, needsWork, editorFrom;
   let page = 'menu';
-  let panelLevel = 1;
+  let statusOpen = true;
+  let memoOpen = false;
   let editorScroll = 0;
   const openExamples = new Set();
 
@@ -199,8 +200,16 @@
       book: 'M12 5C8 2 5 3 3 4v15c4-1 7-1 9 2 2-3 5-3 9-2V4c-2-1-5-2-9 1zm0 0v16',
       archive: 'M3 4h18v5H3zm2 5v11h14V9m-9 4h4',
       edit: 'M11 4H4v16h16v-7m-9 1 1-4 7-7 3 3-7 7z',
-      up: 'm6 15 6-6 6 6',
-      down: 'm6 9 6 6 6-6'
+      left: 'm15 5-7 7 7 7',
+      right: 'm9 5 7 7-7 7',
+      search: 'M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z',
+      omit: 'm6 6 12 12M18 6 6 18',
+      restoreItem: 'M4 10a8 8 0 1 1 2 8M4 4v6h6',
+      reset: 'M20 7v5h-5m5 0a8 8 0 1 0-2 6',
+      layout: 'M4 5h16v14H4zm7 0v14m3-9h3m-3 4h3',
+      expand: 'm7 9 5-5 5 5m-10 6 5 5 5-5',
+      collapse: 'm7 5 5 5 5-5m-10 14 5-5 5 5',
+      save: 'M4 4h13l3 3v13H4zm4 0v6h8V4M8 20v-6h8v6'
     };
     const namespace = 'http://www.w3.org/2000/svg';
     const image = document.createElementNS(namespace, 'svg');
@@ -234,7 +243,8 @@
     expanded = false;
     oneColumn = false;
     needsWork = false;
-    panelLevel = 1;
+    statusOpen = true;
+    memoOpen = false;
     editorScroll = 0;
     openExamples.clear();
     editorFrom = from;
@@ -348,11 +358,8 @@
 
   function renderAllocation(updateProgress) {
     const panel = element('section', undefined, 'blueprint-allocation');
-    const summary = element('p', undefined, 'blueprint-muted');
-    const bar = element('div', undefined, 'blueprint-bar');
-    bar.setAttribute('aria-label', '페이지 배분 및 단계별 작성 진행률');
     const inputs = element('div', undefined, 'blueprint-page-inputs');
-    const controls = allocation(draft).stages.map(({ phase }, index) => {
+    const controls = allocation(draft).stages.map(({ phase }) => {
       const count = element('input');
       const range = element('small');
       count.type = 'number';
@@ -379,11 +386,9 @@
       });
       const label = field(phase.title, count);
       label.append(range);
-      const segment = button('', () => selectStep(index + 1), 'blueprint-segment');
-      segment.style.setProperty('--stage-color', phase.color);
+      label.style.setProperty('--stage-color', phase.color);
       inputs.append(label);
-      bar.append(segment);
-      return { count, range, segment };
+      return { count, range, label };
     });
     const restore = button('기본값', async () => {
       if (!await confirmAction(template().pageTarget + 'p 기본값으로 복원하시겠습니까?')) return;
@@ -396,31 +401,26 @@
       updateProgress();
       save(draft);
     });
-    panel.append(summary, bar, inputs);
+    panel.append(inputs);
     return {
       panel, restore,
-      update() {
-        const { stages, total } = allocation(draft);
-        summary.textContent = '총 ' + total + 'p';
+      update({ stages, total }) {
         inputs.style.gridTemplateColumns = stages.map(({ count }) =>
-          'minmax(var(--page-column-min), ' + (total ? 1 + 6 * count / total : 1) + 'fr)').join(' ');
-        stages.forEach(({ phase, count, range }, index) => {
+          'minmax(var(--page-column-min), ' + (total ? count : 1) + 'fr)').join(' ');
+        stages.forEach(({ phase, range }, index) => {
           const control = controls[index];
           const result = progress(draft, mode, [phase]);
           control.range.textContent = range;
-          control.segment.hidden = count === 0;
-          control.segment.textContent = count + 'p';
-          control.segment.style.flexGrow = count;
           const fill = result.total ? result.completed / result.total * 100 : 0;
-          control.segment.style.setProperty('--fill', fill + '%');
-          control.segment.classList.toggle('is-excluded', result.total === 0);
+          control.label.style.setProperty('--fill', fill + '%');
+          control.label.classList.toggle('is-excluded', result.total === 0);
           const progressText = result.total ? `작성 ${result.completed}/${result.total}` : '작성 대상 없음';
-          control.segment.title = `${phase.title} ${range} · ${progressText}`;
-          control.segment.setAttribute('aria-label', control.segment.title);
+          control.count.title = `${phase.title} ${range} · ${progressText}`;
+          control.range.id = 'blueprint-pages-' + phase.id;
+          control.count.setAttribute('aria-describedby', control.range.id);
           const step = document.getElementById('blueprint-step-' + phase.id);
           if (step) step.querySelector('.blueprint-range').textContent = range;
         });
-
       }
     };
   }
@@ -428,8 +428,7 @@
   function renderItem(item, updateProgress) {
     const section = element('section', undefined, 'blueprint-item blueprint-edit-item');
     section.id = 'blueprint-item-' + item.id;
-    const primary = element('div', undefined, 'blueprint-item-primary');
-    const aside = element('aside', undefined, 'blueprint-item-aside');
+    const heading = element('div', undefined, 'blueprint-item-heading');
     const title = element('h4', item.title);
     const question = element('p', item.question, 'blueprint-question');
     question.id = 'blueprint-question-' + item.id;
@@ -438,17 +437,19 @@
       updateProgress();
     });
     input.setAttribute('aria-describedby', question.id);
-    const skip = button('생략', () => {
+    const skip = button('', () => {
       draft.omitted[item.id] = !draft.omitted[item.id];
       syncOmission();
       updateProgress();
       save(draft);
-    });
+    }, 'blueprint-skip');
     skip.setAttribute('aria-label', item.title + ' 생략');
     function syncOmission() {
       const omitted = !!draft.omitted[item.id];
       input.disabled = omitted;
       skip.setAttribute('aria-pressed', omitted);
+      skip.title = omitted ? '생략 해제' : '생략';
+      skip.replaceChildren(icon(omitted ? 'restoreItem' : 'omit'));
       section.classList.toggle('is-omitted', omitted);
     }
 
@@ -459,27 +460,29 @@
       line.append(element('strong', heading), value);
       hints.append(line);
     }
-    const example = button('예시', () => {
+    const example = button('', () => {
       if (openExamples.has(item.id)) openExamples.delete(item.id);
       else openExamples.add(item.id);
       syncExample();
-    });
+    }, 'blueprint-example');
+    example.append(icon('search'));
     example.setAttribute('aria-label', item.title + ' 예시');
     example.setAttribute('aria-controls', hints.id);
     function syncExample() {
       const open = openExamples.has(item.id);
       hints.hidden = !open;
       example.setAttribute('aria-expanded', open);
-      section.classList.toggle('has-examples', open);
+      example.title = open ? '예시 닫기' : '예시 보기';
     }
 
     syncOmission();
     syncExample();
-    primary.append(title, question, input);
+    const description = element('div');
+    description.append(title, question);
     const controls = element('div', undefined, 'blueprint-item-controls');
-    controls.append(skip, example);
-    aside.append(controls, hints);
-    section.append(primary, aside);
+    controls.append(example, skip);
+    heading.append(description, controls);
+    section.append(heading, input, hints);
     return section;
   }
 
@@ -520,12 +523,14 @@
     section.id = 'blueprint-step-' + step.id;
     const heading = element('h3', step.title);
     heading.tabIndex = -1;
-    section.append(row(heading, element('span', '', 'blueprint-range blueprint-muted')));
+    const intro = element('header', undefined, 'blueprint-step-intro');
+    intro.append(heading, element('span', '', 'blueprint-range blueprint-muted'));
+    section.append(intro);
     if (!step.items) {
       section.append(renderReview());
       return section;
     }
-    section.append(element('p', step.purpose, 'blueprint-question'), element('p', step.question, 'blueprint-question'));
+    intro.append(element('p', step.purpose, 'blueprint-question'), element('p', step.question, 'blueprint-question'));
     section.append(...visibleItems(step, mode).map(item => renderItem(item, updateProgress)));
     if (index > 0 && index < phases().length - 1) {
       const { title, question } = template().connection;
@@ -537,13 +542,54 @@
     return section;
   }
 
-  function renderStatus(title, progressLabel, meter, allocationUI) {
+  function renderStepNavigation() {
+    const shell = element('div', undefined, 'blueprint-step-strip');
+    const nav = element('nav', undefined, 'blueprint-steps-nav');
+    nav.setAttribute('aria-label', '단계별 이동');
+    const arrows = [-1, 1].map(direction => {
+      const control = button('', () => {
+        nav.scrollBy({
+          left: direction * nav.clientWidth * .65,
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+        });
+      }, 'blueprint-step-arrow');
+      control.setAttribute('aria-label', direction < 0 ? '이전 단계 태그 보기' : '다음 단계 태그 보기');
+      control.append(icon(direction < 0 ? 'left' : 'right'));
+      return control;
+    });
+    let selected;
+    steps().forEach((step, index) => {
+      const control = button(step.title, () => selectStep(index, { focusId: control.id }));
+      control.id = 'blueprint-nav-' + step.id;
+      if (index === activeStep) {
+        control.setAttribute('aria-current', 'step');
+        selected = control;
+      }
+      nav.append(control);
+    });
+    function syncArrows() {
+      arrows[0].disabled = nav.scrollLeft <= 1;
+      arrows[1].disabled = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 1;
+    }
+    nav.addEventListener('scroll', syncArrows, { passive: true });
+    shell.append(arrows[0], nav, arrows[1]);
+    return {
+      shell,
+      revealSelected() {
+        nav.scrollLeft = selected.offsetLeft - (nav.clientWidth - selected.offsetWidth) / 2;
+        syncArrows();
+      }
+    };
+  }
+
+  function renderStatus(title, totalLabel, progressLabel, meter, allocationUI) {
     const main = element('div', undefined, 'blueprint-status-panel');
     main.id = 'blueprint-status-main';
     const inner = element('div', undefined, 'blueprint-status-inner');
-    const meterRow = row(meter, allocationUI.restore);
-    meterRow.classList.add('blueprint-meter-row');
-    inner.append(title, progressLabel, meterRow, allocationUI.panel);
+    const meterRow = element('div', undefined, 'blueprint-meter-row');
+    const navigation = renderStepNavigation();
+    meterRow.append(totalLabel, meter, progressLabel);
+    inner.append(meterRow, allocationUI.panel, navigation.shell);
     main.append(inner);
 
     const memoPanel = element('div', undefined, 'blueprint-status-panel');
@@ -551,46 +597,61 @@
     const memo = textarea('메모', draft.memo, '', value => { draft.memo = value; });
     memoPanel.append(field('메모', memo, 'blueprint-status-inner blueprint-field'));
 
-    const tools = row();
-    tools.classList.add('blueprint-status-tools');
-    const up = button('', () => setLevel(panelLevel - 1));
-    const down = button('', () => setLevel(panelLevel + 1));
-    up.append(icon('up'));
-    down.append(icon('down'));
-    up.setAttribute('aria-label', '상태창 접기');
-    down.setAttribute('aria-label', '상태창 펼치기');
-    up.setAttribute('aria-controls', 'blueprint-status-main blueprint-status-memo');
-    down.setAttribute('aria-controls', 'blueprint-status-main blueprint-status-memo');
-    const grip = element('span', undefined, 'blueprint-status-grip');
-    grip.setAttribute('aria-hidden', 'true');
-    tools.append(up, grip, down);
+    const memoButton = button('메모', () => {
+      memoOpen = !memoOpen;
+      syncPanels();
+    });
+    memoButton.setAttribute('aria-controls', memoPanel.id);
+    const grip = button('', () => {
+      statusOpen = !statusOpen;
+      syncPanels();
+    }, 'blueprint-status-grip');
+    grip.setAttribute('aria-label', '상태 정보 접기 또는 펼치기');
+    grip.setAttribute('aria-controls', main.id);
+    const tools = element('div', undefined, 'blueprint-status-tools');
+    const actions = row(memoButton, allocationUI.restore);
+    tools.append(grip, actions);
 
-    function setLevel(level) {
-      panelLevel = Math.min(2, Math.max(0, level));
-      main.inert = panelLevel === 0;
-      memoPanel.inert = panelLevel < 2;
-      main.classList.toggle('is-folded', main.inert);
-      memoPanel.classList.toggle('is-folded', memoPanel.inert);
-      if (panelLevel === 0 && document.activeElement === up) down.focus({ preventScroll: true });
-      if (panelLevel === 2 && document.activeElement === down) up.focus({ preventScroll: true });
-      up.disabled = panelLevel === 0;
-      down.disabled = panelLevel === 2;
+    function syncPanels() {
+      main.inert = !statusOpen;
+      memoPanel.inert = !memoOpen;
+      main.classList.toggle('is-folded', !statusOpen);
+      memoPanel.classList.toggle('is-folded', !memoOpen);
+      grip.setAttribute('aria-expanded', statusOpen);
+      memoButton.setAttribute('aria-expanded', memoOpen);
     }
+
     let drag;
+    let suppressClick = false;
     grip.addEventListener('pointerdown', event => {
       if (!event.isPrimary || event.button !== 0) return;
+      suppressClick = false;
       drag = { x: event.clientX, y: event.clientY, id: event.pointerId };
       grip.setPointerCapture(event.pointerId);
     });
     grip.addEventListener('pointerup', event => {
       if (drag?.id !== event.pointerId) return;
       const dy = event.clientY - drag.y;
-      if (Math.abs(dy) >= 24 && Math.abs(dy) > Math.abs(event.clientX - drag.x)) setLevel(panelLevel + Math.sign(dy));
+      const dx = event.clientX - drag.x;
+      if (Math.hypot(dx, dy) >= 18) {
+        suppressClick = true;
+        if (Math.abs(dy) > Math.abs(dx)) {
+          statusOpen = dy > 0;
+          syncPanels();
+        }
+      }
       drag = null;
     });
+    grip.addEventListener('click', event => {
+      if (suppressClick && event.detail) {
+        event.stopImmediatePropagation();
+        suppressClick = false;
+      }
+    }, true);
     grip.addEventListener('pointercancel', () => { drag = null; });
-    status.append(main, memoPanel, tools);
-    setLevel(panelLevel);
+    status.append(title, main, tools, memoPanel);
+    syncPanels();
+    navigation.revealSelected();
   }
 
   function renderEditor(back) {
@@ -604,6 +665,7 @@
       draft.title = title.value;
       save(draft);
     });
+    const totalLabel = element('p', undefined, 'blueprint-total');
     const progressLabel = element('p', undefined, 'blueprint-progress-label');
     const meter = element('progress');
     meter.max = 100;
@@ -611,12 +673,14 @@
     const allocationUI = renderAllocation(updateProgress);
     function updateProgress() {
       const result = progress(draft, mode);
-      progressLabel.textContent = `진행률 ${result.percent}% (${result.completed}/${result.total})`;
+      const distribution = allocation(draft);
+      totalLabel.textContent = '총 ' + distribution.total + 'p';
+      progressLabel.textContent = `${result.percent}% (${result.completed}/${result.total})`;
       meter.value = result.percent;
-      allocationUI.update();
+      allocationUI.update(distribution);
     }
 
-    renderStatus(title, progressLabel, meter, allocationUI);
+    renderStatus(title, totalLabel, progressLabel, meter, allocationUI);
     steps().forEach((step, index) => {
       if (expanded || index === activeStep) view.append(renderStep(step, index, updateProgress));
     });
@@ -640,22 +704,6 @@
     const major = row(previous, read, next);
     major.classList.add('blueprint-major-actions');
 
-    const stepsNav = element('nav', undefined, 'blueprint-steps-nav');
-    stepsNav.setAttribute('aria-label', '단계별 이동');
-    let selected;
-    const split = { '사전 설계': ['사전', '설계'], '클라이맥스': ['클라이', '맥스'], '최종 검수': ['최종', '검수'] };
-    steps().forEach((step, index) => {
-      const control = button('', () => selectStep(index, { focusId: control.id }));
-      control.id = 'blueprint-nav-' + step.id;
-      control.setAttribute('aria-label', step.title);
-      control.append(...(split[step.title] ?? [step.title]).map(line => element('span', line)));
-      if (index === activeStep) {
-        control.setAttribute('aria-current', 'step');
-        selected = control;
-      }
-      stepsNav.append(control);
-    });
-
     const change = button('설계도 변경', () => openChoices('설계도 변경', [
       { label: '핵심 설계', selected: mode === 'core', action: () => changeMode('core') },
       { label: '전체 설계', selected: mode === 'full', action: () => changeMode('full') }
@@ -672,10 +720,15 @@
     expand.setAttribute('aria-expanded', expanded);
     const saveMenu = button('저장', () => openChoices('저장 및 내보내기', exportChoices(true)));
     saveMenu.setAttribute('aria-haspopup', 'dialog');
-    const management = row(back, button('초기화', resetDraft, 'blueprint-danger'), change, expand, saveMenu);
+    const reset = button('초기화', resetDraft, 'blueprint-danger');
+    reset.prepend(icon('reset'));
+    change.prepend(icon('layout'));
+    expand.prepend(icon(expanded ? 'collapse' : 'expand'));
+    saveMenu.prepend(icon('save'));
+    back.replaceChildren(icon('left'));
+    const management = row(back, reset, change, expand, saveMenu);
     management.classList.add('blueprint-management');
-    footer.append(major, stepsNav, management);
-    stepsNav.scrollLeft = Math.max(0, selected.offsetLeft - (stepsNav.clientWidth - selected.offsetWidth) / 2);
+    footer.append(major, management);
   }
 
   function changeMode(value) {
