@@ -1,0 +1,646 @@
+(() => {
+  'use strict';
+
+  const templates = { short: SHORT_STORY_BLUEPRINT };
+  const screen = document.getElementById('screen-story-blueprint');
+  const view = document.getElementById('blueprint-view');
+  const back = document.getElementById('blueprint-back');
+  const notice = document.getElementById('blueprint-notice');
+  const prefix = 'narrative_blueprint_v1:';
+  const session = new Map();
+  const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
+  let type = 'short';
+  let draft, activeStep, mode, expanded, oneColumn, needsWork, editorFrom;
+  let page = 'menu';
+
+  const template = () => templates[type];
+  const phases = () => template().phases;
+  const steps = () => [...phases(), { id: 'review', title: '최종 검수' }];
+  const nameOf = entry => entry.title.trim() || '제목 없는 작품';
+  const text = (entry, id) => entry.values[id] ?? '';
+  const key = entry => prefix + entry.id;
+
+  function element(tag, content, className) {
+    const node = document.createElement(tag);
+    if (content !== undefined) node.textContent = content;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function button(label, action, className) {
+    const node = element('button', label, className);
+    node.type = 'button';
+    node.addEventListener('click', action);
+    return node;
+  }
+
+  function row(...children) {
+    const node = element('div', undefined, 'blueprint-row');
+    node.append(...children);
+    return node;
+  }
+
+  function field(label, control, className = 'blueprint-field') {
+    const node = element('label', undefined, className);
+    node.append(element('span', label), control);
+    return node;
+  }
+
+  function tell(message = '', error = false) {
+    notice.textContent = message;
+    notice.classList.toggle('is-error', error);
+  }
+
+  function fresh() {
+    const now = new Date().toISOString();
+    const id = globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + Math.random().toString(36).slice(2);
+    return {
+      id, type, title: '', version: template().version,
+      values: {}, omitted: {}, connections: {}, review: {}, memo: '',
+      pages: Object.fromEntries(phases().filter(phase => phase.pages).map(phase => [phase.id, phase.pages])),
+      createdAt: now, updatedAt: now
+    };
+  }
+
+  function read(storageKey) {
+    const raw = localStorage.getItem(storageKey);
+    if (raw === null) return null;
+    try {
+      const entry = JSON.parse(raw);
+      if (entry && entry.id === storageKey.slice(prefix.length) && Object.hasOwn(templates, entry.type)
+        && typeof entry.title === 'string' && typeof entry.memo === 'string'
+        && Number.isFinite(Date.parse(entry.updatedAt))
+        && [entry.values, entry.omitted, entry.connections, entry.review, entry.pages].every(value => value && typeof value === 'object')) return entry;
+    } catch {
+      // Leave an unreadable record in storage.
+    }
+    tell('일부 설계도를 읽을 수 없습니다.', true);
+    return null;
+  }
+
+  function save(entry, message = '') {
+    const updated = { ...entry, updatedAt: new Date().toISOString() };
+    try {
+      localStorage.setItem(key(entry), JSON.stringify(updated));
+      entry.updatedAt = updated.updatedAt;
+      session.delete(key(entry));
+      tell(message);
+      return true;
+    } catch {
+      if (entry === draft) {
+        session.set(key(entry), entry);
+        tell('저장하지 못했습니다. 입력 내용은 이 탭에 남아 있습니다. 저장을 다시 시도하거나 Markdown으로 내보내세요.', true);
+      } else {
+        tell('변경 사항을 저장하지 못했습니다. 다시 시도하세요.', true);
+      }
+      return false;
+    }
+  }
+
+  function records() {
+    const entries = new Map();
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const storageKey = localStorage.key(i);
+        if (!storageKey?.startsWith(prefix)) continue;
+        const entry = read(storageKey);
+        if (entry) entries.set(storageKey, entry);
+      }
+    } catch {
+      tell('보관함을 읽을 수 없습니다. 브라우저의 저장 공간 설정을 확인하세요.', true);
+    }
+    for (const [storageKey, entry] of session) entries.set(storageKey, entry);
+    return [...entries.values()].filter(entry => entry.type === type)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  function visibleItems(phase, selectedMode) {
+    return phase.items.filter(item => selectedMode === 'full' || item.core);
+  }
+
+  function progress(entry, selectedMode, selectedPhases = phases()) {
+    const items = selectedPhases
+      .filter(phase => entry.pages[phase.id] !== 0)
+      .flatMap(phase => visibleItems(phase, selectedMode))
+      .filter(item => !entry.omitted[item.id]);
+    const completed = items.filter(item => text(entry, item.id).trim()).length;
+    return { completed, total: items.length, percent: items.length ? Math.round(completed / items.length * 100) : 0 };
+  }
+
+  function allocation(entry) {
+    let total = 0;
+    const stages = phases().filter(phase => phase.pages).map(phase => {
+      const count = entry.pages[phase.id];
+      const start = total + 1;
+      total += count;
+      return { phase, count, range: count ? (count === 1 ? start + 'p' : start + '~' + total + 'p') : '0p · 생략' };
+    });
+    return { stages, total };
+  }
+
+  function pageHeading(title) {
+    return element('h2', title);
+  }
+
+  function go(next, { keepPosition = false, keepNotice = false } = {}) {
+    inputObserver.disconnect();
+    page = next;
+    if (!keepNotice) tell();
+    const labels = { menu: '홈', ultra: '서사 설계도', short: '서사 설계도', archive: '단편', editor: editorFrom === 'archive' ? '보관함' : '단편', reader: '설계도 작성' };
+    back.textContent = '← ' + labels[page];
+    view.replaceChildren();
+    if (page === 'menu') {
+      view.append(menu(button('초단편', () => go('ultra')), button('단편', () => {
+        type = 'short';
+        go('short');
+      })));
+    } else if (page === 'ultra') {
+      view.append(pageHeading('초단편'), element('p', '4페이지 초단편 설계는 준비 중입니다.'));
+    } else if (page === 'short') {
+      view.append(pageHeading('단편'), menu(button('보관함', () => go('archive')), button('설계도 작성', () => startEditor())));
+    } else if (page === 'archive') {
+      renderArchive();
+    } else if (page === 'editor') {
+      renderEditor();
+    } else {
+      renderReader();
+    }
+
+    if (!keepPosition) {
+      screen.scrollTop = 0;
+      back.focus({ preventScroll: true });
+    }
+  }
+
+  function menu(...buttons) {
+    const nav = element('nav', undefined, 'blueprint-menu');
+    nav.setAttribute('aria-label', '서사 설계도 메뉴');
+    nav.append(...buttons);
+    return nav;
+  }
+
+  function startEditor(entry, from = 'short') {
+    draft = entry ?? fresh();
+    activeStep = 0;
+    mode = 'core';
+    expanded = false;
+    oneColumn = false;
+    needsWork = false;
+    editorFrom = from;
+    go('editor');
+  }
+
+  function renderArchive() {
+    view.append(pageHeading('보관함'), element('p', '이 브라우저에 저장됩니다.', 'blueprint-muted'));
+    const entries = records();
+    if (!entries.length) {
+      view.append(element('p', '저장된 설계도가 없습니다.'));
+      return;
+    }
+
+    for (const entry of entries) {
+      const item = element('section', undefined, 'blueprint-archive-item');
+      const result = progress(entry, 'full');
+      const updated = new Date(entry.updatedAt);
+      const titleInput = element('input');
+      titleInput.value = entry.title;
+      titleInput.type = 'text';
+      const rename = element('form', undefined, 'blueprint-row');
+      rename.hidden = true;
+      rename.append(field('작품명', titleInput), element('button', '변경'), button('취소', () => { rename.hidden = true; }));
+      rename.addEventListener('submit', event => {
+        event.preventDefault();
+        const renamed = { ...entry, title: titleInput.value };
+        if (save(renamed, '작품명을 변경했습니다.')) go('archive', { keepPosition: true, keepNotice: true });
+      });
+      item.append(
+        element('h3', nameOf(entry)),
+        element('p', `${result.percent}% · ${result.completed}/${result.total} · 최종 수정 ${dateFormat.format(updated)}`, 'blueprint-muted'),
+        row(
+          button('이어서 작성', () => startEditor(entry, 'archive'), 'blueprint-primary'),
+          button('작품명 변경', () => { rename.hidden = false; titleInput.focus(); }),
+          button('복제', () => {
+            const { id, createdAt, updatedAt } = fresh();
+            const copy = { ...structuredClone(entry), id, createdAt, updatedAt, title: nameOf(entry) + ' (복제)' };
+            if (save(copy, '설계도를 복제했습니다.')) go('archive', { keepPosition: true, keepNotice: true });
+          }),
+          button('삭제', async () => {
+            if (!await showAppConfirm(`「${nameOf(entry)}」 설계도를 삭제하시겠습니까?`, undefined, '삭제')) return;
+            try {
+              localStorage.removeItem(key(entry));
+              session.delete(key(entry));
+              tell('설계도를 삭제했습니다.');
+              go('archive', { keepPosition: true, keepNotice: true });
+            } catch {
+              tell('삭제하지 못했습니다. 다시 시도하세요.', true);
+            }
+          })
+        ),
+        rename
+      );
+      view.append(item);
+    }
+  }
+
+  function resizeInput(input) {
+    input.style.height = 'auto';
+    input.style.height = Math.ceil(input.scrollHeight + input.offsetHeight - input.clientHeight) + 'px';
+  }
+
+  const inputObserver = new ResizeObserver(entries => {
+    for (const { target } of entries) {
+      const width = target.clientWidth;
+      if (!width || target.dataset.width === String(width)) continue;
+      target.dataset.width = width;
+      resizeInput(target);
+    }
+  });
+
+  function textarea(label, value, placeholder, onInput) {
+    const input = element('textarea');
+    input.rows = 2;
+    input.value = value;
+    input.placeholder = placeholder;
+    input.setAttribute('aria-label', label);
+    input.addEventListener('input', () => {
+      resizeInput(input);
+      onInput(input.value);
+      save(draft);
+    });
+    inputObserver.observe(input);
+    return input;
+  }
+
+  function selectStep(index, itemId) {
+    activeStep = index;
+    expanded = false;
+    go('editor', { keepPosition: true });
+    const target = itemId ? document.getElementById('blueprint-item-' + itemId) : document.getElementById('blueprint-step-' + steps()[index].id);
+    const heading = target.querySelector(itemId ? 'h4' : 'h3');
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+  }
+
+  function renderAllocation(updateProgress) {
+    const panel = element('section', undefined, 'blueprint-allocation');
+    const summary = element('p', undefined, 'blueprint-muted');
+    const bar = element('div', undefined, 'blueprint-bar');
+    bar.setAttribute('aria-label', '페이지 배분 및 단계별 작성 진행률');
+    const inputs = element('div', undefined, 'blueprint-page-inputs');
+    const controls = allocation(draft).stages.map(({ phase }, index) => {
+      const count = element('input');
+      const range = element('small');
+      count.type = 'number';
+      count.min = 0;
+      count.step = 1;
+      count.inputMode = 'numeric';
+      count.value = draft.pages[phase.id];
+      count.setAttribute('aria-label', phase.title + ' 페이지 수');
+      count.addEventListener('input', () => {
+        if (!Number.isSafeInteger(count.valueAsNumber) || count.valueAsNumber < 0 || count.valueAsNumber > Math.floor(Number.MAX_SAFE_INTEGER / phases().length)) {
+          count.setCustomValidity('0 이상의 정수로 입력하세요.');
+          count.reportValidity();
+          return;
+        }
+        count.setCustomValidity('');
+        draft.pages[phase.id] = count.valueAsNumber;
+        updateProgress();
+        save(draft);
+      });
+      count.addEventListener('blur', () => {
+        count.value = draft.pages[phase.id];
+        count.setCustomValidity('');
+      });
+      const label = field(phase.title, count);
+      label.append(range);
+      const segment = button('', () => selectStep(index + 1), 'blueprint-segment');
+      segment.style.setProperty('--stage-color', phase.color);
+      inputs.append(label);
+      bar.append(segment);
+      return { count, range, segment };
+    });
+    const restore = button('기본값 복원', () => {
+      allocation(draft).stages.forEach(({ phase }, index) => {
+        const control = controls[index];
+        draft.pages[phase.id] = phase.pages;
+        control.count.value = phase.pages;
+        control.count.setCustomValidity('');
+      });
+      updateProgress();
+      save(draft);
+    });
+    panel.append(row(element('h3', '페이지 배분'), restore), summary, bar, inputs);
+    return {
+      panel,
+      update() {
+        const { stages, total } = allocation(draft);
+        const difference = template().pageTarget - total;
+        summary.textContent = `총 ${total}p / ${template().pageTarget}p · 남은 ${Math.max(difference, 0)}p · 초과 ${Math.max(-difference, 0)}p`;
+        stages.forEach(({ phase, count, range }, index) => {
+          const control = controls[index];
+          const result = progress(draft, mode, [phase]);
+          control.range.textContent = range;
+          control.segment.hidden = count === 0;
+          control.segment.textContent = count + 'p';
+          control.segment.style.flexGrow = count;
+          control.segment.style.setProperty('--fill', result.percent + '%');
+          control.segment.title = `${phase.title} ${range} · 작성 ${result.completed}/${result.total}`;
+          control.segment.setAttribute('aria-label', control.segment.title);
+          const step = document.getElementById('blueprint-step-' + phase.id);
+          if (step) step.querySelector('.blueprint-range').textContent = range;
+        });
+        bar.style.setProperty('--allocated', Math.min(100, total / template().pageTarget * 100) + '%');
+      }
+    };
+  }
+
+  function renderItem(item, updateProgress) {
+    const section = element('section', undefined, 'blueprint-item');
+    section.id = 'blueprint-item-' + item.id;
+    const title = element('h4', item.title);
+    const question = element('p', item.question, 'blueprint-question');
+    const input = textarea(item.title, text(draft, item.id), item.question, value => {
+      draft.values[item.id] = value;
+      updateProgress();
+    });
+    const skip = element('input');
+    skip.type = 'checkbox';
+    skip.checked = !!draft.omitted[item.id];
+    const sync = () => {
+      input.readOnly = skip.checked;
+      section.classList.toggle('is-omitted', skip.checked);
+    };
+    skip.addEventListener('change', () => {
+      draft.omitted[item.id] = skip.checked;
+      sync();
+      updateProgress();
+      save(draft);
+    });
+    sync();
+    skip.setAttribute('aria-label', item.title + ' · 이 작품에서는 생략');
+    const label = field('이 작품에서는 생략', skip, 'blueprint-omit');
+    const hints = [
+      ['발상 후보', item.ideas.join(' · ')],
+      ['작품 사례', item.example]
+    ].map(([heading, value]) => {
+      const line = element('p', undefined, 'blueprint-hints');
+      line.append(element('strong', heading + ': '), value);
+      return line;
+    });
+    section.append(title, question, ...hints, input, label);
+    return section;
+  }
+
+  function renderReview() {
+    const panel = element('div');
+    const filter = element('input');
+    filter.type = 'checkbox';
+    filter.checked = needsWork;
+    const empty = element('p', '보완으로 지정한 항목이 없습니다.', 'blueprint-muted');
+    const rows = template().review.map((criterion, index) => {
+      const select = element('select');
+      template().reviewStates.forEach(state => {
+        const option = element('option', state);
+        option.value = state;
+        select.append(option);
+      });
+      select.value = draft.review[index] ?? '미검토';
+      select.addEventListener('change', () => {
+        draft.review[index] = select.value;
+        save(draft);
+        applyFilter();
+      });
+      return field(criterion, select, 'blueprint-review-item');
+    });
+    function applyFilter() {
+      needsWork = filter.checked;
+      rows.forEach((label, index) => { label.hidden = needsWork && draft.review[index] !== '보완'; });
+      empty.hidden = !needsWork || rows.some(label => !label.hidden);
+    }
+    filter.addEventListener('change', applyFilter);
+    applyFilter();
+    panel.append(field('보완만 보기', filter, 'blueprint-omit'), ...rows, empty);
+    return panel;
+  }
+
+  function renderStep(step, index, updateProgress) {
+    const section = element('section', undefined, 'blueprint-step');
+    section.id = 'blueprint-step-' + step.id;
+    const heading = element('h3', step.title);
+    heading.tabIndex = -1;
+    section.append(row(heading, element('span', '', 'blueprint-range blueprint-muted')));
+    if (!step.items) {
+      section.append(renderReview());
+      return section;
+    }
+    section.append(element('p', step.purpose, 'blueprint-question'), element('p', step.question, 'blueprint-question'));
+    section.append(...visibleItems(step, mode).map(item => renderItem(item, updateProgress)));
+    if (index > 0 && index < phases().length - 1) {
+      const { title, question, placeholder } = template().connection;
+      const connection = element('section', undefined, 'blueprint-item');
+      connection.append(element('h4', title), element('p', question, 'blueprint-question'),
+        textarea(title, draft.connections[step.id] ?? '', placeholder, value => { draft.connections[step.id] = value; }));
+      section.append(connection);
+    }
+    return section;
+  }
+
+  function renderEditor() {
+    const title = element('input');
+    title.type = 'text';
+    title.value = draft.title;
+    title.addEventListener('input', () => {
+      draft.title = title.value;
+      save(draft);
+    });
+    const progressLabel = element('p');
+    const meter = element('progress');
+    meter.max = 100;
+    meter.setAttribute('aria-label', '전체 작성 진행률');
+    const stepsNav = element('nav', undefined, 'blueprint-row');
+    stepsNav.setAttribute('aria-label', '단계별 이동');
+    steps().forEach((step, index) => {
+      const control = button(step.title, () => selectStep(index));
+      if (index === activeStep) control.setAttribute('aria-current', 'step');
+      stepsNav.append(control);
+    });
+    const modeNav = row(...[['core', '핵심 설계'], ['full', '전체 설계']].map(([value, label]) => {
+      const control = button(label, () => {
+        mode = value;
+        go('editor', { keepPosition: true });
+        view.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+      });
+      control.setAttribute('aria-pressed', mode === value);
+      return control;
+    }));
+    const allocationUI = renderAllocation(updateProgress);
+    function updateProgress() {
+      const result = progress(draft, mode);
+      progressLabel.textContent = `전체 작성 진행률 ${result.percent}% · ${result.completed}/${result.total}`;
+      meter.value = result.percent;
+      allocationUI.update();
+    }
+    const expand = button(expanded ? '전체 설계 단계 접기' : '전체 설계 단계 펼치기', () => {
+      expanded = !expanded;
+      go('editor', { keepPosition: true });
+      view.querySelector('[aria-expanded]').focus({ preventScroll: true });
+    });
+    expand.setAttribute('aria-expanded', expanded);
+    const prev = button('← 이전 단계', () => selectStep(activeStep - 1));
+    const next = button('다음 단계 →', () => selectStep(activeStep + 1));
+    prev.disabled = activeStep === 0;
+    next.disabled = activeStep === steps().length - 1;
+    const memo = textarea('자유 메모', draft.memo, '', value => { draft.memo = value; });
+    view.append(pageHeading('설계도 작성'), field('작품명', title), progressLabel, meter, modeNav, stepsNav, allocationUI.panel, expand);
+    steps().forEach((step, index) => {
+      if (expanded || index === activeStep) view.append(renderStep(step, index, updateProgress));
+    });
+    view.append(row(prev, next), field('자유 메모', memo),
+      row(button('전체 설계서 확인', () => go('reader'), 'blueprint-primary')),
+      exportActions(true),
+      row(button('전체 초기화', resetDraft, 'blueprint-danger')));
+    updateProgress();
+  }
+
+  function renderReader() {
+    const grid = element('div', undefined, 'blueprint-reader');
+    grid.classList.toggle('is-single-column', oneColumn);
+    const ranges = new Map(allocation(draft).stages.map(({ phase, range }) => [phase.id, range]));
+    const columns = button(oneColumn ? '2열 보기' : '1열 보기', () => {
+      oneColumn = !oneColumn;
+      grid.classList.toggle('is-single-column', oneColumn);
+      columns.textContent = oneColumn ? '2열 보기' : '1열 보기';
+    });
+    view.append(row(pageHeading('전체 설계서 확인'), columns), element('p', nameOf(draft), 'blueprint-reader-title'), grid);
+
+    phases().forEach((phase, index) => {
+      const range = ranges.get(phase.id);
+      grid.append(element('h3', range ? `${phase.title} · ${range}` : phase.title));
+      phase.items.forEach(item => {
+        const card = button('', () => {
+          if (!item.core) mode = 'full';
+          selectStep(index, item.id);
+        }, 'blueprint-reader-item');
+        card.append(element('strong', item.title + (draft.omitted[item.id] ? ' · 생략' : '')),
+          element('span', text(draft, item.id).trim() ? text(draft, item.id) : '—'));
+        grid.append(card);
+      });
+      if (index > 0 && index < phases().length - 1) {
+        const connection = element('div', undefined, 'blueprint-reader-wide');
+        connection.append(element('strong', template().connection.title), element('p', draft.connections[phase.id] || '—'));
+        grid.append(connection);
+      }
+    });
+    grid.append(element('h3', '최종 검수'));
+    template().review.forEach((criterion, index) => {
+      const item = element('div', undefined, 'blueprint-reader-item');
+      item.append(element('strong', criterion), element('span', draft.review[index] ?? '미검토'));
+      grid.append(item);
+    });
+    grid.append(element('h3', '자유 메모'), element('p', draft.memo || '—', 'blueprint-reader-wide'));
+    view.append(exportActions(false));
+  }
+
+  function markdown() {
+    const escape = value => value.replace(/[\\`*_{}\[\]()#+.!|~<>-]/g, '\\$&');
+    const block = value => value.trim() ? escape(value).split(/\r?\n/).map(line => '> ' + line).join('\n') : '> —';
+    const { stages, total } = allocation(draft);
+    const ranges = new Map(stages.map(({ phase, range }) => [phase.id, range]));
+    const lines = [`# ${escape(nameOf(draft).replace(/\s+/g, ' '))}`, '',
+      `45P 단편만화 설계서 V${draft.version}`, '', '## 페이지 배분', '',
+      `총 ${total}p / ${template().pageTarget}p`, '',
+      ...stages.map(({ phase, count, range }) => `- ${phase.title}: ${count}p (${range})`)];
+    phases().forEach((phase, index) => {
+      const range = ranges.get(phase.id);
+      lines.push('', `## ${phase.title}${range ? ' · ' + range : ''}`);
+      phase.items.forEach(item => {
+        lines.push('', `### ${item.title}${draft.omitted[item.id] ? ' · 생략' : ''}`, '', block(text(draft, item.id)));
+      });
+      if (index > 0 && index < phases().length - 1) {
+        lines.push('', '### ' + template().connection.title, '', block(draft.connections[phase.id] ?? ''));
+      }
+    });
+    lines.push('', '## 최종 검수', '', ...template().review.map((criterion, index) => (
+      `- ${criterion} — ${draft.review[index] ?? '미검토'}`
+    )), '', '## 자유 메모', '', block(draft.memo), '');
+    return lines.join('\n');
+  }
+
+  async function copy(value) {
+    try {
+      await navigator.clipboard.writeText(value);
+      tell('클립보드에 복사했습니다.');
+    } catch {
+      const selection = element('textarea', undefined, 'blueprint-copy-fallback');
+      selection.value = value;
+      selection.rows = 8;
+      selection.readOnly = true;
+      selection.setAttribute('aria-label', '복사할 Markdown');
+      view.querySelector('.blueprint-copy-fallback')?.remove();
+      view.append(selection);
+      selection.focus();
+      selection.select();
+      tell('자동 복사를 사용할 수 없습니다. 선택된 Markdown을 직접 복사하세요.', true);
+    }
+  }
+
+  function download() {
+    const url = URL.createObjectURL(new Blob([markdown()], { type: 'text/markdown;charset=utf-8' }));
+    const link = element('a');
+    link.href = url;
+    link.download = nameOf(draft).replace(/[\\/:*?"<>|]/g, '_') + '.md';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportActions(includeSave) {
+    return row(
+      ...(includeSave ? [button('저장', () => save(draft, '보관함에 저장했습니다.'), 'blueprint-primary')] : []),
+      button('Markdown 복사', () => copy(markdown())),
+      button('MD 다운로드', download),
+      button('AI 검수 요청문과 복사', () => copy(template().aiRequest + '\n\n' + markdown()))
+    );
+  }
+
+  async function resetDraft() {
+    if (!await showAppConfirm(`「${nameOf(draft)}」 설계도를 초기화하시겠습니까?`, undefined, '초기화')) return;
+    const replacement = { ...fresh(), id: draft.id, createdAt: draft.createdAt };
+    if (!save(replacement, '현재 설계도를 초기화했습니다.')) {
+      tell('초기화할 수 없습니다. 현재 입력 내용은 유지됩니다.', true);
+      return;
+    }
+    draft = replacement;
+    activeStep = 0;
+    go('editor', { keepNotice: true });
+  }
+
+  back.addEventListener('click', () => {
+    if (page === 'menu') {
+      goHome();
+      document.getElementById('btn-story-blueprint').focus({ preventScroll: true });
+      return;
+    }
+    const parent = { ultra: 'menu', short: 'menu', archive: 'short', editor: editorFrom, reader: 'editor' };
+    go(parent[page]);
+  });
+
+  function fitViewport() {
+    const viewport = window.visualViewport;
+    if (!viewport || !screen.classList.contains('active')) return;
+    screen.style.setProperty('--blueprint-viewport', viewport.height + 'px');
+    const focused = document.activeElement;
+    if (focused?.matches('input, textarea, select') && screen.contains(focused)
+      && focused.getBoundingClientRect().bottom > viewport.height) {
+      focused.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  window.visualViewport?.addEventListener('resize', fitViewport);
+
+  document.getElementById('btn-story-blueprint').addEventListener('click', () => {
+    switchScreen(screen.id, null, { type: 'instant' });
+    go('menu');
+    fitViewport();
+  });
+})();
