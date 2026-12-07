@@ -697,11 +697,11 @@
   function renderEditorFooter(back) {
     const previous = button('← 이전 단계', () => selectStep(activeStep - 1, { focusId: previous.id }));
     previous.id = 'blueprint-previous';
-    previous.dataset.sound = 'page';
+    previous.dataset.sound = WORKSPACE_PAGE_SOUND;
     previous.disabled = activeStep === 0;
     const next = button('다음 단계 →', () => selectStep(activeStep + 1, { focusId: next.id }));
     next.id = 'blueprint-next';
-    next.dataset.sound = 'page';
+    next.dataset.sound = WORKSPACE_PAGE_SOUND;
     next.disabled = activeStep === steps().length - 1;
     const read = button('설계도 확인', () => {
       editorScroll = body.scrollTop;
@@ -909,10 +909,11 @@
     go('editor', { keepNotice: true });
   }
 
-  function navigateBack({ playSound = true } = {}) {
+  function navigateBack() {
+    UI_SOUND.play(WORKSPACE_BACK_SOUND);
     if (page === 'menu') {
       viewportMeta.content = defaultViewport;
-      goHome({ playSound });
+      goHome({ playSound: false });
       document.getElementById('btn-story-blueprint').focus({ preventScroll: true });
       return;
     }
@@ -937,6 +938,7 @@
   function cancelSwipe() {
     swipe = null;
     view.style.removeProperty('transform');
+    screen.classList.remove('is-back-swiping', 'is-forward-swiping');
   }
 
   body.addEventListener('touchstart', event => {
@@ -959,6 +961,7 @@
       if (Math.hypot(dx, dy) < 10) return;
       if (Math.abs(dx) < Math.abs(dy) * 1.25 || swipeAction(Math.sign(dx)) === null) return cancelSwipe();
       swipe.direction = Math.sign(dx);
+      screen.classList.add(dx > 0 ? 'is-back-swiping' : 'is-forward-swiping');
     }
     if (event.cancelable) event.preventDefault();
     if (!reduceMotion.matches && page === 'editor') {
@@ -977,10 +980,9 @@
     if (distance < Math.min(72, body.clientWidth * .16) || Math.abs(clientY - gesture.y) > distance * .75) return;
     const action = swipeAction(gesture.direction);
     if (action === 'back') {
-      if (page !== 'menu') playReturnSound();
       navigateBack();
     } else if (action !== null) {
-      UI_SOUND.play('page');
+      UI_SOUND.play(WORKSPACE_PAGE_SOUND);
       selectStep(action);
       if (!reduceMotion.matches) {
         view.animate([

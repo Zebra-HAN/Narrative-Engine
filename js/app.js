@@ -168,6 +168,7 @@ const UI_SOUND = (() => {
     detailExclude: 'sounds/select/soft_touch-4.mp3',
     softTouch1: 'sounds/select/soft_touch-1.mp3',
     softTouch5: 'sounds/select/soft_touch-5.mp3',
+    softTouch5New: 'sounds/select/soft_touch-5new.mp3',
     paper5: 'sounds/paper/paper_5.mp3',
     cardList: 'sounds/paper/card_list.mp3',
     select6: 'sounds/select/select-6.mp3',
@@ -178,6 +179,7 @@ const UI_SOUND = (() => {
     softPage1: 'sounds/paper/soft_page-1.mp3',
     softPage2: 'sounds/paper/soft_page-2.mp3',
     softPage3: 'sounds/paper/soft_page-3.mp3',
+    softPage3New: 'sounds/paper/soft_page-3new.mp3',
     softTouch4: 'sounds/select/soft_touch-4.mp3',
     cancel1: 'sounds/select/cancel-1.mp3',
     touch2: 'sounds/select/touch-2.mp3',
@@ -315,6 +317,10 @@ const UI_SOUND = (() => {
 })();
 
 // Add a future third return sound here only when explicitly specified.
+const CARD_INFO_OPEN_SOUND = 'softTouch1';
+const WORKSPACE_BACK_SOUND = 'softTouch5New';
+const WORKSPACE_PAGE_SOUND = 'softPage3New';
+
 const RETURN_SOUNDS = ['softTouch5', 'softPage3'];
 function playReturnSound() {
   playRandomSound(RETURN_SOUNDS);
@@ -332,10 +338,6 @@ function playPaperSound() {
   UI_SOUND.play(['paper1', 'paper2', 'paper3', 'paper4'][Math.floor(Math.random() * 4)]);
 }
 
-function playNavigationSound() {
-  UI_SOUND.play('touchNew2');
-}
-
 function playDetailCloseSound() {
   UI_SOUND.play(['paper3', 'touchNew2', 'touchNew3'][Math.floor(Math.random() * 3)]);
 }
@@ -348,6 +350,14 @@ function initUiSounds() {
   }
 
   function playActivationSound(event) {
+    if (event.target.closest('#blueprint-back')) return;
+    if (document.querySelector('#screen-story-blueprint.active[data-page="editor"]')) {
+      const control = event.target.closest('button, input, textarea, select');
+      if (control?.closest('#screen-story-blueprint, #app-dialog-overlay.active')) {
+        if (!control.disabled) UI_SOUND.play(control.dataset.sound || CARD_INFO_OPEN_SOUND);
+        return;
+      }
+    }
     const target = event.target.closest('button, [role="button"], [onclick], .pressable, .card-info-popover');
     if (!target || target.disabled) return;
 
@@ -1144,8 +1154,7 @@ function initCenterBackSwipe() {
 
     if (shouldGoBack) {
       area.classList.remove('is-back-swiping', 'is-forward-swiping');
-      if (forwardDragging) playNavigationSound();
-      else playReturnSound();
+      UI_SOUND.play(forwardDragging ? WORKSPACE_PAGE_SOUND : WORKSPACE_BACK_SOUND);
       const key = pageKeys.get(sourcePage);
       if (key) scrollMemory.set(key, APP_PERF ? APP_PERF.measure('scroll.read', () => sourcePage.scrollTop, { page: sourcePage.id }) : sourcePage.scrollTop);
       if (forwardDragging) {
@@ -3445,7 +3454,7 @@ function renderCardInfo() {
     </div>
 `;
   page.appendChild(panel);
-  const openFocusedCardDetail = () => openDetailSheet('card', 'softTouch1');
+  const openFocusedCardDetail = () => openDetailSheet('card', CARD_INFO_OPEN_SOUND);
   const isPanelAction = target => Boolean(target.closest('button'));
   panel.addEventListener('click', event => {
     if (!isPanelAction(event.target)) openFocusedCardDetail();
@@ -5350,7 +5359,8 @@ function attachSwipeToClose(panelEl, closeFn, { lockDirection = false, suppressS
     if (shouldClose) {
       // Overlay-specific swipe feedback wins in either supported direction.
       const dedicatedClose = ['detail-overlay', 'status-overlay'].includes(overlayEl?.id);
-      if (dedicatedClose) playOverlaySwipeSound();
+      if (overlayEl?.id === 'detail-overlay' && document.getElementById('screen-create').classList.contains('active')) playRandomSound([WORKSPACE_PAGE_SOUND, 'softPage1']);
+      else if (dedicatedClose) playOverlaySwipeSound();
       else UI_SOUND.play(dx > 0 ? 'paper3' : 'page');
       // 충분히 밀었으면 스와이프 방향 그대로 닫기
       panelEl.style.transition = `transform ${CLOSE_DURATION}ms ease, opacity ${CLOSE_DURATION}ms ease`;
@@ -6203,7 +6213,8 @@ window.BackSwipeMotion=(()=> {
     const threshold=Math.max(52,Math.min(80,g.screen.clientWidth*.14)),fast=g.furthest>=28&&g.furthest/elapsed>=.35;
     const commit=Boolean(t&&!e.touches.length&&Math.abs(t.clientY-g.y)<g.furthest*1.5&&(g.furthest>=threshold||fast));
     if(commit) {
-      if(g.homeReturn)playReturnSound();
+      if(g.screen.id==='screen-create')UI_SOUND.play(WORKSPACE_BACK_SOUND);
+      else if(g.homeReturn)playReturnSound();
       else UI_SOUND.play('paper3');
     }
     if(g.motion)g.motion.finish(commit,g.commit);else if(commit)g.commit();

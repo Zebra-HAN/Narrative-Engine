@@ -710,7 +710,7 @@ body::after {
       opacity: 0 !important;
       transition: none;
     }
-    .center-area::before, .home-return-cue {
+    .center-area::before, .blueprint-swipe-surface::before, .home-return-cue {
       content: '';
       position: absolute;
       left: 12px;
@@ -730,7 +730,7 @@ body::after {
       transform: translate(-14px, -50%);
       transition: opacity 0.16s ease, transform 0.16s ease;
     }
-    .center-area.is-back-swiping::before, .screen.is-home-swiping > .home-return-cue {
+    .center-area.is-back-swiping::before, .blueprint-swipe-surface.is-back-swiping::before, .screen.is-home-swiping > .home-return-cue {
       opacity: 1;
       transform: translate(0, -50%);
     }

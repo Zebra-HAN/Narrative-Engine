@@ -153,8 +153,22 @@ const { chromium } = require('playwright');
     await page.waitForFunction(() => document.getElementById('blueprint-notice').classList.contains('is-fading'));
     await notice.waitFor({ state: 'hidden' });
     // Exercise navigation on a real Chromium touch surface at points away from the old edge-only zone.
+    await page.evaluate(() => {
+      window.blueprintSounds = [];
+      UI_SOUND.play = name => blueprintSounds.push(name);
+    });
+    const clearSounds = () => page.evaluate(() => { blueprintSounds.length = 0; });
+    const sounds = () => page.evaluate(() => blueprintSounds.slice());
+    await tap('메모');
+    assert.deepEqual(await sounds(), ['softTouch1']);
+    await tap('메모');
+    await clearSounds();
+    await tap('다음 단계 →');
+    await tap('← 이전 단계');
+    assert.deepEqual(await sounds(), ['softPage3New', 'softPage3New']);
     const cdp = await page.context().newCDPSession(page);
-    async function swipe(dx) {
+    async function swipe(dx, expectedSound = 'softPage3New') {
+      await clearSounds();
       const workspace = screen.locator('#blueprint-body');
       const target = await workspace.evaluate(node => {
         node.scrollTop = 0;
@@ -168,19 +182,33 @@ const { chromium } = require('playwright');
           type: 'touchMove', touchPoints: [{ x: target.x + dx * i / 6, y: target.y }]
         });
       }
+      const cue = dx > 0 ? '::before' : '::after';
+      await page.waitForFunction(cue => {
+        const node = document.getElementById('screen-story-blueprint');
+        return Number(getComputedStyle(node, cue).opacity) > .8;
+      }, cue);
+      assert.deepEqual(await sounds(), []);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      assert.deepEqual(await sounds(), [expectedSound]);
+      assert(!await screen.evaluate(node => node.matches('.is-back-swiping, .is-forward-swiping')));
+
     }
     function expectPage(name) {
       return page.waitForFunction(name => document.getElementById('screen-story-blueprint').dataset.page === name, name);
     }
 
     const status = screen.locator('#blueprint-status');
-    const statusBefore = await status.boundingBox();
-    const footerBefore = await footer.boundingBox();
+    const panelGeometry = locator => locator.evaluate(node => {
+      const parent = node.closest('#screen-story-blueprint').getBoundingClientRect();
+      const panel = node.getBoundingClientRect();
+      return { y: panel.y - parent.y, width: panel.width, height: panel.height };
+    });
+    const statusBefore = await panelGeometry(status);
+    const footerBefore = await panelGeometry(footer);
     await swipe(-105);
     await screen.locator('#blueprint-nav-incident[aria-current="step"]').waitFor();
-    assert.deepEqual(await status.boundingBox(), statusBefore);
-    assert.deepEqual(await footer.boundingBox(), footerBefore);
+    assert.deepEqual(await panelGeometry(status), statusBefore);
+    assert.deepEqual(await panelGeometry(footer), footerBefore);
     await swipe(105);
     await screen.locator('#blueprint-nav-introduction[aria-current="step"]').waitFor();
     await swipe(105);
@@ -195,13 +223,13 @@ const { chromium } = require('playwright');
     const lastBox = await last.boundingBox();
     assert(lastBox.y + lastBox.height <= paddedFooter.y);
 
-    await swipe(105);
+    await swipe(105, 'softTouch5New');
     await expectPage('archive');
-    await swipe(105);
+    await swipe(105, 'softTouch5New');
     await expectPage('short');
-    await swipe(105);
+    await swipe(105, 'softTouch5New');
     await expectPage('menu');
-    await swipe(105);
+    await swipe(105, 'softTouch5New');
     await page.locator('#screen-home.active').waitFor();
     assert(!((await page.locator('meta[name="viewport"]').getAttribute('content')).includes('viewport-fit=cover')));
     await cdp.detach();
