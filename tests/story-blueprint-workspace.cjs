@@ -41,6 +41,12 @@ const { chromium } = require('playwright');
     assert.equal(await input('작품 제목').inputValue(), '');
     const stepNav = screen.getByRole('navigation', { name: '단계별 이동' });
     assert.equal(await footer.getByRole('navigation').count(), 0);
+    assert(await screen.getByText('0% (0/32)', { exact: true }).isVisible());
+    const targets = await footer.locator('.blueprint-management button').evaluateAll(buttons =>
+      buttons.map(button => button.getBoundingClientRect().height)
+    );
+    assert.equal(targets.length, 5);
+    assert(targets.every(height => height >= 80));
     await tap('다음 단계 태그 보기');
     await page.waitForFunction(() => document.querySelector('.blueprint-steps-nav').scrollLeft > 0);
     await stepNav.getByRole('button', { name: '최종 검수' }).tap();
@@ -72,9 +78,15 @@ const { chromium } = require('playwright');
     assert.equal((await fills())[0], '0%');
     await introductionPages.fill('7');
 
-    await tap('설계도 변경');
-    await tap('전체 설계');
+    const mode = screen.locator('#blueprint-change-mode');
+    assert.equal(await mode.textContent(), '전체 설계');
+    await mode.tap();
+    await screen.getByRole('dialog').getByRole('button', { name: '핵심 설계', exact: true }).tap();
+    assert.equal(await mode.textContent(), '핵심 설계');
+    await mode.tap();
+    await screen.getByRole('dialog').getByRole('button', { name: '전체 설계', exact: true }).tap();
     await screen.getByRole('navigation', { name: '단계별 이동' }).getByRole('button', { name: '도입', exact: true }).tap();
+    assert.equal(await screen.getByText('다음 단계와의 연결', { exact: true }).count(), 0);
     assert.equal(await input('훅').getAttribute('placeholder'), '');
     assert.equal(await input('훅').inputValue(), previousDraft.values.hook);
     assert(await input('주요 인물·관계').isDisabled());
@@ -133,6 +145,66 @@ const { chromium } = require('playwright');
       ...previousDraft, omitted: { relation: false },
       pages: { ...previousDraft.pages, introduction: 5 }, updatedAt: updated.updatedAt
     });
+    await tap('저장');
+    await screen.getByRole('dialog').getByRole('button', { name: '저장', exact: true }).tap();
+    await confirm('예');
+    const notice = screen.getByRole('status');
+    await notice.getByText('보관함에 저장했습니다.').waitFor();
+    await page.waitForFunction(() => document.getElementById('blueprint-notice').classList.contains('is-fading'));
+    await notice.waitFor({ state: 'hidden' });
+    // Exercise navigation on a real Chromium touch surface at points away from the old edge-only zone.
+    const cdp = await page.context().newCDPSession(page);
+    async function swipe(dx) {
+      const workspace = screen.locator('#blueprint-body');
+      const target = await workspace.evaluate(node => {
+        node.scrollTop = 0;
+        const heading = node.querySelector('.blueprint-step-intro');
+        const box = (heading ?? node).getBoundingClientRect();
+        return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + (heading ? box.height / 2 : 25)) };
+      });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [target] });
+      for (let i = 1; i <= 6; i++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove', touchPoints: [{ x: target.x + dx * i / 6, y: target.y }]
+        });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    function expectPage(name) {
+      return page.waitForFunction(name => document.getElementById('screen-story-blueprint').dataset.page === name, name);
+    }
+
+    const status = screen.locator('#blueprint-status');
+    const statusBefore = await status.boundingBox();
+    const footerBefore = await footer.boundingBox();
+    await swipe(-105);
+    await screen.locator('#blueprint-nav-incident[aria-current="step"]').waitFor();
+    assert.deepEqual(await status.boundingBox(), statusBefore);
+    assert.deepEqual(await footer.boundingBox(), footerBefore);
+    await swipe(105);
+    await screen.locator('#blueprint-nav-introduction[aria-current="step"]').waitFor();
+    await swipe(105);
+    await screen.locator('#blueprint-nav-prelude[aria-current="step"]').waitFor();
+
+    await screen.evaluate(node => node.style.setProperty('--blueprint-safe-bottom', '34px'));
+    const paddedFooter = await footer.boundingBox();
+    assert(Math.abs(paddedFooter.y + paddedFooter.height - (footerBefore.y + footerBefore.height)) < 1);
+    assert(Math.abs(paddedFooter.height - footerBefore.height - 34) < 1);
+    const last = input('도달점');
+    await last.scrollIntoViewIfNeeded();
+    const lastBox = await last.boundingBox();
+    assert(lastBox.y + lastBox.height <= paddedFooter.y);
+
+    await swipe(105);
+    await expectPage('archive');
+    await swipe(105);
+    await expectPage('short');
+    await swipe(105);
+    await expectPage('menu');
+    await swipe(105);
+    await page.locator('#screen-home.active').waitFor();
+    assert(!((await page.locator('meta[name="viewport"]').getAttribute('content')).includes('viewport-fit=cover')));
+    await cdp.detach();
     console.log('PASS story blueprint workspace: compact layout, progress, keyboard geometry, save cancellation and existing draft compatibility.');
   } finally {
     await browser.close();

@@ -10,6 +10,8 @@
   const footer = document.getElementById('blueprint-footer');
   const dialog = document.getElementById('blueprint-dialog');
   const notice = document.getElementById('blueprint-notice');
+  const viewportMeta = document.querySelector('meta[name="viewport"]');
+  const defaultViewport = viewportMeta.content;
   const prefix = 'narrative_blueprint_v1:';
   const session = new Map();
   const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
@@ -54,7 +56,15 @@
     return node;
   }
 
+  let noticeFade, noticeClear;
   function tell(message = '', error = false) {
+    clearTimeout(noticeFade);
+    clearTimeout(noticeClear);
+    notice.classList.remove('is-fading');
+    if (message && !error) {
+      noticeFade = setTimeout(() => notice.classList.add('is-fading'), 2000);
+      noticeClear = setTimeout(() => tell(), 2700);
+    }
     notice.textContent = message;
     notice.classList.toggle('is-error', error);
   }
@@ -201,6 +211,7 @@
       archive: 'M3 4h18v5H3zm2 5v11h14V9m-9 4h4',
       edit: 'M11 4H4v16h16v-7m-9 1 1-4 7-7 3 3-7 7z',
       left: 'm15 5-7 7 7 7',
+      pencil: 'm4 16-1 5 5-1L21 7l-4-4zM14 6l4 4',
       right: 'm9 5 7 7-7 7',
       search: 'M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z',
       omit: 'm6 6 12 12M18 6 6 18',
@@ -239,7 +250,7 @@
   function startEditor(entry, from = 'short') {
     draft = entry ?? fresh();
     activeStep = 0;
-    mode = 'core';
+    mode = 'full';
     expanded = false;
     oneColumn = false;
     needsWork = false;
@@ -518,7 +529,7 @@
     return panel;
   }
 
-  function renderStep(step, index, updateProgress) {
+  function renderStep(step, updateProgress) {
     const section = element('section', undefined, 'blueprint-step');
     section.id = 'blueprint-step-' + step.id;
     const heading = element('h3', step.title);
@@ -532,13 +543,6 @@
     }
     intro.append(element('p', step.purpose, 'blueprint-question'), element('p', step.question, 'blueprint-question'));
     section.append(...visibleItems(step, mode).map(item => renderItem(item, updateProgress)));
-    if (index > 0 && index < phases().length - 1) {
-      const { title, question } = template().connection;
-      const connection = element('section', undefined, 'blueprint-item');
-      connection.append(element('h4', title), element('p', question, 'blueprint-question'),
-        textarea(title, draft.connections[step.id] ?? '', '', value => { draft.connections[step.id] = value; }));
-      section.append(connection);
-    }
     return section;
   }
 
@@ -649,7 +653,9 @@
       }
     }, true);
     grip.addEventListener('pointercancel', () => { drag = null; });
-    status.append(title, main, tools, memoPanel);
+    const titleField = element('div', undefined, 'blueprint-title-field');
+    titleField.append(title, icon('pencil'));
+    status.append(titleField, main, tools, memoPanel);
     syncPanels();
     navigation.revealSelected();
   }
@@ -682,7 +688,7 @@
 
     renderStatus(title, totalLabel, progressLabel, meter, allocationUI);
     steps().forEach((step, index) => {
-      if (expanded || index === activeStep) view.append(renderStep(step, index, updateProgress));
+      if (expanded || index === activeStep) view.append(renderStep(step, updateProgress));
     });
     renderEditorFooter(back);
     updateProgress();
@@ -704,12 +710,13 @@
     const major = row(previous, read, next);
     major.classList.add('blueprint-major-actions');
 
-    const change = button('설계도 변경', () => openChoices('설계도 변경', [
+    const change = button(mode === 'full' ? '전체 설계' : '핵심 설계', () => openChoices('설계도 변경', [
       { label: '핵심 설계', selected: mode === 'core', action: () => changeMode('core') },
       { label: '전체 설계', selected: mode === 'full', action: () => changeMode('full') }
     ]));
     change.id = 'blueprint-change-mode';
     change.setAttribute('aria-haspopup', 'dialog');
+    change.title = '설계 모드 변경';
     const expand = button(expanded ? '단계 접기' : '전체 펼치기', () => {
       expanded = !expanded;
       go('editor', { focusBack: false });
@@ -761,11 +768,6 @@
           element('span', text(draft, item.id).trim() ? text(draft, item.id) : '—'));
         grid.append(card);
       });
-      if (index > 0 && index < phases().length - 1) {
-        const connection = element('div', undefined, 'blueprint-reader-wide');
-        connection.append(element('strong', template().connection.title), element('p', draft.connections[phase.id] || '—'));
-        grid.append(connection);
-      }
     });
     grid.append(element('h3', '최종 검수'));
     template().review.forEach((criterion, index) => {
@@ -788,14 +790,15 @@
       `45P 단편만화 설계서 V${draft.version}`, '', '## 페이지 배분', '',
       `총 ${total}p`, '',
       ...stages.map(({ phase, count, range }) => `- ${phase.title}: ${count}p (${range})`)];
-    phases().forEach((phase, index) => {
+    phases().forEach(phase => {
       const range = ranges.get(phase.id);
       lines.push('', `## ${phase.title}${range ? ' · ' + range : ''}`);
       phase.items.forEach(item => {
         lines.push('', `### ${item.title}${draft.omitted[item.id] ? ' · 생략' : ''}`, '', block(text(draft, item.id)));
       });
-      if (index > 0 && index < phases().length - 1) {
-        lines.push('', '### ' + template().connection.title, '', block(draft.connections[phase.id] ?? ''));
+      const previousConnection = draft.connections[phase.id];
+      if (typeof previousConnection === 'string' && previousConnection.trim()) {
+        lines.push('', '### ' + template().connection.title, '', block(previousConnection));
       }
     });
     lines.push('', '## 최종 검수', '', ...template().review.map((criterion, index) => (
@@ -908,6 +911,7 @@
 
   function navigateBack({ playSound = true } = {}) {
     if (page === 'menu') {
+      viewportMeta.content = defaultViewport;
       goHome({ playSound });
       document.getElementById('btn-story-blueprint').focus({ preventScroll: true });
       return;
@@ -918,10 +922,81 @@
     if (returningFromReader) body.scrollTop = editorScroll;
   }
 
-  window.StoryBlueprintBackRoute = () => dialog.open ? null : {
-    homeReturn: page === 'menu',
-    commit: () => navigateBack({ playSound: false })
-  };
+  // Only the central surface tracks a swipe. Title, stage tags and footer keep
+  // their own controls, and starting on a field leaves native editing alone.
+  let swipe;
+  let suppressSwipeClickUntil = 0;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function swipeAction(direction) {
+    if (page !== 'editor') return direction > 0 ? 'back' : null;
+    if (direction > 0) return activeStep === 0 ? 'back' : activeStep - 1;
+    return activeStep < steps().length - 1 ? activeStep + 1 : null;
+  }
+
+  function cancelSwipe() {
+    swipe = null;
+    view.style.removeProperty('transform');
+  }
+
+  body.addEventListener('touchstart', event => {
+    cancelSwipe();
+    if (event.touches.length !== 1 || screen.inert || dialog.open || screen.classList.contains('has-keyboard')) return;
+    if (event.target.closest('input, textarea, select, label, [contenteditable]')) return;
+    if (page === 'editor' && event.target.closest('button')) return;
+    view.getAnimations().forEach(animation => animation.cancel());
+    const touch = event.touches[0];
+    swipe = { x: touch.clientX, y: touch.clientY, direction: 0 };
+  }, { passive: true });
+
+  body.addEventListener('touchmove', event => {
+    if (!swipe) return;
+    if (event.touches.length !== 1) return cancelSwipe();
+    const touch = event.touches[0];
+    const dx = touch.clientX - swipe.x;
+    const dy = touch.clientY - swipe.y;
+    if (!swipe.direction) {
+      if (Math.hypot(dx, dy) < 10) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.25 || swipeAction(Math.sign(dx)) === null) return cancelSwipe();
+      swipe.direction = Math.sign(dx);
+    }
+    if (event.cancelable) event.preventDefault();
+    if (!reduceMotion.matches && page === 'editor') {
+      const offset = Math.max(0, dx * swipe.direction);
+      view.style.transform = 'translateX(' + (swipe.direction * Math.min(offset * .55, body.clientWidth * .35)) + 'px)';
+    }
+  }, { passive: false });
+
+  body.addEventListener('touchend', event => {
+    const gesture = swipe;
+    cancelSwipe();
+    if (!gesture?.direction) return;
+    suppressSwipeClickUntil = performance.now() + 300;
+    const { clientX, clientY } = event.changedTouches[0];
+    const distance = (clientX - gesture.x) * gesture.direction;
+    if (distance < Math.min(72, body.clientWidth * .16) || Math.abs(clientY - gesture.y) > distance * .75) return;
+    const action = swipeAction(gesture.direction);
+    if (action === 'back') {
+      if (page !== 'menu') playReturnSound();
+      navigateBack();
+    } else if (action !== null) {
+      UI_SOUND.play('page');
+      selectStep(action);
+      if (!reduceMotion.matches) {
+        view.animate([
+          { transform: 'translateX(' + (-gesture.direction * body.clientWidth * .45) + 'px)', opacity: .55 },
+          { transform: 'translateX(0)', opacity: 1 }
+        ], { duration: 240, easing: 'cubic-bezier(.2,.7,.25,1)' });
+      }
+    }
+  }, { passive: true });
+  body.addEventListener('touchcancel', cancelSwipe, { passive: true });
+  body.addEventListener('click', event => {
+    if (event.detail && performance.now() < suppressSwipeClickUntil) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
 
   let frame = 0;
   let normalHeight = 0;
@@ -957,6 +1032,7 @@
   screen.addEventListener('focusin', fitViewport);
 
   document.getElementById('btn-story-blueprint').addEventListener('click', () => {
+    viewportMeta.content = defaultViewport + ', viewport-fit=cover';
     switchScreen(screen.id, null, { type: 'instant' });
     go('menu');
   });

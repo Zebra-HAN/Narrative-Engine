@@ -6140,7 +6140,7 @@ window.BackSwipeMotion=(()=> {
 // storage alone reveal the previous screen, without an additional arrow.
 (()=> {
   let gesture=null, suppressClickUntil=0;
-  for(const screen of document.querySelectorAll('#screen-idea-mine, #screen-create, #screen-narrative, #screen-creator-notebook, #screen-story-blueprint, .notebook-volume')) {
+  for(const screen of document.querySelectorAll('#screen-idea-mine, #screen-create, #screen-narrative, #screen-creator-notebook, .notebook-volume')) {
     const cue=document.createElement('span');cue.className='home-return-cue';cue.setAttribute('aria-hidden','true');screen.appendChild(cue);
   }
   function route() {
@@ -6155,9 +6155,6 @@ window.BackSwipeMotion=(()=> {
         return {screen,previous,kind:'screen',commit:back.commit};
       }
       if(document.getElementById('mine-page-main').hidden)return null;
-    } else if(screen?.id==='screen-story-blueprint') {
-      const back=window.StoryBlueprintBackRoute?.();
-      return back && {screen,kind:'arrow',edgeOnly:true,...back};
     } else if(screen?.id==='screen-create') {
       if(currentSubId||!document.getElementById('page-default').classList.contains('active')||canNavigateBackInTrail())return null;
     } else if(screen?.id==='screen-narrative') {
@@ -6181,7 +6178,6 @@ window.BackSwipeMotion=(()=> {
     resetGesture();if(e.touches.length!==1||BackSwipeMotion.busy)return;
     const back=route();if(!back||!back.screen.contains(e.target)||horizontalControl(e.target,back.screen))return;
     const t=e.touches[0],rect=back.screen.getBoundingClientRect();if(t.clientX-rect.left<16)return;
-    if(back.edgeOnly && (t.clientX-rect.left>40 || e.target.closest('button, label, #blueprint-status, #blueprint-footer')))return;
     gesture={...back,x:t.clientX,y:t.clientY,time:performance.now(),horizontal:false,furthest:0,motion:null};
   },{passive:true});
   document.addEventListener('touchmove',e=> {

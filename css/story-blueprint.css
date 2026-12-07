@@ -7,6 +7,7 @@
   --blueprint-accent: #087f72;
   --blueprint-accent-light: #e2f5f1;
   --blueprint-gutter: 12px;
+  --blueprint-safe-bottom: env(safe-area-inset-bottom, 0px);
   top: var(--blueprint-top, 0px);
   bottom: auto;
   height: var(--blueprint-height, 100%);
@@ -519,4 +520,186 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 
 @media (prefers-reduced-motion: reduce) {
   #screen-story-blueprint button, .blueprint-status-panel { transition: none; }
+}
+
+/* Editor chrome shares one navy surface, with light cards in the scroll area. */
+#screen-story-blueprint[data-page="editor"] {
+  --blueprint-accent: #286fba;
+  --blueprint-chrome: linear-gradient(135deg, #243f68 0%, #112846 44%, #10213b 100%);
+  --blueprint-action: linear-gradient(160deg, #2d76bc, #17457c);
+  --blueprint-chrome-text: #f5f8ff;
+  --blueprint-chrome-outline: #a6bed45c;
+}
+
+#blueprint-body { overflow-x: hidden; touch-action: pan-y; }
+
+#screen-story-blueprint #blueprint-notice {
+  opacity: 1;
+  transition: opacity .7s ease;
+}
+#screen-story-blueprint #blueprint-notice.is-fading { opacity: 0; }
+
+#screen-story-blueprint #blueprint-status {
+  color: var(--blueprint-chrome-text);
+  background: var(--blueprint-chrome);
+  border: 1px solid #7494b454;
+  border-top: 0;
+  border-radius: 0 0 18px 18px;
+  box-shadow: 0 3px 8px #152f501c;
+  padding-bottom: 4px;
+}
+.blueprint-title-field { position: relative; width: 75%; margin: 6px auto 2px; }
+#screen-story-blueprint .blueprint-title-field #blueprint-work-title {
+  width: 100%;
+  margin: 0;
+  padding-inline-end: 34px;
+  color: var(--blueprint-chrome-text);
+  background: #10284950;
+  border-color: #c7d6e9;
+  border-radius: 9px;
+}
+#screen-story-blueprint #blueprint-work-title::placeholder { color: #eff5ff; }
+#screen-story-blueprint .blueprint-title-field svg {
+  position: absolute;
+  inset: 50% 9px auto auto;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+#blueprint-status :is(.blueprint-meter-row, .blueprint-page-inputs small) { color: #e3edfb; }
+#screen-story-blueprint #blueprint-status .blueprint-page-inputs input { color: #182737; }
+#screen-story-blueprint #blueprint-status progress { accent-color: #74b4f2; }
+#screen-story-blueprint #blueprint-status progress::-webkit-progress-bar { background: #8294ae; border-radius: 10px; }
+#screen-story-blueprint #blueprint-status progress::-webkit-progress-value { background: #85c3fb; border-radius: 10px; }
+#blueprint-status .blueprint-step-strip {
+  background: #6a9cd024;
+  border: 1px solid var(--blueprint-chrome-outline);
+  border-radius: 24px;
+}
+#screen-story-blueprint #blueprint-status .blueprint-steps-nav button {
+  color: #132849;
+  background: linear-gradient(#fff, #e4edf9);
+  border-color: #eef5ff;
+}
+#screen-story-blueprint #blueprint-status .blueprint-steps-nav [aria-current="step"] {
+  color: #fff;
+  background: linear-gradient(155deg, #318dd7, #16528c);
+  border-color: #acdfff;
+}
+#screen-story-blueprint #blueprint-status .blueprint-step-arrow { color: #fff; }
+#screen-story-blueprint #blueprint-status .blueprint-status-tools .blueprint-row button {
+  color: #f4f8ff;
+  border: 1px solid var(--blueprint-chrome-outline);
+  background: #7ba8d326;
+}
+#screen-story-blueprint #blueprint-status .blueprint-status-tools .blueprint-row button[aria-expanded="true"] { background: #3474af; }
+#blueprint-status .blueprint-status-grip::before { background: #eef4fc; }
+#screen-story-blueprint #blueprint-status-memo textarea { color: #172b45; }
+
+#screen-story-blueprint[data-page="editor"] #blueprint-body { background: #f9fbff; }
+.blueprint-step { gap: 8px; }
+#screen-story-blueprint .blueprint-step-intro { color: #12294a; }
+#screen-story-blueprint .blueprint-step-intro h3 {
+  display: grid;
+  grid-template-columns: minmax(16px, 1fr) auto minmax(16px, 1fr);
+  align-items: center;
+  gap: 12px;
+  width: min(88%, 330px);
+  font-size: 1.4rem;
+}
+.blueprint-step-intro h3::before,
+.blueprint-step-intro h3::after {
+  content: '';
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #6281ad);
+}
+.blueprint-step-intro h3::after { transform: scaleX(-1); }
+#screen-story-blueprint .blueprint-edit-item {
+  padding: 8px;
+  border: 1px solid #cbd7e9;
+  border-radius: 11px;
+  background: linear-gradient(160deg, #fff, #fbfdff);
+  box-shadow: 0 2px 5px #243f6812;
+}
+#screen-story-blueprint .blueprint-item-heading h4 { color: #24386d; }
+#screen-story-blueprint .blueprint-item-heading .blueprint-question { color: #4a6085; }
+#screen-story-blueprint .blueprint-edit-item textarea {
+  background: #fcfdff;
+  border-color: #b8c8de;
+}
+#screen-story-blueprint .blueprint-item-controls .blueprint-example {
+  background: var(--blueprint-action);
+}
+#screen-story-blueprint .blueprint-item-controls .blueprint-example[aria-expanded="true"] { background: #133b68; }
+#screen-story-blueprint .blueprint-item-controls .blueprint-skip { background: #e9eff6; color: #4c5d75; }
+#screen-story-blueprint .blueprint-item-controls .blueprint-skip[aria-pressed="true"] { background: #d8e1ee; color: #283c59; }
+#screen-story-blueprint .blueprint-edit-item.is-omitted :is(h4, .blueprint-question) { color: #666f7c; }
+#screen-story-blueprint .blueprint-edit-item.is-omitted textarea { background: #eef2f6; }
+
+#screen-story-blueprint[data-page="editor"] #blueprint-footer {
+  padding: 3px 0 0;
+  gap: 7px;
+  background: #f9fbff;
+}
+#screen-story-blueprint .blueprint-major-actions {
+  margin-inline: 9px;
+  background: linear-gradient(#f9fbff, #e6edf9);
+  border: 1px solid #d9e4f4;
+  box-shadow: 0 2px 5px #263f641c;
+}
+#screen-story-blueprint .blueprint-major-actions button { min-height: 44px; color: #193c65; }
+#screen-story-blueprint .blueprint-major-actions button:disabled { opacity: .46; }
+#screen-story-blueprint .blueprint-major-actions button + button { border-color: #c9d8eb; }
+#screen-story-blueprint .blueprint-major-actions .blueprint-primary {
+  color: #fff;
+  background: var(--blueprint-action);
+  border-radius: 12px;
+}
+#screen-story-blueprint #blueprint-footer > .blueprint-management {
+  grid-template-columns: .66fr repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+  padding: 0 5px calc(10px + var(--blueprint-safe-bottom));
+  color: var(--blueprint-chrome-text);
+  background: var(--blueprint-chrome);
+  border: 1px solid #7494b475;
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+}
+#screen-story-blueprint .blueprint-management button {
+  min-height: 80px;
+  color: var(--blueprint-chrome-text);
+}
+#screen-story-blueprint .blueprint-management button:not(.blueprint-back) {
+  gap: 5px;
+  padding-block: 12px;
+  border-inline-start-color: var(--blueprint-chrome-outline);
+}
+#screen-story-blueprint .blueprint-management .blueprint-back {
+  width: 100%;
+  height: auto;
+  margin: 0;
+  background: transparent;
+}
+#screen-story-blueprint .blueprint-management button:not(.blueprint-back) svg,
+#screen-story-blueprint .blueprint-management .blueprint-back svg {
+  width: 22px;
+  height: 22px;
+}
+#screen-story-blueprint .blueprint-management .blueprint-danger { color: #f2d4d5; }
+
+@media (prefers-reduced-motion: reduce) {
+  #screen-story-blueprint #blueprint-notice { transition: none; }
+}
+
+@media (orientation: landscape) and (max-height: 460px) {
+  #screen-story-blueprint #blueprint-status { padding-bottom: 2px; }
+  .blueprint-title-field { margin-block: 2px; }
+  #screen-story-blueprint .blueprint-title-field #blueprint-work-title { min-height: 28px; padding-block: 2px; }
+  #blueprint-status .blueprint-meter-row { padding-bottom: 1px; }
+  #screen-story-blueprint .blueprint-page-inputs input { height: 24px; }
+  #screen-story-blueprint #blueprint-status .blueprint-steps-nav button { min-height: 23px; }
+  #screen-story-blueprint #blueprint-status .blueprint-step-arrow { min-height: 24px; }
+  #screen-story-blueprint #blueprint-status .blueprint-status-grip { min-height: 23px; }
+  #screen-story-blueprint #blueprint-status .blueprint-status-tools { min-height: 24px; }
 }
