@@ -7,6 +7,9 @@ const { chromium } = require('playwright');
     const page = await browser.newPage({
       viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, serviceWorkers: 'block'
     });
+    page.setDefaultTimeout(10000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
     const storageKey = 'narrative_blueprint_v1:previous-draft';
     const previousDraft = {
       id: 'previous-draft', type: 'short', title: '이전 작품', version: '3.0',
@@ -35,39 +38,41 @@ const { chromium } = require('playwright');
     await page.locator('#btn-story-blueprint').tap();
     assert.equal(await footer.getByRole('button').count(), 1);
     await tap('단편 / 장편');
-    await tap('설계도 작성');
+    assert.equal(await screen.getAttribute('data-page'), 'editor');
     assert.deepEqual(await fills(), Array(7).fill('0%'));
     assert.equal(await input('작품 제목').getAttribute('placeholder'), '제목 없음');
     assert.equal(await input('작품 제목').inputValue(), '');
     const stepNav = screen.getByRole('navigation', { name: '단계별 이동' });
-    assert.equal(await footer.getByRole('navigation').count(), 0);
+    assert.equal(await footer.getByRole('navigation').count(), 1);
     assert(await screen.getByText('0% (0/32)', { exact: true }).isVisible());
     const targets = await footer.locator('.blueprint-management button').evaluateAll(buttons =>
       buttons.map(button => button.getBoundingClientRect().height)
     );
     assert.equal(targets.length, 5);
-    assert(targets.every(height => height >= 80));
+    assert(targets.every(height => height >= 60));
     await tap('다음 단계 태그 보기');
     await page.waitForFunction(() => document.querySelector('.blueprint-steps-nav').scrollLeft > 0);
     await stepNav.getByRole('button', { name: '최종 검수' }).tap();
     assert.equal(await stepNav.getByRole('button', { name: '최종 검수' }).getAttribute('aria-current'), 'step');
-    await tap('← 이전 단계');
+    await stepNav.getByRole('button', { name: '결말', exact: true }).tap();
     assert.equal(await stepNav.getByRole('button', { name: '결말' }).getAttribute('aria-current'), 'step');
     const pageControls = await screen.getByRole('spinbutton').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
     assert.equal(pageControls.length, 7);
     assert(pageControls.every((control, i) => control.y === pageControls[0].y &&
       control.width >= 30 && (!i || pageControls[i - 1].right <= control.left)));
 
+    await tap('저장 메뉴');
     await tap('저장');
-    await screen.getByRole('dialog').getByRole('button', { name: '저장', exact: true }).tap();
+    await tap('저장');
     await confirm('아니오');
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('narrative_blueprint_v1:'))), [storageKey]);
 
-    await screen.locator('#blueprint-back').tap();
+    await tap('저장 메뉴');
     await tap('보관함');
     await tap('이어서 작성');
     assert.equal(await input('작품 제목').inputValue(), previousDraft.title);
     assert.equal((await fills())[0], '25%');
+    await tap('초기화 및 기본값');
     await tap('기본값');
     await confirm('아니오');
     assert(await screen.getByText('총 47p', { exact: true }).isVisible());
@@ -91,13 +96,15 @@ const { chromium } = require('playwright');
     assert.equal(await input('훅').inputValue(), previousDraft.values.hook);
     assert(await input('주요 인물·관계').isDisabled());
     const width = (await input('훅').boundingBox()).width;
-    await tap('훅 예시');
+    await tap('예시');
     const inputBox = await input('훅').boundingBox();
     const examplesBox = await screen.locator('#blueprint-examples-hook').boundingBox();
     assert.equal(inputBox.width, width);
-    assert.equal(examplesBox.width, width);
+    assert(examplesBox.width > width);
     assert(examplesBox.y >= inputBox.y + inputBox.height);
-    assert(await screen.locator('#blueprint-examples-intro').isHidden());
+    assert(await screen.locator('#blueprint-examples-intro').isVisible());
+    await tap('예시');
+    assert(await screen.locator('#blueprint-examples-hook').isHidden());
 
     // Simulate the panned visual viewport that a mobile keyboard can produce.
     await input('훅').tap();
@@ -120,6 +127,15 @@ const { chromium } = require('playwright');
     await footer.waitFor({ state: 'visible' });
     assert.equal((await screen.boundingBox()).y, 0);
 
+    const reader = screen.locator('#blueprint-reader-dialog');
+    const scroll = await screen.locator('#blueprint-body').evaluate(node => node.scrollTop);
+    await tap('설계도 확인');
+    assert(await reader.isVisible());
+    await reader.getByRole('button', { name: '닫기', exact: true }).tap();
+    assert.equal(await screen.locator('#blueprint-body').evaluate(node => node.scrollTop), scroll);
+    await tap('훅 작성 내용 삭제');
+    await confirm('아니오');
+    assert.equal(await input('훅').inputValue(), previousDraft.values.hook);
     await tap('메모');
     const grip = button('상태 정보 접기 또는 펼치기');
     await grip.tap();
@@ -138,6 +154,7 @@ const { chromium } = require('playwright');
     await tap('주요 인물·관계 생략');
     assert.equal(await input('주요 인물·관계').inputValue(), previousDraft.values.relation);
     assert.equal((await fills())[0], '40%');
+    await tap('초기화 및 기본값');
     await tap('기본값');
     await confirm('예');
     const updated = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
@@ -145,13 +162,54 @@ const { chromium } = require('playwright');
       ...previousDraft, omitted: { relation: false },
       pages: { ...previousDraft.pages, introduction: 5 }, updatedAt: updated.updatedAt
     });
+    await tap('저장 메뉴');
     await tap('저장');
-    await screen.getByRole('dialog').getByRole('button', { name: '저장', exact: true }).tap();
+    await tap('저장');
     await confirm('예');
     const notice = screen.getByRole('status');
     await notice.getByText('보관함에 저장했습니다.').waitFor();
     await page.waitForFunction(() => document.getElementById('blueprint-notice').classList.contains('is-fading'));
     await notice.waitFor({ state: 'hidden' });
+    const memoControl = button('메모');
+    const mainStatus = screen.locator('#blueprint-status-main');
+    const fullHeight = (await mainStatus.boundingBox()).height;
+    const memoControlBox = await memoControl.boundingBox();
+    const x = memoControlBox.x + memoControlBox.width / 2;
+    const y = memoControlBox.y + memoControlBox.height / 2;
+    const dragTouch = await page.context().newCDPSession(page);
+    const point = (type, points) => dragTouch.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    await point('touchStart', [{ x, y }]);
+    await point('touchMove', [{ x, y: y - 30 }]);
+    await page.waitForFunction(() => document.getElementById('blueprint-status-main').classList.contains('is-dragging'));
+    const partial = (await mainStatus.boundingBox()).height;
+    assert(partial < fullHeight && partial > 0);
+    await point('touchMove', [{ x, y: y - 12 }]);
+    await page.waitForFunction(height => document.getElementById('blueprint-status-main').getBoundingClientRect().height > height, partial);
+    await point('touchMove', [{ x, y: y - 56 }]);
+    await point('touchEnd', []);
+    assert.equal(await grip.getAttribute('aria-expanded'), 'false');
+    assert.equal(await memoControl.getAttribute('aria-expanded'), 'true');
+    await mainStatus.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
+    const titleBox = await input('작품 제목').boundingBox();
+    const titlePoint = { x: titleBox.x + titleBox.width * .5, y: titleBox.y + titleBox.height * .5 };
+    await point('touchStart', [titlePoint]);
+    await point('touchMove', [{ ...titlePoint, y: titlePoint.y + 48 }]);
+    await page.waitForFunction(() => document.getElementById('blueprint-status-main').getBoundingClientRect().height > 0);
+    await point('touchEnd', []);
+    assert.equal(await grip.getAttribute('aria-expanded'), 'true');
+    assert.equal(await memoControl.getAttribute('aria-expanded'), 'true');
+    await mainStatus.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
+    await dragTouch.detach();
+    await memoControl.tap();
+    await button('훅 작성 내용 삭제').evaluate(node => node.scrollIntoView({ block: 'center' }));
+    await tap('훅 작성 내용 삭제');
+    await confirm('예');
+    assert.equal(await input('훅').inputValue(), '');
+    assert.equal(await input('주요 인물·관계').inputValue(), previousDraft.values.relation);
+    assert.equal((await fills())[0], '20%');
+    await input('훅').fill(previousDraft.values.hook);
+    await input('훅').blur();
+
     // Exercise navigation on a real Chromium touch surface at points away from the old edge-only zone.
     await page.evaluate(() => {
       window.blueprintSounds = [];
@@ -163,19 +221,20 @@ const { chromium } = require('playwright');
     assert.deepEqual(await sounds(), ['softTouch1']);
     await tap('메모');
     await clearSounds();
-    await tap('다음 단계 →');
-    await tap('← 이전 단계');
+    await stepNav.getByRole('button', { name: '계기', exact: true }).tap();
+    await stepNav.getByRole('button', { name: '도입', exact: true }).tap();
     assert.deepEqual(await sounds(), ['softPage3New', 'softPage3New']);
     const cdp = await page.context().newCDPSession(page);
-    async function swipe(dx, expectedSound = 'softPage3New') {
+    async function swipe(dx, expectedSound = 'softPage3New', field = false) {
       await clearSounds();
       const workspace = screen.locator('#blueprint-body');
-      const target = await workspace.evaluate(node => {
-        node.scrollTop = 0;
-        const heading = node.querySelector('.blueprint-step-intro');
+      if (field) await input('훅').scrollIntoViewIfNeeded();
+      const target = await workspace.evaluate((node, field) => {
+        if (!field) node.scrollTop = 0;
+        const heading = node.querySelector(field ? '#blueprint-item-hook textarea' : '.blueprint-step-intro');
         const box = (heading ?? node).getBoundingClientRect();
         return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + (heading ? box.height / 2 : 25)) };
-      });
+      }, field);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [target] });
       for (let i = 1; i <= 6; i++) {
         await cdp.send('Input.dispatchTouchEvent', {
@@ -205,7 +264,7 @@ const { chromium } = require('playwright');
     });
     const statusBefore = await panelGeometry(status);
     const footerBefore = await panelGeometry(footer);
-    await swipe(-105);
+    await swipe(-105, 'softPage3New', true);
     await screen.locator('#blueprint-nav-incident[aria-current="step"]').waitFor();
     assert.deepEqual(await panelGeometry(status), statusBefore);
     assert.deepEqual(await panelGeometry(footer), footerBefore);
@@ -219,20 +278,28 @@ const { chromium } = require('playwright');
     assert(Math.abs(paddedFooter.y + paddedFooter.height - (footerBefore.y + footerBefore.height)) < 1);
     assert(Math.abs(paddedFooter.height - footerBefore.height - 34) < 1);
     const last = input('도달점');
-    await last.scrollIntoViewIfNeeded();
+    await last.evaluate(node => node.scrollIntoView({ block: 'end' }));
     const lastBox = await last.boundingBox();
     assert(lastBox.y + lastBox.height <= paddedFooter.y);
 
     await swipe(105, 'softTouch5New');
     await expectPage('archive');
     await swipe(105, 'softTouch5New');
-    await expectPage('short');
+    await expectPage('editor');
+    await input('작품 제목').fill('초기화 확인용');
+    await tap('초기화 및 기본값');
+    await tap('초기화');
+    await confirm('예');
+    assert.equal(await input('작품 제목').inputValue(), '');
+    assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).title, storageKey), previousDraft.title);
+    await stepNav.getByRole('button', { name: '사전 설계', exact: true }).tap();
     await swipe(105, 'softTouch5New');
     await expectPage('menu');
     await swipe(105, 'softTouch5New');
     await page.locator('#screen-home.active').waitFor();
     assert(!((await page.locator('meta[name="viewport"]').getAttribute('content')).includes('viewport-fit=cover')));
     await cdp.detach();
+    assert.deepEqual(errors, []);
     console.log('PASS story blueprint workspace: compact layout, progress, keyboard geometry, save cancellation and existing draft compatibility.');
   } finally {
     await browser.close();

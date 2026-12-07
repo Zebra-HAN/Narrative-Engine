@@ -687,7 +687,8 @@
   background-color: transparent;
   background-size: 21px 21px, 100% 100%;
   box-shadow: inset 0 1px 0 #f0e9dc22, 0 1px 3px #10243955;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0e9dc' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m11 7-5 5 5 5m7-10-5 5 5 5'/%3E%3C/svg%3E"), linear-gradient(155deg, #2a4b62, #19354b);
+  --blueprint-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0e9dc' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m11 7-5 5 5 5m7-10-5 5 5 5'/%3E%3C/svg%3E");
+  background-image: var(--blueprint-chevron), linear-gradient(155deg, #2a4b62, #19354b);
 }
 .center-area::after, .blueprint-swipe-surface::after {
   content: '';
@@ -701,7 +702,8 @@
   transition: opacity .16s ease, transform .16s ease;
   background-repeat: no-repeat;
   background-position: center;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0e9dc' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 7 5 5-5 5m7-10 5 5-5 5'/%3E%3C/svg%3E"), linear-gradient(155deg, #2a4b62, #19354b);
+  --blueprint-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0e9dc' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 7 5 5-5 5m7-10 5 5-5 5'/%3E%3C/svg%3E");
+  background-image: var(--blueprint-chevron), linear-gradient(155deg, #2a4b62, #19354b);
 }
 .center-area.is-forward-swiping::after, .blueprint-swipe-surface.is-forward-swiping::after {
   opacity: 1;

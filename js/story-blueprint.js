@@ -9,18 +9,20 @@
   const status = document.getElementById('blueprint-status');
   const footer = document.getElementById('blueprint-footer');
   const dialog = document.getElementById('blueprint-dialog');
+  const reader = document.getElementById('blueprint-reader-dialog');
   const notice = document.getElementById('blueprint-notice');
   const viewportMeta = document.querySelector('meta[name="viewport"]');
   const defaultViewport = viewportMeta.content;
   const prefix = 'narrative_blueprint_v1:';
   const session = new Map();
   const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
-  let type = 'short';
+  const type = 'short';
   let draft, activeStep, mode, expanded, oneColumn, needsWork, editorFrom;
   let page = 'menu';
   let statusOpen = true;
   let memoOpen = false;
-  let editorScroll = 0;
+  let archiveOrigin;
+  let suppressPanelClick = false;
   const openExamples = new Set();
 
   const template = () => templates[type];
@@ -57,16 +59,20 @@
   }
 
   let noticeFade, noticeClear;
+  let noticeTarget = notice;
   function tell(message = '', error = false) {
     clearTimeout(noticeFade);
     clearTimeout(noticeClear);
-    notice.classList.remove('is-fading');
+    const destination = reader.open ? reader.querySelector('.blueprint-reader-notice') : notice;
+    if (noticeTarget !== destination) noticeTarget.textContent = '';
+    noticeTarget = destination;
+    destination.classList.remove('is-fading');
     if (message && !error) {
-      noticeFade = setTimeout(() => notice.classList.add('is-fading'), 2000);
-      noticeClear = setTimeout(() => tell(), 2700);
+      noticeFade = setTimeout(() => destination.classList.add('is-fading'), 2000);
+      noticeClear = setTimeout(() => { destination.textContent = ''; }, 2700);
     }
-    notice.textContent = message;
-    notice.classList.toggle('is-error', error);
+    destination.textContent = message;
+    destination.classList.toggle('is-error', error);
   }
 
   function fresh() {
@@ -102,6 +108,7 @@
       localStorage.setItem(key(entry), JSON.stringify(updated));
       entry.updatedAt = updated.updatedAt;
       session.delete(key(entry));
+      if (archiveOrigin?.draft.id === entry.id) archiveOrigin.draft = entry;
       tell(message);
       return true;
     } catch {
@@ -176,7 +183,8 @@
     status.replaceChildren();
     footer.replaceChildren();
 
-    const labels = { menu: '홈', ultra: '서사 설계도', short: '서사 설계도', archive: '단편 / 장편', editor: editorFrom === 'archive' ? '보관함' : '단편 / 장편', reader: '설계도 작성' };
+    const labels = { menu: '홈', ultra: '서사 설계도', archive: '설계도 작성',
+      editor: editorFrom === 'archive' ? '보관함' : '서사 설계도' };
     const back = button('', () => navigateBack(), 'blueprint-back');
     back.id = 'blueprint-back';
     back.setAttribute('aria-label', labels[page] + ' 돌아가기');
@@ -184,18 +192,13 @@
 
     if (page === 'menu') {
       view.append(menu('tiles', menuButton('초단편', 'mini', () => go('ultra')),
-        menuButton('단편 / 장편', 'book', () => { type = 'short'; go('short'); })));
+        menuButton('단편 / 장편', 'book', () => { archiveOrigin = null; startEditor(); })));
     } else if (page === 'ultra') {
       view.append(pageHeading('초단편'), element('p', '4페이지 초단편 설계는 준비 중입니다.'));
-    } else if (page === 'short') {
-      view.append(menu('list', menuButton('보관함', 'archive', () => go('archive')),
-        menuButton('설계도 작성', 'edit', () => startEditor())));
     } else if (page === 'archive') {
       renderArchive();
-    } else if (editing) {
-      renderEditor(back);
     } else {
-      renderReader();
+      renderEditor(back);
     }
     if (!editing) footer.append(row(back));
     body.scrollTop = keepPosition ? previousScroll : 0;
@@ -211,11 +214,20 @@
       archive: 'M3 4h18v5H3zm2 5v11h14V9m-9 4h4',
       edit: 'M11 4H4v16h16v-7m-9 1 1-4 7-7 3 3-7 7z',
       left: 'm15 5-7 7 7 7',
+      memo: 'M4 6h16M4 12h16M4 18h11',
+      eyeOff: 'm3 3 18 18M10 10a3 3 0 0 0 4 4M7 7a13 13 0 0 0-5 5c4 6 11 8 16 4m2-2 2-2C18 6 13 4 9 6',
+      eye: 'M2 12c5-7 15-7 20 0-5 7-15 7-20 0zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+      trash: 'M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7',
+      share: 'M12 16V2m-4 4 4-4 4 4M8 9H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-3',
+      document: 'M5 2h9l5 5v15H5zm9 0v6h5M8 12h8m-8 4h7',
+      sparkle: 'M19 21l-5-5m2-5a6 6 0 1 1-12 0 6 6 0 0 1 12 0zm3-9c0 3-1 4-4 4 3 0 4 1 4 4 0-3 1-4 4-4-3 0-4-1-4-4z',
+      person: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
+      target: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zm-5 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
+      clash: 'm13 2-9 12h7l-1 8 10-12h-8z',
+      landscape: 'M3 20h18l-6-10-4 5-3-3zm6-13a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
+      hook: 'M13 5a2 2 0 1 1 4 0 2 2 0 0 1-4 0zm2 2v9a5 5 0 0 1-10 0v-3m-2 2 2-2 2 2',
       pencil: 'm4 16-1 5 5-1L21 7l-4-4zM14 6l4 4',
       right: 'm9 5 7 7-7 7',
-      search: 'M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z',
-      omit: 'm6 6 12 12M18 6 6 18',
-      restoreItem: 'M4 10a8 8 0 1 1 2 8M4 4v6h6',
       reset: 'M20 7v5h-5m5 0a8 8 0 1 0-2 6',
       layout: 'M4 5h16v14H4zm7 0v14m3-9h3m-3 4h3',
       expand: 'm7 9 5-5 5 5m-10 6 5 5 5-5',
@@ -247,7 +259,7 @@
     return nav;
   }
 
-  function startEditor(entry, from = 'short') {
+  function startEditor(entry, from = 'menu') {
     draft = entry ?? fresh();
     activeStep = 0;
     mode = 'full';
@@ -256,7 +268,6 @@
     needsWork = false;
     statusOpen = true;
     memoOpen = false;
-    editorScroll = 0;
     openExamples.clear();
     editorFrom = from;
     go('editor');
@@ -301,6 +312,7 @@
             try {
               localStorage.removeItem(key(entry));
               session.delete(key(entry));
+              if (archiveOrigin?.draft.id === entry.id) archiveOrigin.draft = fresh();
               tell('설계도를 삭제했습니다.');
               go('archive', { keepPosition: true, keepNotice: true });
             } catch {
@@ -346,10 +358,11 @@
   function revealInBody(target, alignStart = false) {
     const bounds = body.getBoundingClientRect();
     const item = target.getBoundingClientRect();
-    if (alignStart || (item.top < bounds.top && item.bottom < bounds.bottom)) {
+    const bottom = Math.min(bounds.bottom, footer.getBoundingClientRect().top || bounds.bottom);
+    if (alignStart || (item.top < bounds.top && item.bottom < bottom)) {
       body.scrollTop += item.top - bounds.top - 8;
-    } else if (item.top >= bounds.top && item.bottom > bounds.bottom - 8) {
-      body.scrollTop += Math.min(item.bottom - bounds.bottom + 8, item.top - bounds.top - 8);
+    } else if (item.top >= bounds.top && item.bottom > bottom - 8) {
+      body.scrollTop += Math.min(item.bottom - bottom + 8, item.top - bounds.top - 8);
     }
   }
 
@@ -401,8 +414,8 @@
       inputs.append(label);
       return { count, range, label };
     });
-    const restore = button('기본값', async () => {
-      if (!await confirmAction(template().pageTarget + 'p 기본값으로 복원하시겠습니까?')) return;
+    async function restore() {
+      if (!await confirmAction(template().pageTarget + '페이지 기본값으로 복원하시겠습니까?')) return;
       allocation(draft).stages.forEach(({ phase }, index) => {
         const control = controls[index];
         draft.pages[phase.id] = phase.pages;
@@ -411,7 +424,7 @@
       });
       updateProgress();
       save(draft);
-    });
+    }
     panel.append(inputs);
     return {
       panel, restore,
@@ -436,7 +449,36 @@
     };
   }
 
-  function renderItem(item, updateProgress) {
+  const itemArtwork = {
+    concept: { symbol: 'sparkle' }, hero: { symbol: 'person' }, intro: { symbol: 'person' },
+    desire: { symbol: 'target' }, goal: { symbol: 'target' }, conflict: { symbol: 'clash' },
+    context: { symbol: 'landscape' }, hook: { symbol: 'hook' }, progress: { symbol: 'clash' },
+    relation: { symbol: 'person' }, bond: { symbol: 'person' }, trigger: { symbol: 'clash' },
+    appeal: { symbol: 'sparkle' }, expect: { symbol: 'sparkle' }, experience: { symbol: 'sparkle' },
+    ending: { symbol: 'target' }, result: { symbol: 'target' }, decision: { symbol: 'target' },
+    stakes: { symbol: 'clash' }, crisis: { symbol: 'clash' }, pressure: { symbol: 'clash' },
+    launch: { symbol: 'clash' }, attempt: { symbol: 'target' }, setup: { symbol: 'document' },
+    turn: { symbol: 'reset' }, new: { symbol: 'landscape' }, change: { symbol: 'reset' },
+    key: { symbol: 'target' }, act: { symbol: 'clash' }, peak: { symbol: 'sparkle' },
+    payoff: { symbol: 'target' }, last: { symbol: 'landscape' }
+  };
+
+  function renderArtwork(id) {
+    const artwork = itemArtwork[id];
+    const frame = element('div', undefined, 'blueprint-item-art');
+    frame.setAttribute('aria-hidden', 'true');
+    if (artwork?.src) {
+      const image = element('img');
+      image.src = artwork.src;
+      image.alt = '';
+      frame.append(image);
+    } else {
+      frame.append(icon(artwork?.symbol ?? 'document'));
+    }
+    return frame;
+  }
+
+  function renderItem(item, stepId, updateProgress) {
     const section = element('section', undefined, 'blueprint-item blueprint-edit-item');
     section.id = 'blueprint-item-' + item.id;
     const heading = element('div', undefined, 'blueprint-item-heading');
@@ -460,7 +502,7 @@
       input.disabled = omitted;
       skip.setAttribute('aria-pressed', omitted);
       skip.title = omitted ? '생략 해제' : '생략';
-      skip.replaceChildren(icon(omitted ? 'restoreItem' : 'omit'));
+      skip.replaceChildren(icon(omitted ? 'eye' : 'eyeOff'));
       section.classList.toggle('is-omitted', omitted);
     }
 
@@ -471,29 +513,26 @@
       line.append(element('strong', heading), value);
       hints.append(line);
     }
-    const example = button('', () => {
-      if (openExamples.has(item.id)) openExamples.delete(item.id);
-      else openExamples.add(item.id);
-      syncExample();
-    }, 'blueprint-example');
-    example.append(icon('search'));
-    example.setAttribute('aria-label', item.title + ' 예시');
-    example.setAttribute('aria-controls', hints.id);
-    function syncExample() {
-      const open = openExamples.has(item.id);
-      hints.hidden = !open;
-      example.setAttribute('aria-expanded', open);
-      example.title = open ? '예시 닫기' : '예시 보기';
-    }
-
+    hints.hidden = !openExamples.has(stepId);
+    const clear = button('', async () => {
+      if (!await confirmAction('이 항목의 작성 내용을 삭제하시겠습니까?')) return;
+      draft.values[item.id] = '';
+      input.value = '';
+      resizeInput(input);
+      updateProgress();
+      save(draft);
+    }, 'blueprint-item-clear');
+    clear.setAttribute('aria-label', item.title + ' 작성 내용 삭제');
+    clear.append(icon('trash'));
     syncOmission();
-    syncExample();
-    const description = element('div');
-    description.append(title, question);
     const controls = element('div', undefined, 'blueprint-item-controls');
-    controls.append(example, skip);
-    heading.append(description, controls);
-    section.append(heading, input, hints);
+    controls.append(skip, clear);
+    heading.append(title, controls);
+    const fields = element('div', undefined, 'blueprint-item-fields');
+    fields.append(question, input);
+    const content = element('div', undefined, 'blueprint-item-content');
+    content.append(renderArtwork(item.id), fields);
+    section.append(heading, content, hints);
     return section;
   }
 
@@ -542,7 +581,7 @@
       return section;
     }
     intro.append(element('p', step.purpose, 'blueprint-question'), element('p', step.question, 'blueprint-question'));
-    section.append(...visibleItems(step, mode).map(item => renderItem(item, updateProgress)));
+    section.append(...visibleItems(step, mode).map(item => renderItem(item, step.id, updateProgress)));
     return section;
   }
 
@@ -564,6 +603,7 @@
     let selected;
     steps().forEach((step, index) => {
       const control = button(step.title, () => selectStep(index, { focusId: control.id }));
+      control.dataset.sound = WORKSPACE_PAGE_SOUND;
       control.id = 'blueprint-nav-' + step.id;
       if (index === activeStep) {
         control.setAttribute('aria-current', 'step');
@@ -591,9 +631,8 @@
     main.id = 'blueprint-status-main';
     const inner = element('div', undefined, 'blueprint-status-inner');
     const meterRow = element('div', undefined, 'blueprint-meter-row');
-    const navigation = renderStepNavigation();
     meterRow.append(totalLabel, meter, progressLabel);
-    inner.append(meterRow, allocationUI.panel, navigation.shell);
+    inner.append(meterRow, allocationUI.panel);
     main.append(inner);
 
     const memoPanel = element('div', undefined, 'blueprint-status-panel');
@@ -606,6 +645,8 @@
       syncPanels();
     });
     memoButton.setAttribute('aria-controls', memoPanel.id);
+    memoButton.setAttribute('aria-label', '메모');
+    memoButton.replaceChildren(icon('memo'));
     const grip = button('', () => {
       statusOpen = !statusOpen;
       syncPanels();
@@ -613,8 +654,13 @@
     grip.setAttribute('aria-label', '상태 정보 접기 또는 펼치기');
     grip.setAttribute('aria-controls', main.id);
     const tools = element('div', undefined, 'blueprint-status-tools');
-    const actions = row(memoButton, allocationUI.restore);
-    tools.append(grip, actions);
+    const change = button(mode === 'full' ? '전체 설계' : '핵심 설계', () => openChoices('설계도 변경', [
+      { label: '핵심 설계', selected: mode === 'core', action: () => changeMode('core') },
+      { label: '전체 설계', selected: mode === 'full', action: () => changeMode('full') }
+    ]));
+    change.id = 'blueprint-change-mode';
+    change.setAttribute('aria-haspopup', 'dialog');
+    tools.append(memoButton, grip, change);
 
     function syncPanels() {
       main.inert = !statusOpen;
@@ -625,40 +671,77 @@
       memoButton.setAttribute('aria-expanded', memoOpen);
     }
 
-    let drag;
-    let suppressClick = false;
-    grip.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0) return;
-      suppressClick = false;
-      drag = { x: event.clientX, y: event.clientY, id: event.pointerId };
-      grip.setPointerCapture(event.pointerId);
-    });
-    grip.addEventListener('pointerup', event => {
-      if (drag?.id !== event.pointerId) return;
-      const dy = event.clientY - drag.y;
-      const dx = event.clientX - drag.x;
-      if (Math.hypot(dx, dy) >= 18) {
-        suppressClick = true;
-        if (Math.abs(dy) > Math.abs(dx)) {
-          statusOpen = dy > 0;
-          syncPanels();
-        }
-      }
-      drag = null;
-    });
-    grip.addEventListener('click', event => {
-      if (suppressClick && event.detail) {
-        event.stopImmediatePropagation();
-        suppressClick = false;
-      }
-    }, true);
-    grip.addEventListener('pointercancel', () => { drag = null; });
     const titleField = element('div', undefined, 'blueprint-title-field');
     titleField.append(title, icon('pencil'));
-    status.append(titleField, main, tools, memoPanel);
+    const reset = iconButton('초기화 및 기본값', 'reset', () => openChoices('초기화 및 기본값', [
+      { label: '초기화', image: 'reset', action: resetDraft },
+      { label: '기본값', image: 'layout', action: allocationUI.restore }
+    ]), 'blueprint-top-reset');
+    reset.setAttribute('aria-haspopup', 'dialog');
+    const titleRow = element('div', undefined, 'blueprint-title-row');
+    titleRow.append(titleField, reset);
+    status.append(titleRow, main, tools, memoPanel);
     syncPanels();
-    navigation.revealSelected();
+    enablePanelDrag(main, inner, syncPanels);
   }
+
+  function enablePanelDrag(panel, content, syncPanels) {
+    let drag;
+    status.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      suppressPanelClick = false;
+      if (screen.classList.contains('has-keyboard')) return;
+      const input = event.target.closest('input, textarea, select');
+      if (input && document.activeElement === input) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, live: false };
+    };
+    status.onpointermove = event => {
+      if (drag?.id !== event.pointerId) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (!drag.live) {
+        if (Math.hypot(dx, dy) < 10) return;
+        if (Math.abs(dy) < Math.abs(dx) * 1.25) { drag = null; return; }
+        drag.live = true;
+        panel.getAnimations().forEach(animation => animation.cancel());
+        drag.height = panel.getBoundingClientRect().height;
+        drag.max = content.scrollHeight;
+        status.setPointerCapture(event.pointerId);
+        panel.classList.add('is-dragging');
+      }
+      panel.style.height = Math.max(0, Math.min(drag.max, drag.height + dy)) + 'px';
+    };
+    function finish(event, cancelled) {
+      if (drag?.id !== event.pointerId) return;
+      const gesture = drag;
+      drag = null;
+      if (!gesture.live) return;
+      suppressPanelClick = true;
+      const from = panel.getBoundingClientRect().height;
+      const dy = event.clientY - gesture.y;
+      if (!cancelled && Math.abs(dy) >= Math.min(36, gesture.max * .3)) statusOpen = dy > 0;
+      panel.classList.remove('is-dragging');
+      panel.style.removeProperty('height');
+      syncPanels();
+      if (!reduceMotion.matches) {
+        panel.animate({ height: [from + 'px', (statusOpen ? gesture.max : 0) + 'px'] },
+          { duration: 180, easing: 'ease-out' });
+      }
+    }
+    status.onpointerup = event => finish(event, false);
+    status.onpointercancel = event => finish(event, true);
+  }
+
+  status.addEventListener('click', event => {
+    if (!suppressPanelClick || !event.detail) return;
+    suppressPanelClick = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+
+  new ResizeObserver(() => {
+    screen.style.setProperty('--blueprint-footer-height', footer.getBoundingClientRect().height + 'px');
+  }).observe(footer);
 
   function renderEditor(back) {
     const title = element('input');
@@ -673,6 +756,9 @@
     });
     const totalLabel = element('p', undefined, 'blueprint-total');
     const progressLabel = element('p', undefined, 'blueprint-progress-label');
+    const percent = element('span');
+    const count = element('span', undefined, 'blueprint-progress-count');
+    progressLabel.append(percent, ' ', count);
     const meter = element('progress');
     meter.max = 100;
     meter.setAttribute('aria-label', '진행률');
@@ -681,7 +767,8 @@
       const result = progress(draft, mode);
       const distribution = allocation(draft);
       totalLabel.textContent = '총 ' + distribution.total + 'p';
-      progressLabel.textContent = `${result.percent}% (${result.completed}/${result.total})`;
+      percent.textContent = result.percent + '%';
+      count.textContent = `(${result.completed}/${result.total})`;
       meter.value = result.percent;
       allocationUI.update(distribution);
     }
@@ -695,29 +782,13 @@
   }
 
   function renderEditorFooter(back) {
-    const previous = button('← 이전 단계', () => selectStep(activeStep - 1, { focusId: previous.id }));
-    previous.id = 'blueprint-previous';
-    previous.dataset.sound = WORKSPACE_PAGE_SOUND;
-    previous.disabled = activeStep === 0;
-    const next = button('다음 단계 →', () => selectStep(activeStep + 1, { focusId: next.id }));
-    next.id = 'blueprint-next';
-    next.dataset.sound = WORKSPACE_PAGE_SOUND;
-    next.disabled = activeStep === steps().length - 1;
-    const read = button('설계도 확인', () => {
-      editorScroll = body.scrollTop;
-      go('reader');
-    }, 'blueprint-primary');
-    const major = row(previous, read, next);
-    major.classList.add('blueprint-major-actions');
-
-    const change = button(mode === 'full' ? '전체 설계' : '핵심 설계', () => openChoices('설계도 변경', [
-      { label: '핵심 설계', selected: mode === 'core', action: () => changeMode('core') },
-      { label: '전체 설계', selected: mode === 'full', action: () => changeMode('full') }
-    ]));
-    change.id = 'blueprint-change-mode';
-    change.setAttribute('aria-haspopup', 'dialog');
-    change.title = '설계 모드 변경';
-    const expand = button(expanded ? '단계 접기' : '전체 펼치기', () => {
+    const read = iconButton('설계도 확인', 'document', () => {
+      renderReader();
+      reader.showModal();
+      reader.querySelector('button').focus({ preventScroll: true });
+    });
+    read.setAttribute('aria-haspopup', 'dialog');
+    const expand = iconButton(expanded ? '단계 접기' : '전체 펼치기', expanded ? 'collapse' : 'expand', () => {
       expanded = !expanded;
       go('editor', { focusBack: false });
       document.getElementById('blueprint-expand').focus({ preventScroll: true });
@@ -725,17 +796,54 @@
     });
     expand.id = 'blueprint-expand';
     expand.setAttribute('aria-expanded', expanded);
-    const saveMenu = button('저장', () => openChoices('저장 및 내보내기', exportChoices(true)));
+    const saveMenu = iconButton('저장 메뉴', 'share', () => openChoices('저장 메뉴', [
+      { label: '보관함', image: 'archive', action: openArchive },
+      { label: '저장', image: 'save', action: () => openChoices('저장 및 내보내기', exportChoices(true)) }
+    ]));
     saveMenu.setAttribute('aria-haspopup', 'dialog');
-    const reset = button('초기화', resetDraft, 'blueprint-danger');
-    reset.prepend(icon('reset'));
-    change.prepend(icon('layout'));
-    expand.prepend(icon(expanded ? 'collapse' : 'expand'));
-    saveMenu.prepend(icon('save'));
+    const step = steps()[activeStep];
+    const examples = iconButton('예시', 'sparkle', () => {
+      const open = !openExamples.has(step.id);
+      if (open) openExamples.add(step.id);
+      else openExamples.delete(step.id);
+      examples.setAttribute('aria-expanded', open);
+      view.querySelectorAll('#blueprint-step-' + step.id + ' .blueprint-examples').forEach(hints => { hints.hidden = !open; });
+    });
+    examples.disabled = !step.items;
+    examples.setAttribute('aria-expanded', openExamples.has(step.id));
     back.replaceChildren(icon('left'));
-    const management = row(back, reset, change, expand, saveMenu);
+    const navigation = renderStepNavigation();
+    const management = row(back, saveMenu, read, expand, examples);
     management.classList.add('blueprint-management');
-    footer.append(major, management);
+    footer.append(navigation.shell, management);
+    navigation.revealSelected();
+  }
+
+  function iconButton(label, image, action, className) {
+    const control = button('', action, className);
+    control.setAttribute('aria-label', label);
+    control.title = label;
+    control.append(icon(image));
+    return control;
+  }
+
+  function openArchive() {
+    if (!archiveOrigin) {
+      archiveOrigin = { draft, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, memoOpen,
+        scroll: body.scrollTop, examples: [...openExamples] };
+    }
+    go('archive');
+  }
+
+  function returnFromArchive() {
+    const origin = archiveOrigin;
+    archiveOrigin = null;
+    ({ draft, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, memoOpen } = origin);
+    openExamples.clear();
+    origin.examples.forEach(id => openExamples.add(id));
+    editorFrom = 'menu';
+    go('editor');
+    body.scrollTop = origin.scroll;
   }
 
   function changeMode(value) {
@@ -754,13 +862,18 @@
       grid.classList.toggle('is-single-column', oneColumn);
       columns.textContent = oneColumn ? '2열 보기' : '1열 보기';
     });
-    view.append(row(pageHeading('전체 설계서 확인'), columns), element('p', nameOf(draft), 'blueprint-reader-title'), grid);
+    const heading = pageHeading('전체 설계서 확인');
+    heading.id = 'blueprint-reader-title';
+    const close = button('닫기', () => reader.close());
+    reader.replaceChildren(row(heading, columns, close), element('p', nameOf(draft), 'blueprint-reader-title'), grid);
+    reader.scrollTop = 0;
 
     phases().forEach((phase, index) => {
       const range = ranges.get(phase.id);
       grid.append(element('h3', range ? `${phase.title} · ${range}` : phase.title));
       phase.items.forEach(item => {
         const card = button('', () => {
+          reader.close();
           if (!item.core) mode = 'full';
           selectStep(index, { itemId: item.id });
         }, 'blueprint-reader-item');
@@ -778,7 +891,9 @@
     grid.append(element('h3', '메모'), element('p', draft.memo || '—', 'blueprint-reader-wide'));
     const exportMenu = button('내보내기', () => openChoices('내보내기', exportChoices(false)));
     exportMenu.setAttribute('aria-haspopup', 'dialog');
-    view.append(row(exportMenu));
+    const message = element('p', undefined, 'blueprint-reader-notice');
+    message.setAttribute('role', 'status');
+    reader.append(row(exportMenu), message);
   }
 
   function markdown() {
@@ -817,8 +932,9 @@
       selection.rows = 8;
       selection.readOnly = true;
       selection.setAttribute('aria-label', '복사할 Markdown');
-      view.querySelector('.blueprint-copy-fallback')?.remove();
-      view.append(selection);
+      const destination = reader.open ? reader : view;
+      destination.querySelector('.blueprint-copy-fallback')?.remove();
+      destination.append(selection);
       selection.focus();
       selection.select();
       tell('자동 복사를 사용할 수 없습니다. 선택된 Markdown을 직접 복사하세요.', true);
@@ -838,14 +954,16 @@
     const heading = element('h2', title);
     heading.id = 'blueprint-dialog-title';
     const options = element('div', undefined, 'blueprint-dialog-options');
-    for (const { label, selected, action } of choices) {
+    for (const { label, selected, action, image } of choices) {
       const choice = button(label, () => {
         dialog.close();
         action();
       });
+      if (image) choice.prepend(icon(image));
       if (selected !== undefined) choice.setAttribute('aria-pressed', selected);
       options.append(choice);
     }
+    options.classList.toggle('blueprint-choice-tiles', choices.every(choice => choice.image));
     dialog.replaceChildren(heading, options, button('닫기', () => dialog.close()));
     dialog.showModal();
     (options.querySelector('[aria-pressed="true"]') ?? options.firstElementChild).focus();
@@ -898,7 +1016,7 @@
   }
 
   async function resetDraft() {
-    if (!await confirmAction(`「${nameOf(draft)}」 설계도를 초기화하시겠습니까?`, '초기화')) return;
+    if (!await confirmAction('현재 설계도를 초기화하시겠습니까?')) return;
     const replacement = { ...fresh(), id: draft.id, createdAt: draft.createdAt };
     if (!save(replacement, '현재 설계도를 초기화했습니다.')) {
       tell('초기화할 수 없습니다. 현재 입력 내용은 유지됩니다.', true);
@@ -917,10 +1035,9 @@
       document.getElementById('btn-story-blueprint').focus({ preventScroll: true });
       return;
     }
-    const returningFromReader = page === 'reader';
-    const parent = { ultra: 'menu', short: 'menu', archive: 'short', editor: editorFrom, reader: 'editor' };
+    if (page === 'archive') return returnFromArchive();
+    const parent = { ultra: 'menu', editor: editorFrom };
     go(parent[page]);
-    if (returningFromReader) body.scrollTop = editorScroll;
   }
 
   // Only the central surface tracks a swipe. Title, stage tags and footer keep
@@ -943,12 +1060,15 @@
 
   body.addEventListener('touchstart', event => {
     cancelSwipe();
-    if (event.touches.length !== 1 || screen.inert || dialog.open || screen.classList.contains('has-keyboard')) return;
-    if (event.target.closest('input, textarea, select, label, [contenteditable]')) return;
+    if (event.touches.length !== 1 || screen.inert || dialog.open || reader.open) return;
+    if (event.target.closest('input, select, label, [contenteditable]')) return;
+    const field = event.target.closest('textarea');
+    if (field && document.activeElement === field && field.selectionStart !== field.selectionEnd) return;
     if (page === 'editor' && event.target.closest('button')) return;
     view.getAnimations().forEach(animation => animation.cancel());
     const touch = event.touches[0];
-    swipe = { x: touch.clientX, y: touch.clientY, direction: 0 };
+    swipe = { x: touch.clientX, y: touch.clientY, direction: 0, field, started: performance.now(),
+      focused: !!field && document.activeElement === field };
   }, { passive: true });
 
   body.addEventListener('touchmove', event => {
@@ -958,7 +1078,9 @@
     const dx = touch.clientX - swipe.x;
     const dy = touch.clientY - swipe.y;
     if (!swipe.direction) {
-      if (Math.hypot(dx, dy) < 10) return;
+      if (swipe.field && (performance.now() - swipe.started > 300 ||
+        (document.activeElement === swipe.field && swipe.field.selectionStart !== swipe.field.selectionEnd))) return cancelSwipe();
+      if (Math.hypot(dx, dy) < (swipe.focused ? 22 : swipe.field ? 14 : 10)) return;
       if (Math.abs(dx) < Math.abs(dy) * 1.25 || swipeAction(Math.sign(dx)) === null) return cancelSwipe();
       swipe.direction = Math.sign(dx);
       screen.classList.add(dx > 0 ? 'is-back-swiping' : 'is-forward-swiping');
@@ -977,7 +1099,8 @@
     suppressSwipeClickUntil = performance.now() + 300;
     const { clientX, clientY } = event.changedTouches[0];
     const distance = (clientX - gesture.x) * gesture.direction;
-    if (distance < Math.min(72, body.clientWidth * .16) || Math.abs(clientY - gesture.y) > distance * .75) return;
+    const threshold = gesture.focused ? 76 : Math.min(72, body.clientWidth * .16);
+    if (distance < threshold || Math.abs(clientY - gesture.y) > distance * .75) return;
     const action = swipeAction(gesture.direction);
     if (action === 'back') {
       navigateBack();
