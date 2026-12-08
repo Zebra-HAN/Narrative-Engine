@@ -812,3 +812,43 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   padding-block: 4px;
   background: var(--blueprint-surface);
 }
+
+#screen-story-blueprint .blueprint-menu-tiles button:nth-child(3) {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  aspect-ratio: auto;
+  min-height: 50px;
+  padding: 5px;
+}
+
+.blueprint-related-principles,
+.blueprint-principle-content {
+  display: grid;
+  gap: 5px;
+}
+
+.blueprint-principle {
+  min-width: 0;
+  border: 1px solid #cad9eb;
+  border-radius: 8px;
+  background: #f3f7fc;
+  color: #244869;
+}
+
+.blueprint-principle summary {
+  min-height: 32px;
+  align-content: center;
+  padding: 6px 9px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.blueprint-principle-content {
+  margin: 0;
+  padding: 0 9px 8px;
+  color: #3e536d;
+  font-size: .78rem;
+  line-height: 1.5;
+}
+
+ul.blueprint-principle-content { padding-inline-start: 26px; }

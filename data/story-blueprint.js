@@ -1,6 +1,7 @@
 // 45P 단편만화 설계서 V3.0
 const SHORT_STORY_BLUEPRINT = {
   "id": "short",
+  "title": "45P 단편만화 설계서",
   "version": "3.0",
   "pageTarget": 45,
   "phases": [

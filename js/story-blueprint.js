@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const templates = { short: SHORT_STORY_BLUEPRINT };
+  const templates = { short: SHORT_STORY_BLUEPRINT, ultra: ULTRA_STORY_BLUEPRINT };
   const screen = document.getElementById('screen-story-blueprint');
   const view = document.getElementById('blueprint-view');
   const body = document.getElementById('blueprint-body');
@@ -16,7 +16,6 @@
   const prefix = 'narrative_blueprint_v1:';
   const session = new Map();
   const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
-  const type = 'short';
   let draft, activeStep, mode, expanded, oneColumn, needsWork, editorFrom;
   let page = 'menu';
   let statusOpen = true;
@@ -25,7 +24,7 @@
   let suppressPanelClick = false;
   const openExamples = new Set();
 
-  const template = () => templates[type];
+  const template = () => templates[draft.type];
   const phases = () => template().phases;
   const steps = () => [...phases(), { id: 'review', title: '최종 검수' }];
   const nameOf = entry => entry.title.trim() || '제목 없는 작품';
@@ -75,13 +74,14 @@
     destination.classList.toggle('is-error', error);
   }
 
-  function fresh() {
+  function fresh(type = draft.type) {
+    const { phases, version } = templates[type];
     const now = new Date().toISOString();
     const id = globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + Math.random().toString(36).slice(2);
     return {
-      id, type, title: '', version: template().version,
+      id, type, title: '', version,
       values: {}, omitted: {}, connections: {}, review: {}, memo: '',
-      pages: Object.fromEntries(phases().filter(phase => phase.pages).map(phase => [phase.id, phase.pages])),
+      pages: Object.fromEntries(phases.filter(phase => phase.pages).map(phase => [phase.id, phase.pages])),
       createdAt: now, updatedAt: now
     };
   }
@@ -135,7 +135,7 @@
       tell('보관함을 읽을 수 없습니다. 브라우저의 저장 공간 설정을 확인하세요.', true);
     }
     for (const [storageKey, entry] of session) entries.set(storageKey, entry);
-    return [...entries.values()].filter(entry => entry.type === type)
+    return [...entries.values()].filter(entry => entry.type === draft.type)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
@@ -183,7 +183,7 @@
     status.replaceChildren();
     footer.replaceChildren();
 
-    const labels = { menu: '홈', ultra: '서사 설계도', archive: '설계도 작성',
+    const labels = { menu: '홈', principles: '서사 설계도', archive: '설계도 작성',
       editor: editorFrom === 'archive' ? '보관함' : '서사 설계도' };
     const back = button('', () => navigateBack(), 'blueprint-back');
     back.id = 'blueprint-back';
@@ -191,10 +191,12 @@
     back.append(icon('back'));
 
     if (page === 'menu') {
-      view.append(menu('tiles', menuButton('초단편', 'mini', () => go('ultra')),
-        menuButton('단편 / 장편', 'book', () => { archiveOrigin = null; startEditor(); })));
-    } else if (page === 'ultra') {
-      view.append(pageHeading('초단편'), element('p', '4페이지 초단편 설계는 준비 중입니다.'));
+      view.append(menu('tiles',
+        menuButton('초단편', 'mini', () => startEditor(fresh('ultra'))),
+        menuButton('단편 / 장편', 'book', () => startEditor(fresh('short'))),
+        menuButton('창작 원리', 'target', () => go('principles'))));
+    } else if (page === 'principles') {
+      view.append(pageHeading('창작 원리'), ...STORY_BLUEPRINT_PRINCIPLES.map(renderPrinciple));
     } else if (page === 'archive') {
       renderArchive();
     } else {
@@ -260,7 +262,8 @@
   }
 
   function startEditor(entry, from = 'menu') {
-    draft = entry ?? fresh();
+    if (from === 'menu') archiveOrigin = null;
+    draft = entry;
     activeStep = 0;
     mode = 'full';
     expanded = false;
@@ -478,6 +481,45 @@
     return frame;
   }
 
+  // Use 45P source IDs to connect equivalent functions in the 4P template.
+  const ultraPrincipleLinks = {
+    concept: ['concept'], appeal: ['experience'], hero: ['hero'], destination: ['ending', 'result'],
+    hook: ['hook'], intro: ['intro', 'context', 'relation'], event: ['attempt', 'experience'],
+    expect: ['expect'], develop: ['experience', 'progress'], setup: ['setup'],
+    peak: ['peak'], last: ['last'], review: ['review']
+  };
+
+  function renderPrinciple(principle) {
+    const card = element('details', undefined, 'blueprint-principle');
+    card.append(element('summary', principle.id + ' · ' + principle.title));
+    const content = element('div', undefined, 'blueprint-principle-content');
+    content.append(element('p', principle.description));
+    for (const { label, text } of principle.details) {
+      const line = element('p');
+      line.append(element('strong', label + ': '), text);
+      content.append(line);
+    }
+    card.append(content);
+    return card;
+  }
+
+  function relatedPrinciples(itemId) {
+    const ids = draft.type === 'ultra' ? (ultraPrincipleLinks[itemId] ?? [itemId]) : [itemId];
+    const matches = STORY_BLUEPRINT_PRINCIPLES.filter(principle => principle.items.some(id => ids.includes(id)));
+    if (!matches.length) return null;
+    const section = element('div', undefined, 'blueprint-related-principles');
+    section.append(element('h4', '관련 창작 원리'), ...matches.map(renderPrinciple));
+    return section;
+  }
+
+  function referenceList(title, lines) {
+    const details = element('details', undefined, 'blueprint-principle');
+    const list = element('ul', undefined, 'blueprint-principle-content');
+    list.append(...lines.map(line => element('li', line)));
+    details.append(element('summary', title), list);
+    return details;
+  }
+
   function renderItem(item, stepId, updateProgress) {
     const section = element('section', undefined, 'blueprint-item blueprint-edit-item');
     section.id = 'blueprint-item-' + item.id;
@@ -513,6 +555,9 @@
       line.append(element('strong', heading), value);
       hints.append(line);
     }
+    if (item.note) hints.append(element('p', item.note, 'blueprint-hints'));
+    const related = relatedPrinciples(item.id);
+    if (related) hints.append(related);
     hints.hidden = !openExamples.has(stepId);
     const clear = button('', async () => {
       if (!await confirmAction('이 항목의 작성 내용을 삭제하시겠습니까?')) return;
@@ -577,10 +622,15 @@
     intro.append(heading, element('span', '', 'blueprint-range blueprint-muted'));
     section.append(intro);
     if (!step.items) {
-      section.append(renderReview());
+      section.append(renderReview(), relatedPrinciples('review'));
       return section;
     }
-    intro.append(element('p', step.purpose, 'blueprint-question'), element('p', step.question, 'blueprint-question'));
+    intro.append(element('p', step.purpose, 'blueprint-question'));
+    if (step.question) intro.append(element('p', step.question, 'blueprint-question'));
+    if (step === phases()[0] && template().formulas) {
+      section.append(referenceList('재미 유형별 참고 공식', template().formulas),
+        referenceList('운용 원칙', template().guidelines));
+    }
     section.append(...visibleItems(step, mode).map(item => renderItem(item, step.id, updateProgress)));
     return section;
   }
@@ -659,6 +709,7 @@
       { label: '전체 설계', selected: mode === 'full', action: () => changeMode('full') }
     ]));
     change.id = 'blueprint-change-mode';
+    change.disabled = !phases().some(phase => phase.items.some(item => !item.core));
     change.setAttribute('aria-haspopup', 'dialog');
     tools.append(change, grip, memoButton);
 
@@ -902,7 +953,7 @@
     const { stages, total } = allocation(draft);
     const ranges = new Map(stages.map(({ phase, range }) => [phase.id, range]));
     const lines = [`# ${escape(nameOf(draft).replace(/\s+/g, ' '))}`, '',
-      `45P 단편만화 설계서 V${draft.version}`, '', '## 페이지 배분', '',
+      `${template().title} V${draft.version}`, '', '## 페이지 배분', '',
       `총 ${total}p`, '',
       ...stages.map(({ phase, count, range }) => `- ${phase.title}: ${count}p (${range})`)];
     phases().forEach(phase => {
@@ -913,7 +964,7 @@
       });
       const previousConnection = draft.connections[phase.id];
       if (typeof previousConnection === 'string' && previousConnection.trim()) {
-        lines.push('', '### ' + template().connection.title, '', block(previousConnection));
+        lines.push('', '### ' + (template().connection?.title ?? '다음 단계와의 연결'), '', block(previousConnection));
       }
     });
     lines.push('', '## 최종 검수', '', ...template().review.map((criterion, index) => (
@@ -1036,7 +1087,7 @@
       return;
     }
     if (page === 'archive') return returnFromArchive();
-    const parent = { ultra: 'menu', editor: editorFrom };
+    const parent = { principles: 'menu', editor: editorFrom };
     go(parent[page]);
   }
 
