@@ -227,8 +227,8 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   display: grid;
   align-items: center;
   min-height: 18px;
-  transition: --blueprint-meter-position .24s ease;
 }
+.blueprint-meter.is-progress-animated { transition: --blueprint-meter-position .24s ease; }
 .blueprint-meter-track {
   height: 6px;
   overflow: hidden;
@@ -248,7 +248,9 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   left: clamp(0px, calc(var(--blueprint-meter-position) - var(--blueprint-pill-width) / 2),
     calc(100% - var(--blueprint-pill-width)));
   box-sizing: border-box;
-  width: var(--blueprint-pill-width);
+  width: max-content;
+  padding-inline: 3px;
+  white-space: nowrap;
   text-align: center;
   border: 1px solid #eed18d;
   border-radius: 999px;
@@ -260,7 +262,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   font-variant-numeric: tabular-nums;
 }
 @media (prefers-reduced-motion: reduce) {
-  .blueprint-meter { transition: none; }
+  .blueprint-meter.is-progress-animated { transition: none; }
 }
 .blueprint-page-inputs {
   --page-column-min: min(35px, 13%);
@@ -314,12 +316,17 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   background-image: linear-gradient(90deg, var(--stage-color) var(--fill, 0%), transparent var(--fill, 0%));
 }
 #blueprint-status .blueprint-page-inputs.has-stage-tint label > span { font-weight: 400; }
-#blueprint-status .blueprint-page-inputs .is-current-stage > span {
+#blueprint-status .blueprint-page-inputs.has-stage-tint label.is-current-stage > span {
   color: var(--stage-color);
   font-weight: 700;
 }
-#screen-story-blueprint .blueprint-page-inputs .is-current-stage input {
-  box-shadow: inset 0 0 0 1.5px var(--stage-rim), inset 0 0 0 3px var(--stage-highlight);
+#screen-story-blueprint #blueprint-status .blueprint-page-inputs .is-current-stage input {
+  position: relative;
+  z-index: 1;
+  color: var(--stage-rim);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--stage-highlight), 0 0 0 2px var(--stage-rim);
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff;
 }
 .blueprint-page-inputs [data-stage="introduction"] { --stage-rim: #487fb4; --stage-highlight: #c7e5ff; }
 .blueprint-page-inputs [data-stage="incident"] { --stage-rim: #389d88; --stage-highlight: #c2f4e5; }
@@ -396,7 +403,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   border: 0;
   background: transparent;
 }
-.blueprint-status-grip::before { content: ''; width: 34px; height: 4px; border-radius: 4px; background: #aebbc4; }
+.blueprint-status-grip::before { content: ''; width: 34px; height: 3.2px; translate: 0 7px; border-radius: 4px; background: #aebbc4; }
 #screen-story-blueprint.has-keyboard { --blueprint-footer-space: 0px; }
 #screen-story-blueprint.has-keyboard #blueprint-footer,
 #screen-story-blueprint.has-keyboard[data-keyboard-focus="body"] #blueprint-status,
@@ -518,7 +525,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   padding: 0;
   list-style: none;
 }
-.blueprint-idea-tags { display: flex; flex-wrap: wrap; }
+.blueprint-idea-tags { display: flex; flex-wrap: wrap; gap: 3px; }
 .blueprint-idea-tags li, .blueprint-work-examples li {
   min-width: 0;
   padding: 5px 8px;
@@ -531,8 +538,9 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
 }
 .blueprint-idea-tags li {
   max-width: 100%;
-  padding-block: 3px;
+  padding: 2px 6px;
   border-radius: 999px;
+  font-size: .70rem;
 }
 .blueprint-example-group + .blueprint-example-group { margin-block-start: 4px; }
 .blueprint-question { color: var(--blueprint-muted); font-size: .8rem; }
@@ -842,6 +850,8 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 }
 #blueprint-status-main, .blueprint-status-tools { touch-action: none; }
 #blueprint-status-main { overflow: hidden; }
+#blueprint-status-main:not(.is-folded, .is-dragging),
+#blueprint-status-main:not(.is-folded, .is-dragging) > .blueprint-status-inner { overflow: visible; }
 #blueprint-status-main.is-folded:not(.is-dragging) > .blueprint-status-inner { visibility: hidden; }
 #blueprint-status-main.is-dragging {
   overflow: hidden;
@@ -1013,6 +1023,24 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   line-height: 1.5;
 }
 
+.blueprint-principle-card, .blueprint-principle-card * { -webkit-tap-highlight-color: transparent; }
+.blueprint-principle-card > summary { color: #8b652a; }
+.blueprint-principle-card[open] { cursor: pointer; }
+.blueprint-principle-card .blueprint-principle-content {
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.blueprint-principle-card .blueprint-principle-content * {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+#screen-story-blueprint .blueprint-principle-card .blueprint-principle-content p + p {
+  margin-block-start: 6px;
+  padding-block-start: 6px;
+  border-top: 1px solid var(--blueprint-reference-border);
+}
 ul.blueprint-principle-content { padding-inline-start: 26px; }
 
 .blueprint-archive-tools { justify-content: space-between; }

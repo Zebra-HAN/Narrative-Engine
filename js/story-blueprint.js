@@ -228,6 +228,7 @@
   function go(next, { keepPosition = false, keepNotice = false, focusBack = true } = {}) {
     const previousScroll = body.scrollTop;
     inputObserver.disconnect();
+    percentObserver.disconnect();
     page = next;
     const editing = page === 'editor';
     screen.dataset.page = page;
@@ -626,7 +627,7 @@
   };
 
   function renderPrinciple(principle) {
-    const card = element('details', undefined, 'blueprint-principle');
+    const card = element('details', undefined, 'blueprint-principle blueprint-principle-card');
     card.append(element('summary', principle.id + ' · ' + principle.title));
     const content = element('div', undefined, 'blueprint-principle-content');
     content.append(element('p', principle.description));
@@ -636,6 +637,25 @@
       content.append(line);
     }
     card.append(content);
+    let press;
+    let dragged = false;
+    function hasSelection() {
+      const selection = window.getSelection();
+      return selection && !selection.isCollapsed && selection.getRangeAt(0).intersectsNode(card);
+    }
+    card.addEventListener('pointerdown', event => {
+      press = { id: event.pointerId, x: event.clientX, y: event.clientY, selecting: hasSelection() };
+      dragged = false;
+    });
+    card.addEventListener('pointermove', event => {
+      if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) dragged = true;
+    });
+    card.addEventListener('pointercancel', () => { dragged = true; });
+    card.addEventListener('click', event => {
+      if (!card.open || dragged || press?.selecting || event.defaultPrevented || hasSelection() ||
+        event.target.closest('summary, a, button, input, textarea, select, [contenteditable], [role="button"]')) return;
+      card.open = false;
+    });
     return card;
   }
 
@@ -957,6 +977,14 @@
     if (caretSettle) queueCaretReveal(caretAnchor);
   }).observe(footer);
 
+  function measurePercent(pill) {
+    pill.parentElement.style.setProperty('--blueprint-pill-width', Math.ceil(pill.getBoundingClientRect().width) + 'px');
+  }
+
+  const percentObserver = new ResizeObserver(entries => {
+    for (const { target } of entries) measurePercent(target);
+  });
+
   function renderEditor(back) {
     const title = element('input');
     title.id = 'blueprint-work-title';
@@ -983,14 +1011,21 @@
       const result = progress(draft, mode);
       const distribution = allocation(draft);
       totalPages.textContent = distribution.total + 'p';
-      percent.textContent = result.percent + '%';
       count.textContent = `${result.completed}/${result.total}`;
-      meter.setAttribute('aria-valuenow', result.percent);
-      meter.style.setProperty('--blueprint-meter-position', percent.textContent);
+      const previous = meter.getAttribute('aria-valuenow');
+      if (previous !== String(result.percent)) {
+        // Rebuilt meters start at the stored value. Animate only updates to an existing meter.
+        meter.classList.toggle('is-progress-animated', previous !== null);
+        percent.textContent = result.percent + '%';
+        meter.setAttribute('aria-valuenow', result.percent);
+        measurePercent(percent);
+        meter.style.setProperty('--blueprint-meter-position', percent.textContent);
+      }
       allocationUI.update(distribution);
     }
 
     renderStatus(title, count, meter, totalLabel, allocationUI);
+    percentObserver.observe(percent);
     steps().forEach((step, index) => {
       if (expanded || index === activeStep) view.append(renderStep(step, updateProgress));
     });

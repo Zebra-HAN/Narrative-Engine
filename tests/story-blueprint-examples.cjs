@@ -52,9 +52,33 @@ const { chromium } = require('playwright');
     assert.equal(await examples.locator('.blueprint-work-examples li').textContent(),
       '라따뚜이 — 레미는 링귀니의 머리카락을 조종해 함께 요리한다.');
     assert.equal(await examples.getByText('관련 창작 원리', { exact: true }).count(), 0);
-    await examples.locator('summary').first().tap();
-    assert(await examples.locator('details[open] .blueprint-principle-content').isVisible());
-    await examples.locator('summary').first().tap();
+    const principle = examples.locator('.blueprint-principle-card').first();
+    const summary = principle.locator('summary');
+    const explanation = principle.locator('.blueprint-principle-content p').first();
+    await summary.tap();
+    assert(await explanation.isVisible());
+    assert.equal(await summary.evaluate(node => getComputedStyle(node).webkitTapHighlightColor), 'rgba(0, 0, 0, 0)');
+    assert.equal(await summary.evaluate(node => getComputedStyle(node).color), 'rgb(139, 101, 42)');
+    assert.equal(await explanation.evaluate(node => getComputedStyle(node).color), 'rgb(62, 83, 109)');
+    assert.equal(await explanation.evaluate(node => getComputedStyle(node.nextElementSibling).borderTopWidth), '1px');
+    await explanation.evaluate(node => {
+      node.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, clientY: 50 }));
+      node.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, clientY: 90 }));
+      node.click();
+    });
+    assert(await explanation.isVisible());
+    await explanation.evaluate(node => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      node.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      node.click();
+    });
+    assert(await explanation.isVisible());
+    await page.evaluate(() => window.getSelection().removeAllRanges());
+    await explanation.tap();
+    assert(await explanation.isHidden());
     await field('시도와 결과').focus();
     await page.keyboard.press('End');
     const layout = await examples.evaluate(node => {
@@ -65,7 +89,7 @@ const { chromium } = require('playwright');
         outline: parseFloat(getComputedStyle(input).outlineWidth) + parseFloat(getComputedStyle(input).outlineOffset),
         below: node.getBoundingClientRect().top - input.getBoundingClientRect().bottom,
         above: input.getBoundingClientRect().top - graphic.getBoundingClientRect().bottom,
-        lines: new Set(tags.map(tag => tag.offsetTop)).size,
+        tagGap: getComputedStyle(tags[0].parentElement).gap,
         overflow: node.scrollWidth > node.clientWidth,
         colors: [node, tags[0], node.querySelector('details')].map(el => getComputedStyle(el).backgroundColor),
         weights: [...node.querySelectorAll('.blueprint-example-label, .blueprint-work-examples li, .blueprint-work-examples strong')]
@@ -73,7 +97,8 @@ const { chromium } = require('playwright');
       };
     });
     assert(layout.below > layout.outline && layout.above > layout.outline);
-    assert(layout.lines > 1 && !layout.overflow);
+    assert(!layout.overflow);
+    assert.equal(layout.tagGap, '3px');
     assert.notEqual(layout.colors[0], layout.colors[1]);
     assert.equal(layout.colors[1], layout.colors[2]);
     assert.deepEqual(layout.weights, ['400', '400', '400', '700']);
@@ -87,6 +112,12 @@ const { chromium } = require('playwright');
       '라 루나 — 달에 쌓인 별을 청소하는 가족.',
       'Partly Cloudy — 위험한 아기 동물들을 만드는 구름과 그것들을 배달하는 황새.'
     ]);
+    await screen.locator('#blueprint-back').tap();
+    await tap('창작 원리');
+    const standalone = screen.locator('.blueprint-principle-card').first();
+    await standalone.locator('summary').tap();
+    await standalone.locator('.blueprint-principle-content p').first().tap();
+    assert.equal(await standalone.getAttribute('open'), null);
     console.log('PASS: narrow mobile reference layout, multi-work examples, and contextual focus outlines.');
   } finally {
     await browser.close();

@@ -24,14 +24,17 @@ const { chromium } = require('playwright');
         name: node.querySelector('span').textContent,
         activeWeight: getComputedStyle(node.querySelector('span')).fontWeight,
         regularWeight: getComputedStyle(node.previousElementSibling.querySelector('span')).fontWeight,
-        inset: getComputedStyle(node.querySelector('input')).boxShadow,
+        border: getComputedStyle(node.querySelector('input')).boxShadow,
+        ink: getComputedStyle(node.querySelector('input')).color,
         rangeColor: getComputedStyle(node.querySelector('small')).color,
         countColor: getComputedStyle(document.querySelector('.blueprint-progress-count')).color
       }));
       assert.equal(stage.name, '전개');
       assert.equal(stage.activeWeight, '700');
       assert.equal(stage.regularWeight, '400');
-      assert.match(stage.inset, /rgb\(113, 158, 67\).*rgb\(232, 246, 182\)/);
+      assert.match(stage.border, /rgb\(232, 246, 182\).*rgb\(113, 158, 67\)/);
+      assert(!stage.border.includes('inset'));
+      assert.equal(stage.ink, 'rgb(113, 158, 67)');
       assert.equal(stage.rangeColor, stage.countColor);
       await tap('전체 펼치기');
       const fields = screen.locator('.blueprint-edit-item textarea');
@@ -69,6 +72,8 @@ const { chromium } = require('playwright');
       }
 
       await check(0, '0/32');
+      const pill = screen.locator('.blueprint-percent');
+      const narrow = (await pill.boundingBox()).width;
       const omissions = screen.locator('.blueprint-skip');
       await omissions.nth(30).evaluate(button => button.click());
       await omissions.nth(31).evaluate(button => button.click());
@@ -79,6 +84,10 @@ const { chromium } = require('playwright');
       for (const [count, percent] of [[8, 25], [16, 50], [24, 75], [32, 100], [8, 25]]) {
         await write(count);
         await check(percent, count + '/32');
+        if (percent === 100) {
+          const wide = (await pill.boundingBox()).width;
+          assert(wide > narrow && wide < 38);
+        }
       }
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       const meter = screen.getByRole('progressbar');
@@ -101,6 +110,28 @@ const { chromium } = require('playwright');
         assert(Math.abs(intermediate.alignment) < 1);
         await check(to, count + '/32');
       }
+      for (const name of ['계기', '전개']) {
+        await tap(name);
+        await check(25, '8/32');
+        assert.equal(await meter.evaluate(node => node.getAnimations().length), 0);
+      }
+      await screen.locator('#blueprint-body').evaluate(node => {
+        for (const [type, x] of [['touchstart', 120], ['touchmove', 240], ['touchend', 240]]) {
+          const touch = new Touch({ identifier: 1, target: node, clientX: x, clientY: 400 });
+          node.dispatchEvent(new TouchEvent(type, {
+            bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [touch], changedTouches: [touch]
+          }));
+        }
+      });
+      assert.equal(await screen.locator('.is-current-stage > span').textContent(), '계기');
+      await check(25, '8/32');
+      assert.equal(await meter.evaluate(node => node.getAnimations().length), 0);
+      await screen.getByRole('button', { name: '메모', exact: true }).press('Enter');
+      await screen.getByRole('button', { name: '예시', exact: true }).press('Enter');
+      await screen.getByRole('button', { name: '설계도 확인', exact: true }).press('Enter');
+      await screen.locator('#blueprint-reader-dialog').getByRole('button', { name: '닫기', exact: true }).click();
+      await check(25, '8/32');
+      assert.equal(await meter.evaluate(node => node.getAnimations().length), 0);
       await page.close();
     }
     console.log('PASS: 0%, 10%, 25%, 50%, 75%, 100% and reverse progress on mobile widths 320 and 393.');
