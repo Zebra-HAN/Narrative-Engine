@@ -85,6 +85,11 @@ const { chromium } = require('playwright');
 
     const mode = screen.locator('#blueprint-change-mode');
     assert.equal(await mode.textContent(), '전체 설계');
+    const modeBox = await mode.boundingBox();
+    const memoBox = await button('메모').boundingBox();
+    assert(modeBox.x < memoBox.x);
+    assert(await mode.evaluate(node => Math.abs(parseFloat(getComputedStyle(node).fontSize)
+      / parseFloat(getComputedStyle(node.parentElement).fontSize) - .6) < .01));
     await mode.tap();
     await screen.getByRole('dialog').getByRole('button', { name: '핵심 설계', exact: true }).tap();
     assert.equal(await mode.textContent(), '핵심 설계');
@@ -276,7 +281,10 @@ const { chromium } = require('playwright');
     await screen.evaluate(node => node.style.setProperty('--blueprint-safe-bottom', '34px'));
     const paddedFooter = await footer.boundingBox();
     assert(Math.abs(paddedFooter.y + paddedFooter.height - (footerBefore.y + footerBefore.height)) < 1);
-    assert(Math.abs(paddedFooter.height - footerBefore.height - 34) < 1);
+    assert(Math.abs(paddedFooter.height - footerBefore.height - 3) < 1);
+    const safeButtons = await footer.locator('.blueprint-management button').evaluateAll(nodes =>
+      nodes.map(node => node.getBoundingClientRect().toJSON()));
+    assert(safeButtons.every(box => box.height >= 44 && box.bottom <= paddedFooter.y + paddedFooter.height - 34));
     const last = input('도달점');
     await last.evaluate(node => node.scrollIntoView({ block: 'end' }));
     const lastBox = await last.boundingBox();

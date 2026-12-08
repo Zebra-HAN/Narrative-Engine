@@ -660,7 +660,7 @@
     ]));
     change.id = 'blueprint-change-mode';
     change.setAttribute('aria-haspopup', 'dialog');
-    tools.append(memoButton, grip, change);
+    tools.append(change, grip, memoButton);
 
     function syncPanels() {
       main.inert = !statusOpen;

@@ -660,11 +660,12 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 #screen-story-blueprint #blueprint-footer .blueprint-step-arrow { color: #fff; }
 #screen-story-blueprint #blueprint-footer > .blueprint-management {
   grid-template-columns: .77fr 1.05fr 1.18fr .94fr .91fr;
-  padding: 0 5px calc(8px + var(--blueprint-safe-bottom));
+  --blueprint-footer-inset: max(8px, var(--blueprint-safe-bottom));
+  padding: 0 5px var(--blueprint-footer-inset);
   border-radius: 16px 16px 0 0;
 }
 #screen-story-blueprint #blueprint-footer .blueprint-management button {
-  min-height: 67px;
+  min-height: max(44px, calc(75px - var(--blueprint-footer-inset)));
   padding: 6px 0;
 }
 #screen-story-blueprint #blueprint-footer .blueprint-management button svg { width: 28px; height: 28px; }
@@ -717,7 +718,8 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   background: #7ba8d326;
 }
 #blueprint-status .blueprint-status-tools > button:first-child { justify-self: start; min-width: 38px; }
-#blueprint-status .blueprint-status-tools > button:last-child { justify-self: end; }
+#blueprint-status .blueprint-status-tools > button:last-child { justify-self: end; min-width: 38px; }
+#screen-story-blueprint #blueprint-change-mode { font-size: 60%; }
 
 #screen-story-blueprint .blueprint-edit-item { gap: 2px; }
 .blueprint-item-content {
