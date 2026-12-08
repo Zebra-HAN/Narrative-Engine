@@ -54,7 +54,7 @@ const { chromium } = require('playwright');
     await source.evaluate(() => {
       const write = Storage.prototype.setItem;
       Storage.prototype.setItem = function (key, value) {
-        if (key.startsWith('narrative_blueprint_v1:')) throw new DOMException('quota', 'QuotaExceededError');
+        if (key.startsWith('narrative_blueprint_draft_v1:')) throw new DOMException('quota', 'QuotaExceededError');
         return write.call(this, key, value);
       };
     });

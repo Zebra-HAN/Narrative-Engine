@@ -41,6 +41,10 @@ const { chromium } = require('playwright');
     await reference.locator('summary').tap();
     assert.equal(await reference.locator('.blueprint-principle-content').innerText(), desireContent);
     assert.equal(await chapter.textContent(), '3% (1/32)');
+    await tap('저장 메뉴');
+    await tap('저장');
+    await tap('보관함 저장');
+    await confirm('예');
     await back();
 
     await tap('초단편');

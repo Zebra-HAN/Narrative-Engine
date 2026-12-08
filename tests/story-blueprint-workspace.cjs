@@ -223,16 +223,18 @@ const { chromium } = require('playwright');
     await tap('기본값');
     await confirm('예');
     const updated = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
-    assert.deepEqual(updated, {
-      ...previousDraft, omitted: { relation: false },
-      pages: { ...previousDraft.pages, introduction: 5 }, updatedAt: updated.updatedAt
-    });
+    assert.deepEqual(updated, previousDraft);
     await tap('저장 메뉴');
     await tap('저장');
     await tap('보관함 저장');
     await confirm('예');
     const notice = screen.getByRole('status');
     await notice.getByText('보관함에 저장했습니다.').waitFor();
+    const savedEntry = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
+    assert.deepEqual(savedEntry, {
+      ...previousDraft, mode: 'full', omitted: { relation: false },
+      pages: { ...previousDraft.pages, introduction: 5 }, updatedAt: savedEntry.updatedAt
+    });
     await page.waitForFunction(() => document.getElementById('blueprint-notice').classList.contains('is-fading'));
     await notice.waitFor({ state: 'hidden' });
     const memoControl = button('메모');
@@ -369,7 +371,7 @@ const { chromium } = require('playwright');
     await tap('초기화');
     await confirm('예');
     assert.equal(await input('작품 제목').inputValue(), '');
-    assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).title, storageKey), previousDraft.title);
+    assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey), savedEntry);
     await stepNav.getByRole('button', { name: '사전 설계', exact: true }).tap();
     await swipe(105, 'softTouch5New');
     await expectPage('menu');

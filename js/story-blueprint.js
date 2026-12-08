@@ -14,7 +14,9 @@
   const viewportMeta = document.querySelector('meta[name="viewport"]');
   const defaultViewport = viewportMeta.content;
   const prefix = 'narrative_blueprint_v1:';
-  const session = new Map();
+  const draftPrefix = 'narrative_blueprint_draft_v1:';
+  const unsavedDrafts = new Map();
+  let draftSlot;
   const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
   const transferDateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'medium' });
   let draft, activeStep, mode, expanded, oneColumn, needsWork, editorFrom;
@@ -23,7 +25,6 @@
   let memoOpen = false;
   let archiveOrigin;
   let archiveType;
-  let modeChangedAt;
   let suppressPanelClick = false;
   const openExamples = new Set();
 
@@ -33,6 +34,8 @@
   const nameOf = entry => entry.title.trim() || '제목 없는 작품';
   const text = (entry, id) => entry.values[id] ?? '';
   const key = entry => prefix + entry.id;
+  const newSlot = type => draftPrefix + 'new:' + type;
+  const archiveSlot = entry => draftPrefix + 'archive:' + entry.id;
   const transferFormat = 'narrative-blueprint';
   const transferVersion = 1;
   const storedMode = entry => entry.mode === 'core' && entry.type === 'short' ? 'core' : 'full';
@@ -92,43 +95,90 @@
     };
   }
 
-  function read(storageKey) {
-    const raw = localStorage.getItem(storageKey);
-    if (raw === null) return null;
+  function parseEntry(raw) {
     try {
       const entry = JSON.parse(raw);
-      if (entry && entry.id === storageKey.slice(prefix.length) && Object.hasOwn(templates, entry.type)
+      if (entry && typeof entry.id === 'string' && Object.hasOwn(templates, entry.type)
         && typeof entry.title === 'string' && typeof entry.memo === 'string'
         && Number.isFinite(Date.parse(entry.updatedAt))
         && [entry.values, entry.omitted, entry.connections, entry.review, entry.pages].every(value => value && typeof value === 'object')) return entry;
     } catch {
       // Leave an unreadable record in storage.
     }
+    return null;
+  }
+
+  function read(storageKey) {
+    const raw = localStorage.getItem(storageKey);
+    if (raw === null) return null;
+    const entry = parseEntry(raw);
+    if (entry?.id === storageKey.slice(prefix.length)) return entry;
     tell('일부 설계도를 읽을 수 없습니다.', true);
     return null;
   }
 
-  function save(entry, message = '', { preserveUpdatedAt = false } = {}) {
+  function readDraft(slot) {
+    if (unsavedDrafts.has(slot)) return parseEntry(unsavedDrafts.get(slot).raw);
+    try {
+      return parseEntry(localStorage.getItem(slot));
+    } catch {
+      return null;
+    }
+  }
+
+  function persistDraft(message = '') {
+    draft.updatedAt = new Date().toISOString();
+    if (mode === 'core' || draft.mode !== undefined) draft.mode = mode;
+    if (archiveOrigin?.draftSlot === draftSlot && archiveOrigin.draft.id === draft.id) {
+      Object.assign(archiveOrigin, { draft, mode });
+    }
+    const raw = JSON.stringify(draft);
+    let previous;
+    try {
+      previous = localStorage.getItem(draftSlot);
+      localStorage.setItem(draftSlot, raw);
+      unsavedDrafts.delete(draftSlot);
+      tell(message);
+    } catch {
+      unsavedDrafts.set(draftSlot, { raw, previous });
+      tell('임시 저장하지 못했습니다. 입력 내용은 이 탭에 남아 있습니다. 다시 시도하거나 내보내세요.', true);
+    }
+  }
+
+  function clearDraft(slot, expected) {
+    const raw = JSON.stringify(expected);
+    const fallback = unsavedDrafts.get(slot);
+    if (fallback?.raw === raw) unsavedDrafts.delete(slot);
+    try {
+      const stored = localStorage.getItem(slot);
+      if (stored === raw || (fallback?.raw === raw && stored === fallback.previous)) {
+        localStorage.removeItem(slot);
+      }
+    } catch {
+      // A failed draft cleanup must not undo a successful archive write.
+    }
+  }
+
+  function writeArchive(entry, message, { preserveUpdatedAt = false } = {}) {
     const updated = { ...entry, updatedAt: preserveUpdatedAt ? entry.updatedAt : new Date().toISOString() };
-    if (entry === draft && (mode === 'core' || entry.mode !== undefined)) updated.mode = mode;
     try {
       localStorage.setItem(key(entry), JSON.stringify(updated));
-      entry.updatedAt = updated.updatedAt;
-      if (updated.mode !== undefined) entry.mode = updated.mode;
-      session.delete(key(entry));
-      if (archiveOrigin?.draft.id === entry.id) archiveOrigin.draft = entry;
       tell(message);
-      return true;
+      return updated;
     } catch {
-      if (entry === draft) {
-        entry.updatedAt = updated.updatedAt;
-        if (updated.mode !== undefined) entry.mode = updated.mode;
-        session.set(key(entry), entry);
-        tell('저장하지 못했습니다. 입력 내용은 이 탭에 남아 있습니다. 저장을 다시 시도하거나 Markdown으로 내보내세요.', true);
-      } else {
-        tell('변경 사항을 저장하지 못했습니다. 다시 시도하세요.', true);
-      }
-      return false;
+      tell('변경 사항을 보관함에 저장하지 못했습니다. 다시 시도하세요.', true);
+      return null;
+    }
+  }
+
+  function saveToArchive() {
+    const saved = writeArchive(draft, '보관함에 저장했습니다.');
+    if (!saved) return;
+    clearDraft(draftSlot, draft);
+    draft = saved;
+    draftSlot = archiveSlot(saved);
+    if (archiveOrigin?.draft.id === saved.id) {
+      Object.assign(archiveOrigin, { draft: saved, draftSlot, mode });
     }
   }
 
@@ -144,7 +194,6 @@
     } catch {
       tell('보관함을 읽을 수 없습니다. 브라우저의 저장 공간 설정을 확인하세요.', true);
     }
-    for (const [storageKey, entry] of session) entries.set(storageKey, entry);
     return [...entries.values()].filter(entry => entry.type === archiveType)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
@@ -202,8 +251,8 @@
 
     if (page === 'menu') {
       view.append(menu('tiles',
-        menuButton('초단편', 'mini', () => startEditor(fresh('ultra'))),
-        menuButton('단편 / 장편', 'book', () => startEditor(fresh('short'))),
+        menuButton('초단편', 'mini', () => startNewEditor('ultra')),
+        menuButton('단편 / 장편', 'book', () => startNewEditor('short')),
         menuButton('창작 원리', 'target', () => go('principles'))));
     } else if (page === 'principles') {
       view.append(pageHeading('창작 원리'), ...STORY_BLUEPRINT_PRINCIPLES.map(renderPrinciple));
@@ -273,12 +322,24 @@
     return nav;
   }
 
-  function startEditor(entry, from = 'menu') {
+  function startNewEditor(type) {
+    const slot = newSlot(type);
+    const pending = readDraft(slot);
+    startEditor(pending?.type === type ? pending : fresh(type), slot, 'menu');
+  }
+
+  function startArchivedEditor(entry) {
+    const slot = archiveSlot(entry);
+    const pending = readDraft(slot);
+    startEditor(pending?.id === entry.id && pending.type === entry.type ? pending : entry, slot, 'archive');
+  }
+
+  function startEditor(entry, slot, from) {
     if (from === 'menu') archiveOrigin = null;
     draft = entry;
+    draftSlot = slot;
     activeStep = 0;
     mode = storedMode(entry);
-    modeChangedAt = undefined;
     expanded = false;
     oneColumn = false;
     needsWork = false;
@@ -315,26 +376,42 @@
       rename.append(field('작품명', titleInput), element('button', '변경'), button('취소', () => { rename.hidden = true; }));
       rename.addEventListener('submit', event => {
         event.preventDefault();
-        const renamed = { ...entry, title: titleInput.value };
-        if (save(renamed, '작품명을 변경했습니다.')) go('archive', { keepPosition: true, keepNotice: true });
+        try {
+          const existing = read(key(entry));
+          if (!existing || existing.type !== entry.type) {
+            go('archive');
+            tell('보관함의 작품이 변경되었습니다. 목록을 확인해 주세요.', true);
+            return;
+          }
+          if (writeArchive({ ...existing, title: titleInput.value }, '작품명을 변경했습니다.')) {
+            go('archive', { keepPosition: true, keepNotice: true });
+          }
+        } catch {
+          tell('보관함에 접근할 수 없습니다. 작품명은 유지됩니다.', true);
+        }
       });
       item.append(
         element('h3', nameOf(entry)),
         element('p', `${result.percent}% · ${result.completed}/${result.total} · 최종 수정 ${dateFormat.format(updated)}`, 'blueprint-muted'),
         row(
-          button('이어서 작성', () => startEditor(entry, 'archive'), 'blueprint-primary'),
+          button('이어서 작성', () => startArchivedEditor(entry), 'blueprint-primary'),
           button('작품명 변경', () => { rename.hidden = false; titleInput.focus(); }),
           button('복제', () => {
             const { id, createdAt, updatedAt } = fresh(entry.type);
             const copy = { ...structuredClone(entry), id, createdAt, updatedAt, title: nameOf(entry) + ' (복제)' };
-            if (save(copy, '설계도를 복제했습니다.')) go('archive', { keepPosition: true, keepNotice: true });
+            if (writeArchive(copy, '설계도를 복제했습니다.')) go('archive', { keepPosition: true, keepNotice: true });
           }),
           button('삭제', async () => {
             if (!await confirmAction(`「${nameOf(entry)}」 설계도를 삭제하시겠습니까?`, '삭제')) return;
             try {
               localStorage.removeItem(key(entry));
-              session.delete(key(entry));
-              if (archiveOrigin?.draft.id === entry.id) archiveOrigin.draft = fresh(entry.type);
+              const pending = readDraft(archiveSlot(entry));
+              if (pending) clearDraft(archiveSlot(entry), pending);
+              if (archiveOrigin?.draft.id === entry.id) {
+                archiveOrigin.draftSlot = newSlot(entry.type);
+                archiveOrigin.draft = readDraft(archiveOrigin.draftSlot) ?? fresh(entry.type);
+                archiveOrigin.mode = storedMode(archiveOrigin.draft);
+              }
               tell('설계도를 삭제했습니다.');
               go('archive', { keepPosition: true, keepNotice: true });
             } catch {
@@ -371,7 +448,7 @@
     input.addEventListener('input', () => {
       resizeInput(input);
       onInput(input.value);
-      save(draft);
+      persistDraft();
     });
     inputObserver.observe(input);
     return input;
@@ -424,7 +501,7 @@
         count.setCustomValidity('');
         draft.pages[phase.id] = count.valueAsNumber;
         updateProgress();
-        save(draft);
+        persistDraft();
       });
       count.addEventListener('blur', () => {
         count.value = draft.pages[phase.id];
@@ -445,7 +522,7 @@
         control.count.setCustomValidity('');
       });
       updateProgress();
-      save(draft);
+      persistDraft();
     }
     panel.append(inputs);
     return {
@@ -555,7 +632,7 @@
       draft.omitted[item.id] = !draft.omitted[item.id];
       syncOmission();
       updateProgress();
-      save(draft);
+      persistDraft();
     }, 'blueprint-skip');
     skip.setAttribute('aria-label', item.title + ' 생략');
     function syncOmission() {
@@ -584,7 +661,7 @@
       input.value = '';
       resizeInput(input);
       updateProgress();
-      save(draft);
+      persistDraft();
     }, 'blueprint-item-clear');
     clear.setAttribute('aria-label', item.title + ' 작성 내용 삭제');
     clear.append(icon('trash'));
@@ -612,7 +689,7 @@
       select.value = draft.review[index] ?? '미검토';
       select.addEventListener('change', () => {
         draft.review[index] = select.value;
-        save(draft);
+        persistDraft();
         applyFilter();
       });
       return field(criterion, select, 'blueprint-review-item');
@@ -818,7 +895,7 @@
     title.value = draft.title;
     title.addEventListener('input', () => {
       draft.title = title.value;
-      save(draft);
+      persistDraft();
     });
     const totalLabel = element('p', undefined, 'blueprint-total');
     const progressLabel = element('p', undefined, 'blueprint-progress-label');
@@ -899,7 +976,7 @@
   function openArchive() {
     if (!archiveOrigin) {
       archiveType = draft.type;
-      archiveOrigin = { draft, activeStep, mode, modeChangedAt, expanded, oneColumn, needsWork, statusOpen, memoOpen,
+      archiveOrigin = { draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, memoOpen,
         scroll: body.scrollTop, examples: [...openExamples] };
     }
     go('archive');
@@ -908,7 +985,7 @@
   function returnFromArchive() {
     const origin = archiveOrigin;
     archiveOrigin = null;
-    ({ draft, activeStep, mode, modeChangedAt, expanded, oneColumn, needsWork, statusOpen, memoOpen } = origin);
+    ({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, memoOpen } = origin);
     openExamples.clear();
     origin.examples.forEach(id => openExamples.add(id));
     editorFrom = 'menu';
@@ -919,8 +996,8 @@
   function changeMode(value) {
     if (mode === value) return;
     mode = value;
-    modeChangedAt = new Date().toISOString();
-    go('editor', { keepPosition: true, focusBack: false });
+    persistDraft();
+    go('editor', { keepPosition: true, keepNotice: true, focusBack: false });
     document.getElementById('blueprint-change-mode').focus({ preventScroll: true });
   }
 
@@ -947,7 +1024,7 @@
           reader.close();
           if (!item.core && mode !== 'full') {
             mode = 'full';
-            modeChangedAt = new Date().toISOString();
+            persistDraft();
           }
           selectStep(index, { itemId: item.id });
         }, 'blueprint-reader-item');
@@ -1100,7 +1177,7 @@
       {
         label: '보관함 저장', image: 'archive',
         async action() {
-          if (await confirmAction('현재 설계도를 저장하시겠습니까?')) save(draft, '보관함에 저장했습니다.');
+          if (await confirmAction('현재 설계도를 저장하시겠습니까?')) saveToArchive();
         }
       },
       { label: '마크다운 복사', image: 'document', action: () => copy(copyText()) },
@@ -1109,7 +1186,7 @@
         action: () => copy(
           JSON.stringify({
             format: transferFormat, version: transferVersion,
-            data: { ...draft, mode, updatedAt: mode !== storedMode(draft) && modeChangedAt ? modeChangedAt : draft.updatedAt }
+            data: { ...draft, mode }
           }),
           '설계도 데이터가 복사되었습니다. 다른 기기의 보관함에서 불러올 수 있습니다.',
           '복사할 설계도 데이터'
@@ -1200,7 +1277,12 @@
       message.textContent = '보관함을 읽을 수 없습니다. 브라우저의 저장 공간 설정을 확인하세요.';
       return;
     }
-    const pending = session.get(key(entry));
+    const hasPendingDraft = () => {
+      const archived = readDraft(archiveSlot(entry));
+      const unsaved = readDraft(newSlot(entry.type));
+      return archived?.id === entry.id ? archived : unsaved?.id === entry.id ? unsaved : null;
+    };
+    const pending = hasPendingDraft();
     const origin = archiveOrigin;
     const live = draft.id === entry.id ? draft : origin?.draft.id === entry.id ? origin.draft : null;
     const liveMode = live === draft ? mode : origin?.mode;
@@ -1223,7 +1305,7 @@
       : null;
     const update = button('기존 작품 업데이트', () => {
       try {
-        if (localStorage.getItem(key(entry)) !== previousRaw || session.has(key(entry))) {
+        if (localStorage.getItem(key(entry)) !== previousRaw || hasPendingDraft()) {
           message.textContent = '보관함의 작품이 변경되었습니다. 창을 닫고 다시 불러와 주세요.';
           return;
         }
@@ -1245,13 +1327,14 @@
   }
 
   function finishImport(entry, message) {
-    if (!save(entry, '설계도 데이터를 불러왔습니다.', { preserveUpdatedAt: true })) {
+    if (!writeArchive(entry, '설계도 데이터를 불러왔습니다.', { preserveUpdatedAt: true })) {
       message.textContent = '설계도를 저장하지 못했습니다. 저장 공간을 확인하고 다시 시도해 주세요.';
       return;
     }
     if (archiveOrigin?.draft.id === entry.id) {
+      archiveOrigin.draft = entry;
+      archiveOrigin.draftSlot = archiveSlot(entry);
       archiveOrigin.mode = storedMode(entry);
-      archiveOrigin.modeChangedAt = undefined;
     }
     archiveType = entry.type;
     dialog.close();
@@ -1291,12 +1374,8 @@
 
   async function resetDraft() {
     if (!await confirmAction('현재 설계도를 초기화하시겠습니까?')) return;
-    const replacement = { ...fresh(), id: draft.id, createdAt: draft.createdAt };
-    if (!save(replacement, '현재 설계도를 초기화했습니다.')) {
-      tell('초기화할 수 없습니다. 현재 입력 내용은 유지됩니다.', true);
-      return;
-    }
-    draft = replacement;
+    draft = { ...fresh(), id: draft.id, createdAt: draft.createdAt };
+    persistDraft('현재 설계도를 초기화했습니다.');
     activeStep = 0;
     go('editor', { keepNotice: true });
   }
