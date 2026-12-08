@@ -572,12 +572,8 @@
     syncOmission();
     const controls = element('div', undefined, 'blueprint-item-controls');
     controls.append(skip, clear);
-    heading.append(title, controls);
-    const fields = element('div', undefined, 'blueprint-item-fields');
-    fields.append(question, input);
-    const content = element('div', undefined, 'blueprint-item-content');
-    content.append(renderArtwork(item.id), fields);
-    section.append(heading, content, hints);
+    heading.append(renderArtwork(item.id), title, controls, question);
+    section.append(heading, input, hints);
     return section;
   }
 
@@ -653,7 +649,7 @@
     let selected;
     steps().forEach((step, index) => {
       const control = button(step.title, () => selectStep(index, { focusId: control.id }));
-      control.dataset.sound = WORKSPACE_PAGE_SOUND;
+      control.dataset.sound = CATEGORY_SELECT_SOUND;
       control.id = 'blueprint-nav-' + step.id;
       if (index === activeStep) {
         control.setAttribute('aria-current', 'step');
@@ -1001,6 +997,21 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  for (const popup of [dialog, reader]) {
+    let startedOutside = false;
+    function outside(event) {
+      const bounds = popup.getBoundingClientRect();
+      return event.target === popup && (event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom);
+    }
+    popup.addEventListener('pointerdown', event => { startedOutside = outside(event); });
+    popup.addEventListener('pointercancel', () => { startedOutside = false; });
+    popup.addEventListener('click', event => {
+      if (startedOutside && outside(event)) popup.close();
+      startedOutside = false;
+    });
+  }
+
   function openChoices(title, choices) {
     const heading = element('h2', title);
     heading.id = 'blueprint-dialog-title';
@@ -1112,7 +1123,8 @@
   body.addEventListener('touchstart', event => {
     cancelSwipe();
     if (event.touches.length !== 1 || screen.inert || dialog.open || reader.open) return;
-    if (event.target.closest('input, select, label, [contenteditable]')) return;
+    const reviewControl = event.target.closest('.blueprint-review-item');
+    if (!reviewControl && event.target.closest('input, select, label, [contenteditable]')) return;
     const field = event.target.closest('textarea');
     if (field && document.activeElement === field && field.selectionStart !== field.selectionEnd) return;
     if (page === 'editor' && event.target.closest('button')) return;
@@ -1156,7 +1168,7 @@
     if (action === 'back') {
       navigateBack();
     } else if (action !== null) {
-      UI_SOUND.play(WORKSPACE_PAGE_SOUND);
+      UI_SOUND.play(gesture.direction > 0 ? WORKSPACE_BACK_SOUND : WORKSPACE_PAGE_SOUND);
       selectStep(action);
       if (!reduceMotion.matches) {
         view.animate([

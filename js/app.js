@@ -318,6 +318,7 @@ const UI_SOUND = (() => {
 
 // Add a future third return sound here only when explicitly specified.
 const CARD_INFO_OPEN_SOUND = 'softTouch1';
+const CATEGORY_SELECT_SOUND = 'card';
 const WORKSPACE_BACK_SOUND = 'softTouch5New';
 const WORKSPACE_PAGE_SOUND = 'softPage3New';
 
@@ -393,7 +394,7 @@ function initUiSounds() {
     } else if (target.matches('.extra-btn')) {
       UI_SOUND.play('click');
     } else if (target.matches('.subnav-item')) {
-      UI_SOUND.play('card');
+      UI_SOUND.play(CATEGORY_SELECT_SOUND);
     } else if (target.matches('.app-dialog-btn-cancel')) {
       UI_SOUND.play('cancel');
     } else if (target.matches('.app-dialog-btn-confirm, .card-info-select')) {

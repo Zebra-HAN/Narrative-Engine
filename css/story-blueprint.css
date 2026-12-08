@@ -385,11 +385,15 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
 .blueprint-range:empty { display: none; }
 .blueprint-item-heading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px;
+  grid-template-columns: 15% minmax(0, 1fr) auto;
+  grid-template-areas: "art title controls" "art question question";
+  column-gap: 10px;
+  row-gap: 2px;
   align-items: center;
 }
-.blueprint-item-heading .blueprint-question { margin-top: 2px; font-size: .74rem; }
+.blueprint-item-heading h4 { grid-area: title; }
+.blueprint-item-heading .blueprint-question { grid-area: question; font-size: .74rem; }
+.blueprint-item-heading .blueprint-item-controls { grid-area: controls; }
 .blueprint-item-controls { display: flex; gap: 5px; }
 #screen-story-blueprint .blueprint-item-controls button {
   display: grid;
@@ -466,6 +470,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
 #blueprint-dialog[open], .blueprint-dialog-options { display: grid; gap: 7px; }
 #blueprint-dialog::backdrop { background: #20313a59; }
 #screen-story-blueprint #blueprint-dialog button { min-height: 42px; }
+body:has(#screen-story-blueprint.active) #app-dialog-overlay { max-width: none; }
 body:has(#screen-story-blueprint.active) #app-dialog-overlay .app-dialog {
   background: #fff;
   border-color: #dce3e7;
@@ -722,18 +727,11 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 #screen-story-blueprint #blueprint-change-mode { font-size: 60%; }
 
 #screen-story-blueprint .blueprint-edit-item { gap: 2px; }
-.blueprint-item-content {
-  display: grid;
-  grid-template-columns: 20% minmax(0, 1fr);
-  align-items: start;
-  gap: 6px;
-}
-.blueprint-item-fields { display: grid; gap: 3px; min-width: 0; }
-.blueprint-item-content .blueprint-question { color: #4a6085; font-size: .74rem; }
 .blueprint-item-art {
+  grid-area: art;
   width: 100%;
   aspect-ratio: 1;
-  align-self: end;
+  align-self: start;
   display: grid;
   place-items: center;
   border-radius: 9px;
@@ -749,9 +747,16 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   background: #e9eff6;
   color: #405975;
 }
-.blueprint-item-content textarea { touch-action: pan-y; }
+#screen-story-blueprint .blueprint-edit-item textarea {
+  font-size: .875rem;
+  touch-action: pan-y;
+}
+.blueprint-review-item select { touch-action: pan-y; }
 
 #blueprint-reader-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
   box-sizing: border-box;
   width: min(100% - 24px, 500px);
   max-height: 88%;

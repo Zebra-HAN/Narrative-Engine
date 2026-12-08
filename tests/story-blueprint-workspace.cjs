@@ -105,11 +105,32 @@ const { chromium } = require('playwright');
     const inputBox = await input('훅').boundingBox();
     const examplesBox = await screen.locator('#blueprint-examples-hook').boundingBox();
     assert.equal(inputBox.width, width);
-    assert(examplesBox.width > width);
+    assert.equal(examplesBox.width, width);
+    const art = await screen.locator('#blueprint-item-hook .blueprint-item-art').boundingBox();
+    const title = await screen.locator('#blueprint-item-hook .blueprint-item-heading h4').boundingBox();
+    assert(art.x + art.width < title.x);
+    assert(art.y + art.height <= inputBox.y);
+    assert.equal(art.x, inputBox.x);
+    assert(art.width <= width * .16);
+    assert.equal(await input('훅').evaluate(node => getComputedStyle(node).fontSize), '14px');
     assert(examplesBox.y >= inputBox.y + inputBox.height);
     assert(await screen.locator('#blueprint-examples-intro').isVisible());
     await tap('예시');
     assert(await screen.locator('#blueprint-examples-hook').isHidden());
+
+    for (const name of ['저장 메뉴', '초기화 및 기본값', '전체 설계', '설계도 확인']) {
+      await tap(name);
+      const popup = screen.getByRole('dialog');
+      await popup.waitFor();
+      await page.touchscreen.tap(4, 4);
+      await popup.waitFor({ state: 'hidden' });
+    }
+    await tap('훅 작성 내용 삭제');
+    const confirmPopup = page.locator('#app-dialog-overlay.active');
+    await confirmPopup.waitFor();
+    await page.touchscreen.tap(4, 4);
+    await confirmPopup.waitFor({ state: 'hidden' });
+    assert.equal(await input('훅').inputValue(), previousDraft.values.hook);
 
     // Simulate the panned visual viewport that a mobile keyboard can produce.
     await input('훅').tap();
@@ -228,15 +249,16 @@ const { chromium } = require('playwright');
     await clearSounds();
     await stepNav.getByRole('button', { name: '계기', exact: true }).tap();
     await stepNav.getByRole('button', { name: '도입', exact: true }).tap();
-    assert.deepEqual(await sounds(), ['softPage3New', 'softPage3New']);
+    assert.deepEqual(await sounds(), ['card', 'card']);
     const cdp = await page.context().newCDPSession(page);
-    async function swipe(dx, expectedSound = 'softPage3New', field = false) {
+    async function swipe(dx, expectedSound = dx > 0 ? 'softTouch5New' : 'softPage3New', field = false) {
       await clearSounds();
       const workspace = screen.locator('#blueprint-body');
-      if (field) await input('훅').scrollIntoViewIfNeeded();
+      if (field === true) await input('훅').scrollIntoViewIfNeeded();
       const target = await workspace.evaluate((node, field) => {
         if (!field) node.scrollTop = 0;
-        const heading = node.querySelector(field ? '#blueprint-item-hook textarea' : '.blueprint-step-intro');
+        const heading = node.querySelector(field === 'review' ? '.blueprint-review-item span' :
+          field ? '#blueprint-item-hook textarea' : '.blueprint-step-intro');
         const box = (heading ?? node).getBoundingClientRect();
         return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + (heading ? box.height / 2 : 25)) };
       }, field);
@@ -260,6 +282,15 @@ const { chromium } = require('playwright');
     function expectPage(name) {
       return page.waitForFunction(name => document.getElementById('screen-story-blueprint').dataset.page === name, name);
     }
+
+    await stepNav.getByRole('button', { name: '최종 검수', exact: true }).tap();
+    const review = screen.locator('.blueprint-review-item select').first();
+    await review.selectOption('완료');
+    await swipe(105, 'softTouch5New', 'review');
+    await screen.locator('#blueprint-nav-ending[aria-current="step"]').waitFor();
+    await swipe(-105);
+    assert.equal(await review.inputValue(), '완료');
+    await stepNav.getByRole('button', { name: '도입', exact: true }).tap();
 
     const status = screen.locator('#blueprint-status');
     const panelGeometry = locator => locator.evaluate(node => {
