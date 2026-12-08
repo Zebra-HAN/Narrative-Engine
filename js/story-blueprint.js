@@ -424,9 +424,8 @@
     if (keepPosition) archive.scrollTop = scroll;
   }
 
-  function resizeInput(input, revealCaret = false) {
+  function resizeInput(input, caretOffset = null) {
     if (!input.offsetWidth) return;
-    const caret = revealCaret && body.contains(input) && document.activeElement === input;
     // Measure outside the scroll flow so a tall textarea never briefly shrinks
     // to its default rows and clamps the editor's current scroll position.
     const measure = input.cloneNode(false);
@@ -439,9 +438,9 @@
     measure.value = input.value;
     const inset = measure.offsetHeight - measure.clientHeight;
     input.style.height = Math.ceil(measure.scrollHeight + inset) + 'px';
-    if (caret) {
+    if (caretOffset !== null) {
       measure.rows = 1;
-      measure.value = input.value.slice(0, input.selectionEnd) + '\u200b';
+      measure.value = input.value.slice(0, caretOffset) + '\u200b';
       const caretBottom = input.getBoundingClientRect().top + measure.scrollHeight + inset;
       const bounds = body.getBoundingClientRect();
       const bottom = Math.min(bounds.bottom, footer.getBoundingClientRect().top || bounds.bottom);
@@ -468,7 +467,12 @@
     input.placeholder = placeholder;
     input.setAttribute('aria-label', label);
     input.addEventListener('input', () => {
-      resizeInput(input, true);
+      if (body.contains(input)) {
+        caretAnchor = { input, offset: input.selectionEnd };
+        resizeInput(input, caretAnchor.offset);
+      } else {
+        resizeInput(input);
+      }
       onInput(input.value);
       persistDraft();
     });
@@ -924,8 +928,16 @@
     event.stopImmediatePropagation();
   }, true);
 
+  function measureFooter() {
+    const height = footer.getBoundingClientRect().height;
+    // Keep the last visible height while the keyboard hides the footer. CSS
+    // restores that reserve in the same layout that brings back the footer.
+    if (height) screen.style.setProperty('--blueprint-footer-height', height + 'px');
+  }
+
   new ResizeObserver(() => {
-    screen.style.setProperty('--blueprint-footer-height', footer.getBoundingClientRect().height + 'px');
+    measureFooter();
+    if (caretSettle) queueCaretReveal(caretAnchor);
   }).observe(footer);
 
   function renderEditor(back) {
@@ -1528,9 +1540,28 @@
     }
   }, true);
 
-  let frame = 0;
+  let caretFrame = 0;
+  let caretSettle = 0;
+  let caretAnchor;
   let normalHeight = 0;
   let viewportWidth = 0;
+  function queueCaretReveal(anchor) {
+    cancelAnimationFrame(caretFrame);
+    if (!anchor) return;
+    caretFrame = requestAnimationFrame(() => {
+      if (screen.classList.contains('active') && body.contains(anchor.input) &&
+        !dialog.open && !reader.open && !archive.open) {
+        resizeInput(anchor.input, anchor.offset);
+      }
+    });
+  }
+
+  function stopCaretSettle() {
+    clearTimeout(caretSettle);
+    caretSettle = 0;
+    cancelAnimationFrame(caretFrame);
+  }
+
   // A keyboard can resize and pan the visual viewport independently of the fixed layout.
   function fitViewport() {
     const viewport = window.visualViewport;
@@ -1543,26 +1574,51 @@
     const focused = document.activeElement;
     const editing = screen.contains(focused) &&
       focused.matches('textarea:not([readonly]), input:not([type="checkbox"]), select');
-    const keyboard = normalHeight - viewport.height > 90 && (editing || screen.classList.contains('has-keyboard'));
+    const wasKeyboard = screen.classList.contains('has-keyboard');
+    const keyboard = normalHeight - viewport.height > 90 && (editing || wasKeyboard);
     screen.style.setProperty('--blueprint-top', viewport.offsetTop + 'px');
     screen.style.setProperty('--blueprint-height', viewport.height + 'px');
     screen.classList.toggle('has-keyboard', keyboard);
     if (editing) screen.dataset.keyboardFocus = body.contains(focused) ? 'body' : focused.closest('#blueprint-status-memo') ? 'memo' : 'status';
 
-    cancelAnimationFrame(frame);
-    if (keyboard && editing && body.contains(document.activeElement)) {
-      frame = requestAnimationFrame(() => {
-        if (document.activeElement === focused) {
-          if (focused.matches('textarea')) resizeInput(focused, true);
-          else revealInBody(focused);
-        }
-      });
+    if (keyboard !== wasKeyboard && !keyboard) measureFooter();
+    if (!keyboard && (wasKeyboard || caretSettle)) {
+      // The keyboard can blur the field before resizing, or resize first while
+      // the field still has focus. Keep the last input location through both.
+      clearTimeout(caretSettle);
+      caretSettle = setTimeout(() => { caretSettle = 0; }, 180);
+      queueCaretReveal(caretAnchor);
+    } else if (keyboard && editing && body.contains(focused)) {
+      if (focused.matches('textarea')) {
+        queueCaretReveal({ input: focused, offset: focused.selectionEnd });
+      } else {
+        cancelAnimationFrame(caretFrame);
+        caretFrame = requestAnimationFrame(() => {
+          if (document.activeElement === focused) revealInBody(focused);
+        });
+      }
     }
   }
 
   window.visualViewport?.addEventListener('resize', fitViewport);
   window.visualViewport?.addEventListener('scroll', fitViewport);
-  screen.addEventListener('focusin', fitViewport);
+  window.addEventListener('resize', fitViewport);
+  screen.addEventListener('focusin', event => {
+    if (body.contains(event.target) && event.target.matches('textarea:not([readonly])')) {
+      stopCaretSettle();
+      caretAnchor = { input: event.target, offset: event.target.selectionEnd };
+    }
+    fitViewport();
+  });
+  body.addEventListener('focusout', event => {
+    if (caretAnchor?.input === event.target && !screen.classList.contains('has-keyboard')) {
+      queueCaretReveal(caretAnchor);
+    }
+  });
+  body.addEventListener('touchmove', () => {
+    if (caretSettle) stopCaretSettle();
+  }, { passive: true });
+  body.addEventListener('wheel', stopCaretSettle, { passive: true });
 
   document.getElementById('btn-story-blueprint').addEventListener('click', () => {
     viewportMeta.content = defaultViewport + ', viewport-fit=cover';

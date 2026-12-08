@@ -8,6 +8,7 @@
   --blueprint-accent-light: #e2f5f1;
   --blueprint-gutter: 12px;
   --blueprint-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --blueprint-footer-space: var(--blueprint-footer-height, 0px);
   top: var(--blueprint-top, 0px);
   bottom: auto;
   height: var(--blueprint-height, 100%);
@@ -339,6 +340,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   background: transparent;
 }
 .blueprint-status-grip::before { content: ''; width: 34px; height: 4px; border-radius: 4px; background: #aebbc4; }
+#screen-story-blueprint.has-keyboard { --blueprint-footer-space: 0px; }
 #screen-story-blueprint.has-keyboard #blueprint-footer,
 #screen-story-blueprint.has-keyboard[data-keyboard-focus="body"] #blueprint-status,
 #screen-story-blueprint.has-keyboard[data-keyboard-focus="memo"] #blueprint-status-main { display: none; }
@@ -693,10 +695,10 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 }
 #screen-story-blueprint[data-page="editor"] #blueprint-footer > * { pointer-events: auto; }
 #screen-story-blueprint[data-page="editor"] #blueprint-view {
-  padding-bottom: calc(1rem + var(--blueprint-footer-height, 0px));
+  padding-bottom: calc(1rem + var(--blueprint-footer-space));
 }
 #screen-story-blueprint[data-page="editor"] #blueprint-body {
-  scroll-padding-bottom: calc(8px + var(--blueprint-footer-height, 0px));
+  scroll-padding-bottom: calc(8px + var(--blueprint-footer-space));
 }
 #blueprint-footer .blueprint-step-strip {
   margin-inline: 5px;
@@ -880,7 +882,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 #screen-story-blueprint #blueprint-status progress::-moz-progress-bar { background: #bcecff; border-radius: 10px; }
 #screen-story-blueprint[data-page="editor"] #blueprint-notice {
   position: absolute;
-  inset: auto 12px calc(5px + var(--blueprint-footer-height, 0px));
+  inset: auto 12px calc(5px + var(--blueprint-footer-space));
   z-index: 5;
   border-radius: 6px;
   pointer-events: none;
