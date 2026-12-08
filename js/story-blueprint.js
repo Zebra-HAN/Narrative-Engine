@@ -545,6 +545,7 @@
       });
       const label = field(phase.title, count);
       label.append(range);
+      label.dataset.stage = phase.id;
       label.style.setProperty('--stage-color', phase.color);
       inputs.append(label);
       return { count, range, label };
@@ -825,12 +826,12 @@
     };
   }
 
-  function renderStatus(title, totalLabel, progressLabel, meter, allocationUI) {
+  function renderStatus(title, count, meter, totalLabel, allocationUI) {
     const main = element('div', undefined, 'blueprint-status-panel');
     main.id = 'blueprint-status-main';
     const inner = element('div', undefined, 'blueprint-status-inner');
     const meterRow = element('div', undefined, 'blueprint-meter-row');
-    meterRow.append(totalLabel, meter, progressLabel);
+    meterRow.append(count, meter, totalLabel);
     inner.append(meterRow, allocationUI.panel);
     main.append(inner);
 
@@ -968,25 +969,28 @@
       persistDraft();
     });
     const totalLabel = element('p', undefined, 'blueprint-total');
-    const progressLabel = element('p', undefined, 'blueprint-progress-label');
-    const percent = element('span');
-    const count = element('span', undefined, 'blueprint-progress-count');
-    progressLabel.append(percent, ' ', count);
-    const meter = element('progress');
-    meter.max = 100;
+    const totalPages = element('span');
+    totalLabel.append(element('span', '총 ', 'blueprint-total-prefix'), totalPages);
+    const count = element('p', undefined, 'blueprint-progress-count');
+    const meter = element('div', undefined, 'blueprint-meter');
+    const percent = element('span', undefined, 'blueprint-percent');
+    percent.setAttribute('aria-hidden', 'true');
+    meter.append(element('span', undefined, 'blueprint-meter-track'), percent);
+    meter.setAttribute('role', 'progressbar');
     meter.setAttribute('aria-label', '진행률');
     const allocationUI = renderAllocation(updateProgress);
     function updateProgress() {
       const result = progress(draft, mode);
       const distribution = allocation(draft);
-      totalLabel.textContent = '총 ' + distribution.total + 'p';
+      totalPages.textContent = distribution.total + 'p';
       percent.textContent = result.percent + '%';
-      count.textContent = `(${result.completed}/${result.total})`;
-      meter.value = result.percent;
+      count.textContent = `${result.completed}/${result.total}`;
+      meter.setAttribute('aria-valuenow', result.percent);
+      meter.style.setProperty('--blueprint-meter-position', percent.textContent);
       allocationUI.update(distribution);
     }
 
-    renderStatus(title, totalLabel, progressLabel, meter, allocationUI);
+    renderStatus(title, count, meter, totalLabel, allocationUI);
     steps().forEach((step, index) => {
       if (expanded || index === activeStep) view.append(renderStep(step, updateProgress));
     });

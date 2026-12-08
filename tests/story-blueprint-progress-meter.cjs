@@ -1,0 +1,110 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  try {
+    for (const width of [320, 393]) {
+      const page = await browser.newPage({ viewport: { width, height: 852 }, isMobile: true, hasTouch: true,
+        serviceWorkers: 'block', reducedMotion: 'reduce' });
+      await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
+      await page.goto(process.env.PERF_TEST_URL || 'http://127.0.0.1:8000');
+      const screen = page.locator('#screen-story-blueprint');
+      const tap = name => screen.getByRole('button', { name, exact: true }).tap();
+      await page.locator('#btn-story-blueprint').tap();
+      await tap('단편 / 장편');
+      const title = screen.getByRole('textbox', { name: '작품 제목' });
+      assert.equal(await title.evaluate(n => getComputedStyle(n, '::placeholder').color), 'rgb(217, 163, 156)');
+      await title.fill('작성 중');
+      assert.equal(await title.evaluate(n => getComputedStyle(n).color), 'rgb(245, 248, 255)');
+      await title.fill('');
+      await tap('전개');
+      const active = screen.locator('.is-current-stage');
+      const stage = await active.evaluate(node => ({
+        name: node.querySelector('span').textContent,
+        activeWeight: getComputedStyle(node.querySelector('span')).fontWeight,
+        regularWeight: getComputedStyle(node.previousElementSibling.querySelector('span')).fontWeight,
+        inset: getComputedStyle(node.querySelector('input')).boxShadow,
+        rangeColor: getComputedStyle(node.querySelector('small')).color,
+        countColor: getComputedStyle(document.querySelector('.blueprint-progress-count')).color
+      }));
+      assert.equal(stage.name, '전개');
+      assert.equal(stage.activeWeight, '700');
+      assert.equal(stage.regularWeight, '400');
+      assert.match(stage.inset, /rgb\(113, 158, 67\).*rgb\(232, 246, 182\)/);
+      assert.equal(stage.rangeColor, stage.countColor);
+      await tap('전체 펼치기');
+      const fields = screen.locator('.blueprint-edit-item textarea');
+      assert.equal(await fields.count(), 32);
+
+      async function write(count) {
+        await fields.evaluateAll((nodes, count) => {
+          for (const [i, node] of nodes.entries()) {
+            const value = i < count ? '작성' : '';
+            if (node.value === value) continue;
+            node.value = value;
+            node.dispatchEvent(new InputEvent('input', { bubbles: true }));
+          }
+        }, count);
+      }
+
+      async function check(percent, count) {
+        const meter = screen.getByRole('progressbar');
+        assert.equal(await meter.getAttribute('aria-valuenow'), String(percent));
+        assert.equal(await screen.locator('.blueprint-progress-count').textContent(), count);
+        const layout = await meter.evaluate(node => {
+          const [track, pill] = node.children;
+          const box = el => el.getBoundingClientRect().toJSON();
+          const fill = getComputedStyle(track, '::before');
+          return { track: box(track), pill: box(pill), fill: parseFloat(fill.width), gold: fill.backgroundImage,
+            count: box(node.previousElementSibling), total: box(node.nextElementSibling), text: pill.textContent };
+        });
+        assert.equal(layout.text, percent + '%');
+        assert.match(layout.gold, /rgb\(216, 181, 94\)/);
+        assert(Math.abs(layout.fill - layout.track.width * percent / 100) < 1);
+        const expected = Math.max(layout.track.left, Math.min(layout.track.right - layout.pill.width,
+          layout.track.left + layout.fill - layout.pill.width / 2));
+        assert(Math.abs(layout.pill.left - expected) < 1);
+        assert(layout.pill.left >= layout.count.right && layout.pill.right <= layout.total.left);
+      }
+
+      await check(0, '0/32');
+      const omissions = screen.locator('.blueprint-skip');
+      await omissions.nth(30).evaluate(button => button.click());
+      await omissions.nth(31).evaluate(button => button.click());
+      await write(3);
+      await check(10, '3/30');
+      await omissions.nth(30).evaluate(button => button.click());
+      await omissions.nth(31).evaluate(button => button.click());
+      for (const [count, percent] of [[8, 25], [16, 50], [24, 75], [32, 100], [8, 25]]) {
+        await write(count);
+        await check(percent, count + '/32');
+      }
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      const meter = screen.getByRole('progressbar');
+      await meter.evaluate(node => getComputedStyle(node).transitionDuration);
+      for (const [count, from, to] of [[24, 25, 75], [8, 75, 25]]) {
+        await write(count);
+        const intermediate = await meter.evaluate(node => {
+          const animation = node.getAnimations().find(item => item.transitionProperty === '--blueprint-meter-position');
+          if (!animation) throw new Error('Progress transition did not start');
+          animation.pause();
+          animation.currentTime = 120;
+          const [track, pill] = node.children;
+          const trackRect = track.getBoundingClientRect();
+          const pillRect = pill.getBoundingClientRect();
+          const fill = parseFloat(getComputedStyle(track, '::before').width);
+          animation.finish();
+          return { progress: fill / trackRect.width * 100, alignment: pillRect.left + pillRect.width / 2 - trackRect.left - fill };
+        });
+        assert(intermediate.progress > Math.min(from, to) && intermediate.progress < Math.max(from, to));
+        assert(Math.abs(intermediate.alignment) < 1);
+        await check(to, count + '/32');
+      }
+      await page.close();
+    }
+    console.log('PASS: 0%, 10%, 25%, 50%, 75%, 100% and reverse progress on mobile widths 320 and 393.');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

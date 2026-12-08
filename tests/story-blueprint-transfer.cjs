@@ -102,7 +102,8 @@ const { chromium } = require('playwright');
     await b.tap('이어서 작성');
     assert.equal(await b.field('핵심 발상').inputValue(), latest);
     assert.equal(await b.screen.locator('#blueprint-change-mode').textContent(), '핵심 설계');
-    assert.equal(await b.screen.locator('.blueprint-progress-label').textContent(), '4% (1/24)');
+    assert.equal(await b.screen.getByRole('progressbar').getAttribute('aria-valuenow'), '4');
+    assert.equal(await b.screen.locator('.blueprint-progress-count').textContent(), '1/24');
     assert.equal(await target.evaluate(() => window.injected), undefined);
     await target.evaluate(() => {
       window.recopied = '';

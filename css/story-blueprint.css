@@ -7,6 +7,7 @@
   --blueprint-accent: #087f72;
   --blueprint-accent-light: #e2f5f1;
   --blueprint-gutter: 12px;
+  --blueprint-status-muted: #d7e7fd9e;
   --blueprint-reference-surface: #f3f7fc;
   --blueprint-reference-border: #cad9eb;
   --blueprint-reference-ink: #244869;
@@ -202,23 +203,64 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   font-size: 1.05rem;
   font-weight: 700;
 }
-#screen-story-blueprint #blueprint-work-title::placeholder { color: #64737c; }
 .blueprint-meter-row {
   display: grid;
-  grid-template-columns: minmax(max-content, 1fr) minmax(0, 5fr) minmax(max-content, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
-  gap: 5px;
-  padding: 0 2px 5px;
+  gap: 8px;
+  padding: 0 5px 5px;
   color: var(--blueprint-muted);
   font-size: .73rem;
 }
-.blueprint-total { font-weight: 700; }
-.blueprint-progress-label { text-align: end; }
-#screen-story-blueprint progress {
-  width: 100%;
-  min-width: 0;
+@property --blueprint-meter-position {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+.blueprint-total { white-space: nowrap; }
+.blueprint-total-prefix { font-size: .88em; }
+.blueprint-progress-count { font-size: .88em; color: var(--blueprint-status-muted); }
+.blueprint-meter {
+  --blueprint-pill-width: 38px;
+  --blueprint-meter-gold: linear-gradient(#f7dfa0, #d8b55e 53%, #a98335);
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 18px;
+  transition: --blueprint-meter-position .24s ease;
+}
+.blueprint-meter-track {
   height: 6px;
-  accent-color: var(--blueprint-accent);
+  overflow: hidden;
+  border-radius: 10px;
+  background: #435e79;
+}
+.blueprint-meter-track::before {
+  content: '';
+  display: block;
+  width: var(--blueprint-meter-position);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--blueprint-meter-gold);
+}
+.blueprint-percent {
+  position: absolute;
+  left: clamp(0px, calc(var(--blueprint-meter-position) - var(--blueprint-pill-width) / 2),
+    calc(100% - var(--blueprint-pill-width)));
+  box-sizing: border-box;
+  width: var(--blueprint-pill-width);
+  text-align: center;
+  border: 1px solid #eed18d;
+  border-radius: 999px;
+  background: var(--blueprint-meter-gold);
+  box-shadow: inset 0 1px #fff1c7, 0 1px 3px #09152666;
+  color: #382709;
+  font-size: .64rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .blueprint-meter { transition: none; }
 }
 .blueprint-page-inputs {
   --page-column-min: min(35px, 13%);
@@ -271,13 +313,21 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   background-color: color-mix(in srgb, var(--stage-color) var(--stage-tint, 0%), #eef1f3);
   background-image: linear-gradient(90deg, var(--stage-color) var(--fill, 0%), transparent var(--fill, 0%));
 }
+#blueprint-status .blueprint-page-inputs.has-stage-tint label > span { font-weight: 400; }
 #blueprint-status .blueprint-page-inputs .is-current-stage > span {
   color: var(--stage-color);
   font-weight: 700;
 }
 #screen-story-blueprint .blueprint-page-inputs .is-current-stage input {
-  box-shadow: inset 0 0 0 2px var(--stage-color), inset 0 0 0 3px #203657;
+  box-shadow: inset 0 0 0 1.5px var(--stage-rim), inset 0 0 0 3px var(--stage-highlight);
 }
+.blueprint-page-inputs [data-stage="introduction"] { --stage-rim: #487fb4; --stage-highlight: #c7e5ff; }
+.blueprint-page-inputs [data-stage="incident"] { --stage-rim: #389d88; --stage-highlight: #c2f4e5; }
+.blueprint-page-inputs [data-stage="development"] { --stage-rim: #719e43; --stage-highlight: #e8f6b6; }
+.blueprint-page-inputs [data-stage="turn"] { --stage-rim: #b29a40; --stage-highlight: #fff0b5; }
+.blueprint-page-inputs [data-stage="crisis"] { --stage-rim: #bc6552; --stage-highlight: #ffd4c7; }
+.blueprint-page-inputs [data-stage="climax"] { --stage-rim: #8561a1; --stage-highlight: #ead5fa; }
+.blueprint-page-inputs [data-stage="ending"] { --stage-rim: #626fa8; --stage-highlight: #d6dfff; }
 #screen-story-blueprint .blueprint-page-inputs input::-webkit-inner-spin-button,
 #screen-story-blueprint .blueprint-page-inputs input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 
@@ -615,7 +665,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   border-color: #c7d6e9;
   border-radius: 9px;
 }
-#screen-story-blueprint #blueprint-work-title::placeholder { color: #eff5ff; }
+#screen-story-blueprint #blueprint-work-title::placeholder { color: #d9a39c; opacity: 1; }
 #screen-story-blueprint .blueprint-title-field svg {
   position: absolute;
   inset: 50% 9px auto auto;
@@ -624,11 +674,9 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   transform: translateY(-50%);
   pointer-events: none;
 }
-#blueprint-status :is(.blueprint-meter-row, .blueprint-page-inputs small) { color: #e3edfb; }
+#blueprint-status .blueprint-meter-row { color: #e3edfb; }
+#blueprint-status .blueprint-page-inputs small { color: var(--blueprint-status-muted); }
 #screen-story-blueprint #blueprint-status .blueprint-page-inputs input { color: #182737; }
-#screen-story-blueprint #blueprint-status progress { accent-color: #74b4f2; }
-#screen-story-blueprint #blueprint-status progress::-webkit-progress-bar { background: #8294ae; border-radius: 10px; }
-#screen-story-blueprint #blueprint-status progress::-webkit-progress-value { background: #bcecff; border-radius: 10px; }
 #blueprint-status .blueprint-status-grip::before { background: #eef4fc; }
 #screen-story-blueprint #blueprint-status-memo textarea { color: #172b45; }
 
@@ -802,9 +850,6 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   transition: none;
 }
 #blueprint-status #blueprint-status-main { transition: none; }
-#blueprint-status .blueprint-meter-row progress { translate: 0 2px; }
-.blueprint-progress-label { white-space: nowrap; }
-.blueprint-progress-count { margin-inline-start: .3em; font-size: .88em; color: #d7e7fd9e; }
 #blueprint-status .blueprint-status-grip::before { background: #dce8f4a8; }
 #screen-story-blueprint #blueprint-status .blueprint-status-tools {
   grid-template-columns: 1fr auto 1fr;
@@ -820,7 +865,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 }
 #blueprint-status .blueprint-status-tools > button:first-child { justify-self: start; min-width: 38px; }
 #blueprint-status .blueprint-status-tools > button:last-child { justify-self: end; min-width: 38px; }
-#screen-story-blueprint #blueprint-change-mode { font-size: 60%; }
+#screen-story-blueprint #blueprint-change-mode { font-size: 68%; }
 
 #screen-story-blueprint .blueprint-edit-item { gap: 5px; }
 .blueprint-item-art {
@@ -912,14 +957,6 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   background-image: var(--blueprint-chevron), linear-gradient(155deg, #316faa, #142f54);
   border-color: #8ab4df;
 }
-#screen-story-blueprint #blueprint-status progress {
-  appearance: none;
-  -webkit-appearance: none;
-  background: #435e79;
-  border-radius: 10px;
-}
-#screen-story-blueprint #blueprint-status progress::-webkit-progress-bar { background: #435e79; }
-#screen-story-blueprint #blueprint-status progress::-moz-progress-bar { background: #bcecff; border-radius: 10px; }
 #screen-story-blueprint[data-page="editor"] #blueprint-notice {
   position: absolute;
   inset: auto 12px calc(5px + var(--blueprint-footer-space));

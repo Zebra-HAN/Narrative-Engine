@@ -47,7 +47,8 @@ const { chromium } = require('playwright');
     assert.equal(await input('작품 제목').inputValue(), '');
     const stepNav = screen.getByRole('navigation', { name: '단계별 이동' });
     assert.equal(await footer.getByRole('navigation').count(), 1);
-    assert(await screen.getByText('0% (0/32)', { exact: true }).isVisible());
+    assert.equal(await screen.getByRole('progressbar').getAttribute('aria-valuenow'), '0');
+    assert(await screen.getByText('0/32', { exact: true }).isVisible());
     const targets = await footer.locator('.blueprint-management button').evaluateAll(buttons =>
       buttons.map(button => button.getBoundingClientRect().height)
     );
@@ -91,7 +92,7 @@ const { chromium } = require('playwright');
     const memoBox = await button('메모').boundingBox();
     assert(modeBox.x < memoBox.x);
     assert(await mode.evaluate(node => Math.abs(parseFloat(getComputedStyle(node).fontSize)
-      / parseFloat(getComputedStyle(node.parentElement).fontSize) - .6) < .01));
+      / parseFloat(getComputedStyle(node.parentElement).fontSize) - .68) < .01));
     await mode.tap();
     await screen.getByRole('dialog').getByRole('button', { name: '핵심 설계', exact: true }).tap();
     assert.equal(await mode.textContent(), '핵심 설계');
