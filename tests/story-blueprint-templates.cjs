@@ -44,7 +44,6 @@ const { chromium } = require('playwright');
     await tap('저장 메뉴');
     await tap('저장');
     await tap('보관함 저장');
-    await confirm('예');
     await back();
 
     await tap('초단편');
@@ -83,7 +82,6 @@ const { chromium } = require('playwright');
     const saveMenu = async () => { await tap('저장 메뉴'); await tap('저장'); };
     await saveMenu();
     await tap('보관함 저장');
-    await confirm('예');
     await page.evaluate(() => {
       window.copiedBlueprint = undefined;
       Object.defineProperty(navigator, 'clipboard', { value: {
@@ -93,7 +91,7 @@ const { chromium } = require('playwright');
     await saveMenu();
     const choices = screen.getByRole('dialog');
     assert.deepEqual(await choices.getByRole('button').allTextContents(),
-      ['보관함 저장', '마크다운 복사', '다른 기기에 저장', '닫기']);
+      ['마크다운 복사', '다른 기기에 저장', '보관함 저장', '닫기']);
     assert.equal(await choices.locator('.blueprint-save-tiles button svg').count(), 3);
     const colors = await choices.locator('.blueprint-save-tiles button').evaluateAll(nodes =>
       nodes.map(node => getComputedStyle(node).backgroundImage));
@@ -124,12 +122,10 @@ const { chromium } = require('playwright');
     const copy = records.filter({ hasText: '초단편 독립 저장 (복제)' });
     assert.equal(await records.count(), 2);
     await copy.getByRole('button', { name: '삭제', exact: true }).tap();
-    await confirm('삭제');
+    await screen.locator('#blueprint-dialog').getByRole('button', { name: '삭제', exact: true }).tap();
     assert.equal(await records.count(), 1);
     await tap('이어서 작성');
     assert.equal(await field('핵심 발상').inputValue(), authored);
-    await back();
-    await back();
     await back();
 
     await tap('단편 / 장편');

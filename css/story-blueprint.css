@@ -105,15 +105,26 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   min-height: 100%;
   place-items: center;
 }
-#blueprint-notice:empty { display: none; }
-#blueprint-notice {
-  flex: none;
-  padding: .35rem var(--blueprint-gutter);
-  background: var(--blueprint-accent-light);
-  color: #075b53;
+#blueprint-notice:empty, .blueprint-toast:empty { display: none; }
+#screen-story-blueprint :is(#blueprint-notice, .blueprint-toast, .blueprint-reader-notice):not(:empty) {
+  padding: .55rem .75rem;
+  background: #172b43;
+  color: #f8fbff;
+  border: 1px solid #5e748d;
+  border-radius: 9px;
+  box-shadow: 0 4px 14px #0e203d40;
   font-size: .77rem;
+  line-height: 1.45;
+  animation: blueprint-toast-in .16s ease-out;
+  transition: opacity .7s ease;
 }
-#blueprint-notice.is-error { background: #ffefed; color: #96372f; }
+#screen-story-blueprint :is(#blueprint-notice, .blueprint-toast, .blueprint-reader-notice).is-error { background: #552a2d; }
+#screen-story-blueprint :is(#blueprint-notice, .blueprint-toast, .blueprint-reader-notice).is-fading { opacity: 0; }
+@keyframes blueprint-toast-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) {
+  #screen-story-blueprint :is(#blueprint-notice, .blueprint-toast, .blueprint-reader-notice):not(:empty) { animation: none; transition: none; }
+}
+
 .blueprint-row {
   display: flex;
   flex-wrap: wrap;
@@ -418,8 +429,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
 .blueprint-hints { color: var(--blueprint-muted); font-size: .7rem; }
 .blueprint-hints strong { display: block; font-weight: 700; }
 .blueprint-edit-item { gap: .32rem; }
-.blueprint-item.is-omitted :is(h4, .blueprint-question, .blueprint-hints) { color: #69767d; }
-#screen-story-blueprint .blueprint-item.is-omitted textarea { color: #63717a; background: #f0f2f3; opacity: 1; }
+
 .blueprint-omit { display: inline-flex; align-items: center; gap: .35rem; color: var(--blueprint-muted); font-size: .75rem; }
 .blueprint-review-item {
   display: grid;
@@ -561,7 +571,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 #screen-story-blueprint #blueprint-status .blueprint-page-inputs input { color: #182737; }
 #screen-story-blueprint #blueprint-status progress { accent-color: #74b4f2; }
 #screen-story-blueprint #blueprint-status progress::-webkit-progress-bar { background: #8294ae; border-radius: 10px; }
-#screen-story-blueprint #blueprint-status progress::-webkit-progress-value { background: #85c3fb; border-radius: 10px; }
+#screen-story-blueprint #blueprint-status progress::-webkit-progress-value { background: #bcecff; border-radius: 10px; }
 #blueprint-status .blueprint-status-grip::before { background: #eef4fc; }
 #screen-story-blueprint #blueprint-status-memo textarea { color: #172b45; }
 
@@ -599,7 +609,16 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 #screen-story-blueprint .blueprint-item-controls .blueprint-skip { background: #e9eff6; color: #4c5d75; }
 #screen-story-blueprint .blueprint-item-controls .blueprint-skip[aria-pressed="true"] { background: #d8e1ee; color: #283c59; }
 #screen-story-blueprint .blueprint-edit-item.is-omitted :is(h4, .blueprint-question) { color: #666f7c; }
-#screen-story-blueprint .blueprint-edit-item.is-omitted textarea { background: #eef2f6; }
+#screen-story-blueprint .blueprint-edit-item.is-omitted {
+  background: #edf0f3;
+  border-color: #b8c2cd;
+  box-shadow: none;
+}
+.blueprint-edit-item.is-omitted .blueprint-item-art { filter: grayscale(.8); opacity: .65; }
+#screen-story-blueprint .blueprint-edit-item.is-omitted .blueprint-skip {
+  color: #f7f9fd;
+  background: #546477;
+}
 
 #screen-story-blueprint #blueprint-footer > .blueprint-management {
   grid-template-columns: .66fr repeat(4, minmax(0, 1fr));
@@ -718,6 +737,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 }
 #blueprint-status-main, .blueprint-status-tools { touch-action: none; }
 #blueprint-status-main { overflow: hidden; }
+#blueprint-status-main.is-folded:not(.is-dragging) > .blueprint-status-inner { visibility: hidden; }
 #blueprint-status-main.is-dragging {
   overflow: hidden;
   grid-template-rows: 1fr;
@@ -838,11 +858,11 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 #screen-story-blueprint #blueprint-status progress {
   appearance: none;
   -webkit-appearance: none;
-  background: #e2eaf5;
+  background: #435e79;
   border-radius: 10px;
 }
-#screen-story-blueprint #blueprint-status progress::-webkit-progress-bar { background: #e2eaf5; }
-#screen-story-blueprint #blueprint-status progress::-moz-progress-bar { background: #85c3fb; border-radius: 10px; }
+#screen-story-blueprint #blueprint-status progress::-webkit-progress-bar { background: #435e79; }
+#screen-story-blueprint #blueprint-status progress::-moz-progress-bar { background: #bcecff; border-radius: 10px; }
 #screen-story-blueprint[data-page="editor"] #blueprint-notice {
   position: absolute;
   inset: auto 12px calc(5px + var(--blueprint-footer-height, 0px));
@@ -851,9 +871,6 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   pointer-events: none;
 }
 .blueprint-reader-notice:empty { display: none; }
-.blueprint-reader-notice { color: #244869; transition: opacity .7s ease; }
-.blueprint-reader-notice.is-fading { opacity: 0; }
-.blueprint-reader-notice.is-error { color: #96372f; }
 #blueprint-reader-dialog > .blueprint-row:first-child {
   position: sticky;
   top: -11px;
@@ -934,17 +951,17 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   font-size: .76rem;
   font-weight: 600;
 }
-#screen-story-blueprint #blueprint-dialog .blueprint-save-tiles button:first-child {
+#screen-story-blueprint #blueprint-dialog .blueprint-save-tiles button:last-child {
   color: #704613;
   border-color: #e4bf83;
   background: linear-gradient(155deg, #fff8e5, #f4ddb7);
 }
-#screen-story-blueprint #blueprint-dialog .blueprint-save-tiles button:nth-child(2) {
+#screen-story-blueprint #blueprint-dialog .blueprint-save-tiles button:first-child {
   color: #245481;
   border-color: #aecae7;
   background: linear-gradient(155deg, #f1f8ff, #d8e9fb);
 }
-#screen-story-blueprint #blueprint-dialog .blueprint-save-tiles button:last-child {
+#screen-story-blueprint #blueprint-dialog .blueprint-save-tiles button:nth-child(2) {
   color: #195c54;
   border-color: #9bcfc5;
   background: linear-gradient(155deg, #edfcf8, #d1eee7);
@@ -955,6 +972,27 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   border-color: #a58d6790;
   background: linear-gradient(155deg, #2a4b62, #19354b);
 }
-#screen-story-blueprint #blueprint-reader-dialog .blueprint-reader-notice { color: var(--hotel-glint); }
-#screen-story-blueprint #blueprint-reader-dialog .blueprint-reader-notice.is-error { color: #ffd4c8; }
 #screen-story-blueprint #blueprint-reader-dialog :focus-visible { outline-color: #ead3a0; }
+
+#blueprint-archive-dialog {
+  width: min(100% - 24px, 500px);
+  max-height: 88%;
+  margin: auto;
+  padding: 13px;
+  border: 1px solid var(--blueprint-border);
+  border-radius: 16px;
+  background: var(--blueprint-surface);
+  color: var(--blueprint-text);
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#blueprint-archive-dialog[open], .blueprint-archive-list { display: grid; gap: .5rem; }
+#blueprint-archive-dialog::backdrop { background: #182b4966; }
+#blueprint-archive-dialog .blueprint-archive-tools {
+  position: sticky;
+  top: -13px;
+  z-index: 1;
+  padding-block: 4px;
+  background: var(--blueprint-surface);
+}
+.blueprint-archive-tools h2 { margin-inline-end: auto; }

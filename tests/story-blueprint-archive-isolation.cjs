@@ -30,9 +30,16 @@ const { chromium } = require('playwright');
     await unchanged([], () => field('핵심 발상').fill('저장하지 않은 내용'));
     await unchanged([], async () => { await tap('도입'); await tap('사전 설계'); });
     await unchanged([], async () => {
-      await archive();
-      await screen.getByText('저장된 설계도가 없습니다.').waitFor();
-      await back();
+      await screen.locator('#blueprint-body').evaluate(node => { node.scrollTop = 65; window.editorBeforeArchive = node.firstElementChild; });
+      const before = await screen.locator('#blueprint-body').evaluate(node => node.scrollTop);
+      for (let count = 0; count < 3; count++) {
+        await archive();
+        await screen.getByText('저장된 설계도가 없습니다.').waitFor();
+        await tap('닫기');
+        assert(await screen.locator('#blueprint-body').evaluate((node, scroll) =>
+          node.firstElementChild === window.editorBeforeArchive && node.scrollTop === scroll, before));
+        assert.equal(await field('핵심 발상').inputValue(), '저장하지 않은 내용');
+      }
     });
     await unchanged([], async () => { await saveOptions(); await tap('닫기'); });
     await unchanged([], async () => { await saveOptions(); await tap('마크다운 복사'); });
@@ -46,10 +53,10 @@ const { chromium } = require('playwright');
     });
     await unchanged([], async () => { await back(); await back(); await page.reload(); await enter(); });
     assert.equal(await field('핵심 발상').inputValue(), '저장하지 않은 내용');
-    await unchanged([], async () => { await saveOptions(); await tap('보관함 저장'); await confirm('아니오'); });
     await saveOptions();
     await tap('보관함 저장');
-    await confirm('예');
+    await saveOptions();
+    await tap('보관함 저장');
     const saved = await snapshot();
     assert.equal(saved.length, 1);
     assert.equal(JSON.parse(saved[0][1]).values.concept, '저장하지 않은 내용');
@@ -58,10 +65,9 @@ const { chromium } = require('playwright');
       await archive();
       await tap('이어서 작성');
       await field('핵심 발상').fill('편집 중인 내용');
-      await back();
-      await back();
-      await back();
-      await back();
+      await archive();
+      await tap('닫기');
+      assert.equal(await field('핵심 발상').inputValue(), '편집 중인 내용');
       await page.reload();
       await enter();
       await archive();
@@ -96,10 +102,19 @@ const { chromium } = require('playwright');
     await unchanged(imported, () => field('작품 제목').fill(editedTitle));
     await saveOptions();
     await tap('보관함 저장');
-    await confirm('예');
     const updated = await snapshot();
     assert.deepEqual(updated.map(([key]) => key), imported.map(([key]) => key));
     assert.equal(updated.filter(([, raw]) => JSON.parse(raw).title === editedTitle).length, 1);
+    await field('작품 제목').fill('보관본 삭제 후에도 남을 초안');
+    await field('핵심 발상').fill('저장하지 않은 내용');
+    await archive();
+    await screen.locator('.blueprint-archive-item').filter({ hasText: editedTitle })
+      .getByRole('button', { name: '삭제', exact: true }).tap();
+    await screen.locator('#blueprint-dialog').getByRole('button', { name: '삭제', exact: true }).tap();
+    await tap('닫기');
+    assert.equal(await field('작품 제목').inputValue(), '보관본 삭제 후에도 남을 초안');
+    assert.equal(await field('핵심 발상').inputValue(), '저장하지 않은 내용');
+    assert.equal((await snapshot()).length, 1);
     console.log('PASS archive isolation: exact records unchanged until explicit save or import, with draft recovery.');
   } finally {
     await browser.close();

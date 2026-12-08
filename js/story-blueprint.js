@@ -10,6 +10,7 @@
   const footer = document.getElementById('blueprint-footer');
   const dialog = document.getElementById('blueprint-dialog');
   const reader = document.getElementById('blueprint-reader-dialog');
+  const archive = document.getElementById('blueprint-archive-dialog');
   const notice = document.getElementById('blueprint-notice');
   const viewportMeta = document.querySelector('meta[name="viewport"]');
   const defaultViewport = viewportMeta.content;
@@ -23,7 +24,7 @@
   let page = 'menu';
   let statusOpen = true;
   let memoOpen = false;
-  let archiveOrigin;
+  const suspendedEditors = [];
   let archiveType;
   let suppressPanelClick = false;
   const openExamples = new Set();
@@ -71,13 +72,14 @@
   function tell(message = '', error = false) {
     clearTimeout(noticeFade);
     clearTimeout(noticeClear);
-    const destination = reader.open ? reader.querySelector('.blueprint-reader-notice') : notice;
+    const destination = archive.open ? archive.querySelector('.blueprint-archive-notice')
+      : reader.open ? reader.querySelector('.blueprint-reader-notice') : notice;
     if (noticeTarget !== destination) noticeTarget.textContent = '';
     noticeTarget = destination;
     destination.classList.remove('is-fading');
     if (message && !error) {
-      noticeFade = setTimeout(() => destination.classList.add('is-fading'), 2000);
-      noticeClear = setTimeout(() => { destination.textContent = ''; }, 2700);
+      noticeFade = setTimeout(() => destination.classList.add('is-fading'), 3000);
+      noticeClear = setTimeout(() => { destination.textContent = ''; }, 3700);
     }
     destination.textContent = message;
     destination.classList.toggle('is-error', error);
@@ -129,16 +131,13 @@
   function persistDraft(message = '') {
     draft.updatedAt = new Date().toISOString();
     if (mode === 'core' || draft.mode !== undefined) draft.mode = mode;
-    if (archiveOrigin?.draftSlot === draftSlot && archiveOrigin.draft.id === draft.id) {
-      Object.assign(archiveOrigin, { draft, mode });
-    }
     const raw = JSON.stringify(draft);
     let previous;
     try {
       previous = localStorage.getItem(draftSlot);
       localStorage.setItem(draftSlot, raw);
       unsavedDrafts.delete(draftSlot);
-      tell(message);
+      if (message || noticeTarget.classList.contains('is-error')) tell(message);
     } catch {
       unsavedDrafts.set(draftSlot, { raw, previous });
       tell('임시 저장하지 못했습니다. 입력 내용은 이 탭에 남아 있습니다. 다시 시도하거나 내보내세요.', true);
@@ -177,9 +176,6 @@
     clearDraft(draftSlot, draft);
     draft = saved;
     draftSlot = archiveSlot(saved);
-    if (archiveOrigin?.draft.id === saved.id) {
-      Object.assign(archiveOrigin, { draft: saved, draftSlot, mode });
-    }
   }
 
   function records() {
@@ -242,7 +238,7 @@
     status.replaceChildren();
     footer.replaceChildren();
 
-    const labels = { menu: '홈', principles: '서사 설계도', archive: '설계도 작성',
+    const labels = { menu: '홈', principles: '서사 설계도',
       editor: editorFrom === 'archive' ? '보관함' : '서사 설계도' };
     const back = button('', () => navigateBack(), 'blueprint-back');
     back.id = 'blueprint-back';
@@ -256,8 +252,6 @@
         menuButton('창작 원리', 'target', () => go('principles'))));
     } else if (page === 'principles') {
       view.append(pageHeading('창작 원리'), ...STORY_BLUEPRINT_PRINCIPLES.map(renderPrinciple));
-    } else if (page === 'archive') {
-      renderArchive();
     } else {
       renderEditor(back);
     }
@@ -329,13 +323,17 @@
   }
 
   function startArchivedEditor(entry) {
+    archive.close();
     const slot = archiveSlot(entry);
     const pending = readDraft(slot);
+    if (entry.id === draft.id && (pending || JSON.stringify(entry) === JSON.stringify(draft))) return;
+    suspendedEditors.push({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, memoOpen,
+      editorFrom, archiveType, scroll: body.scrollTop, examples: [...openExamples] });
     startEditor(pending?.id === entry.id && pending.type === entry.type ? pending : entry, slot, 'archive');
   }
 
   function startEditor(entry, slot, from) {
-    if (from === 'menu') archiveOrigin = null;
+    if (from === 'menu') suspendedEditors.length = 0;
     draft = entry;
     draftSlot = slot;
     activeStep = 0;
@@ -350,17 +348,24 @@
     go('editor');
   }
 
-  function renderArchive() {
+  function renderArchive({ keepPosition = false } = {}) {
+    const scroll = archive.scrollTop;
+    const heading = pageHeading('보관함');
+    heading.id = 'blueprint-archive-title';
+    const announcement = archive.querySelector('.blueprint-archive-notice')
+      ?? element('p', undefined, 'blueprint-archive-notice blueprint-toast');
+    announcement.setAttribute('role', 'status');
+    const list = element('div', undefined, 'blueprint-archive-list');
     const importButton = button('데이터 불러오기', openImport);
     importButton.setAttribute('aria-haspopup', 'dialog');
     importButton.prepend(icon('clipboard'));
-    const tools = row(pageHeading('보관함'), importButton);
+    const tools = row(heading, importButton, button('닫기', () => archive.close()));
     tools.classList.add('blueprint-archive-tools');
-    view.append(tools,
-      element('p', '이 브라우저에 저장됩니다.', 'blueprint-muted'));
+    archive.replaceChildren(tools, announcement, element('p', '이 브라우저에 저장됩니다.', 'blueprint-muted'), list);
+    archive.scrollTop = 0;
     const entries = records();
     if (!entries.length) {
-      view.append(element('p', '저장된 설계도가 없습니다.'));
+      list.append(element('p', '저장된 설계도가 없습니다.'));
       return;
     }
 
@@ -379,12 +384,12 @@
         try {
           const existing = read(key(entry));
           if (!existing || existing.type !== entry.type) {
-            go('archive');
+            renderArchive();
             tell('보관함의 작품이 변경되었습니다. 목록을 확인해 주세요.', true);
             return;
           }
           if (writeArchive({ ...existing, title: titleInput.value }, '작품명을 변경했습니다.')) {
-            go('archive', { keepPosition: true, keepNotice: true });
+            renderArchive({ keepPosition: true });
           }
         } catch {
           tell('보관함에 접근할 수 없습니다. 작품명은 유지됩니다.', true);
@@ -399,21 +404,14 @@
           button('복제', () => {
             const { id, createdAt, updatedAt } = fresh(entry.type);
             const copy = { ...structuredClone(entry), id, createdAt, updatedAt, title: nameOf(entry) + ' (복제)' };
-            if (writeArchive(copy, '설계도를 복제했습니다.')) go('archive', { keepPosition: true, keepNotice: true });
+            if (writeArchive(copy, '설계도를 복제했습니다.')) renderArchive({ keepPosition: true });
           }),
           button('삭제', async () => {
             if (!await confirmAction(`「${nameOf(entry)}」 설계도를 삭제하시겠습니까?`, '삭제')) return;
             try {
               localStorage.removeItem(key(entry));
-              const pending = readDraft(archiveSlot(entry));
-              if (pending) clearDraft(archiveSlot(entry), pending);
-              if (archiveOrigin?.draft.id === entry.id) {
-                archiveOrigin.draftSlot = newSlot(entry.type);
-                archiveOrigin.draft = readDraft(archiveOrigin.draftSlot) ?? fresh(entry.type);
-                archiveOrigin.mode = storedMode(archiveOrigin.draft);
-              }
               tell('설계도를 삭제했습니다.');
-              go('archive', { keepPosition: true, keepNotice: true });
+              renderArchive({ keepPosition: true });
             } catch {
               tell('삭제하지 못했습니다. 다시 시도하세요.', true);
             }
@@ -421,13 +419,37 @@
         ),
         rename
       );
-      view.append(item);
+      list.append(item);
     }
+    if (keepPosition) archive.scrollTop = scroll;
   }
 
-  function resizeInput(input) {
-    input.style.height = 'auto';
-    input.style.height = Math.ceil(input.scrollHeight + input.offsetHeight - input.clientHeight) + 'px';
+  function resizeInput(input, revealCaret = false) {
+    if (!input.offsetWidth) return;
+    const caret = revealCaret && body.contains(input) && document.activeElement === input;
+    // Measure outside the scroll flow so a tall textarea never briefly shrinks
+    // to its default rows and clamps the editor's current scroll position.
+    const measure = input.cloneNode(false);
+    measure.removeAttribute('aria-label');
+    measure.setAttribute('aria-hidden', 'true');
+    measure.tabIndex = -1;
+    measure.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;height:auto;';
+    measure.style.width = getComputedStyle(input).width;
+    input.parentElement.append(measure);
+    measure.value = input.value;
+    const inset = measure.offsetHeight - measure.clientHeight;
+    input.style.height = Math.ceil(measure.scrollHeight + inset) + 'px';
+    if (caret) {
+      measure.rows = 1;
+      measure.value = input.value.slice(0, input.selectionEnd) + '\u200b';
+      const caretBottom = input.getBoundingClientRect().top + measure.scrollHeight + inset;
+      const bounds = body.getBoundingClientRect();
+      const bottom = Math.min(bounds.bottom, footer.getBoundingClientRect().top || bounds.bottom);
+      const lineHeight = parseFloat(getComputedStyle(input).lineHeight) || 20;
+      if (caretBottom > bottom - 8) body.scrollTop += caretBottom - bottom + 8;
+      else if (caretBottom - lineHeight < bounds.top + 8) body.scrollTop += caretBottom - lineHeight - bounds.top - 8;
+    }
+    measure.remove();
   }
 
   const inputObserver = new ResizeObserver(entries => {
@@ -446,7 +468,7 @@
     input.placeholder = placeholder;
     input.setAttribute('aria-label', label);
     input.addEventListener('input', () => {
-      resizeInput(input);
+      resizeInput(input, true);
       onInput(input.value);
       persistDraft();
     });
@@ -638,6 +660,8 @@
     function syncOmission() {
       const omitted = !!draft.omitted[item.id];
       input.disabled = omitted;
+      input.hidden = omitted;
+      if (!omitted) resizeInput(input);
       skip.setAttribute('aria-pressed', omitted);
       skip.title = omitted ? '생략 해제' : '생략';
       skip.replaceChildren(icon(omitted ? 'eye' : 'eyeOff'));
@@ -791,6 +815,7 @@
     memoButton.replaceChildren(icon('memo'));
     const grip = button('', () => {
       statusOpen = !statusOpen;
+      if (!statusOpen) memoOpen = false;
       syncPanels();
     }, 'blueprint-status-grip');
     grip.setAttribute('aria-label', '상태 정보 접기 또는 펼치기');
@@ -823,7 +848,8 @@
     reset.setAttribute('aria-haspopup', 'dialog');
     const titleRow = element('div', undefined, 'blueprint-title-row');
     titleRow.append(titleField, reset);
-    status.append(titleRow, main, tools, memoPanel);
+    inner.prepend(titleRow);
+    status.append(main, tools, memoPanel);
     syncPanels();
     enablePanelDrag(main, inner, syncPanels);
   }
@@ -862,7 +888,10 @@
       suppressPanelClick = true;
       const from = panel.getBoundingClientRect().height;
       const dy = event.clientY - gesture.y;
-      if (!cancelled && Math.abs(dy) >= Math.min(36, gesture.max * .3)) statusOpen = dy > 0;
+      if (!cancelled && Math.abs(dy) >= Math.min(36, gesture.max * .3)) {
+        statusOpen = dy > 0;
+        if (!statusOpen) memoOpen = false;
+      }
       panel.classList.remove('is-dragging');
       panel.style.removeProperty('height');
       syncPanels();
@@ -959,7 +988,7 @@
     examples.setAttribute('aria-expanded', openExamples.has(step.id));
     back.replaceChildren(icon('left'));
     const navigation = renderStepNavigation();
-    const management = row(back, saveMenu, read, expand, examples);
+    const management = row(back, expand, read, saveMenu, examples);
     management.classList.add('blueprint-management');
     footer.append(navigation.shell, management);
     navigation.revealSelected();
@@ -973,24 +1002,23 @@
     return control;
   }
 
-  function openArchive() {
-    if (!archiveOrigin) {
-      archiveType = draft.type;
-      archiveOrigin = { draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, memoOpen,
-        scroll: body.scrollTop, examples: [...openExamples] };
-    }
-    go('archive');
+  function openArchive(type = draft.type) {
+    archiveType = type;
+    renderArchive();
+    archive.showModal();
+    attachSwipeToClose(archive, () => archive.close(), {
+      lockDirection: true, suppressSwipeClick: true, nativeVerticalScroll: true, overlayEl: null
+    });
   }
 
-  function returnFromArchive() {
-    const origin = archiveOrigin;
-    archiveOrigin = null;
-    ({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, memoOpen } = origin);
+  function returnToSuspendedEditor() {
+    const origin = suspendedEditors.pop();
+    ({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, memoOpen, editorFrom } = origin);
     openExamples.clear();
     origin.examples.forEach(id => openExamples.add(id));
-    editorFrom = 'menu';
     go('editor');
     body.scrollTop = origin.scroll;
+    openArchive(origin.archiveType);
   }
 
   function changeMode(value) {
@@ -1082,6 +1110,7 @@
   }
 
   reader.addEventListener('close', () => reader._swipeCleanup?.());
+  archive.addEventListener('close', () => archive._swipeCleanup?.());
 
   function copyText() {
     const { stages, total } = allocation(draft);
@@ -1137,7 +1166,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  for (const popup of [dialog, reader]) {
+  for (const popup of [dialog, reader, archive]) {
     let startedOutside = false;
     function outside(event) {
       const bounds = popup.getBoundingClientRect();
@@ -1182,12 +1211,6 @@
 
   function saveChoices() {
     return [
-      {
-        label: '보관함 저장', image: 'archive',
-        async action() {
-          if (await confirmAction('현재 설계도를 저장하시겠습니까?')) saveToArchive();
-        }
-      },
       { label: '마크다운 복사', image: 'document', action: () => copy(copyText()) },
       {
         label: '다른 기기에 저장', image: 'devices',
@@ -1199,7 +1222,8 @@
           '설계도 데이터가 복사되었습니다. 다른 기기의 보관함에서 불러올 수 있습니다.',
           '복사할 설계도 데이터'
         )
-      }
+      },
+      { label: '보관함 저장', image: 'archive', action: saveToArchive }
     ];
   }
 
@@ -1291,10 +1315,8 @@
       return archived?.id === entry.id ? archived : unsaved?.id === entry.id ? unsaved : null;
     };
     const pending = hasPendingDraft();
-    const origin = archiveOrigin;
-    const live = draft.id === entry.id ? draft : origin?.draft.id === entry.id ? origin.draft : null;
-    const liveMode = live === draft ? mode : origin?.mode;
-    const dirty = !!(pending || live && (!stored || liveMode !== storedMode(stored)));
+    const live = [draft, ...suspendedEditors.map(editor => editor.draft)].find(work => work.id === entry.id);
+    const dirty = !!(pending || live && (!stored || JSON.stringify(live) !== JSON.stringify(stored)));
     if (previousRaw === null && !dirty) {
       finishImport(entry, message);
       return;
@@ -1339,17 +1361,25 @@
       message.textContent = '설계도를 저장하지 못했습니다. 저장 공간을 확인하고 다시 시도해 주세요.';
       return;
     }
-    if (archiveOrigin?.draft.id === entry.id) {
-      archiveOrigin.draft = entry;
-      archiveOrigin.draftSlot = archiveSlot(entry);
-      archiveOrigin.mode = storedMode(entry);
-    }
     archiveType = entry.type;
     dialog.close();
-    go('archive', { keepNotice: true });
+    renderArchive();
   }
 
   async function confirmAction(message, destructiveLabel) {
+    if (archive.open) {
+      return new Promise(resolve => {
+        let accepted = false;
+        const heading = pageHeading(message);
+        heading.id = 'blueprint-dialog-title';
+        const cancel = button('취소', () => dialog.close());
+        const confirm = button(destructiveLabel ?? '예', () => { accepted = true; dialog.close(); });
+        dialog.replaceChildren(heading, row(cancel, confirm));
+        dialog.addEventListener('close', () => resolve(accepted), { once: true });
+        dialog.showModal();
+        cancel.focus();
+      });
+    }
     const trigger = document.activeElement;
     const overlay = document.getElementById('app-dialog-overlay');
     const popup = overlay.querySelector('.app-dialog');
@@ -1396,7 +1426,7 @@
       document.getElementById('btn-story-blueprint').focus({ preventScroll: true });
       return;
     }
-    if (page === 'archive') return returnFromArchive();
+    if (page === 'editor' && editorFrom === 'archive') return returnToSuspendedEditor();
     const parent = { principles: 'menu', editor: editorFrom };
     go(parent[page]);
   }
@@ -1421,7 +1451,7 @@
 
   body.addEventListener('touchstart', event => {
     cancelSwipe();
-    if (event.touches.length !== 1 || screen.inert || dialog.open || reader.open) return;
+    if (event.touches.length !== 1 || screen.inert || dialog.open || reader.open || archive.open) return;
     const reviewControl = event.target.closest('.blueprint-review-item');
     if (!reviewControl && event.target.closest('input, select, label, [contenteditable]')) return;
     const field = event.target.closest('textarea');
@@ -1509,7 +1539,10 @@
     cancelAnimationFrame(frame);
     if (keyboard && editing && body.contains(document.activeElement)) {
       frame = requestAnimationFrame(() => {
-        if (body.contains(document.activeElement)) revealInBody(document.activeElement);
+        if (document.activeElement === focused) {
+          if (focused.matches('textarea')) resizeInput(focused, true);
+          else revealInBody(focused);
+        }
       });
     }
   }
