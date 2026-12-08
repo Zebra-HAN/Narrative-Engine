@@ -16,11 +16,14 @@
   const prefix = 'narrative_blueprint_v1:';
   const session = new Map();
   const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
+  const transferDateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'medium' });
   let draft, activeStep, mode, expanded, oneColumn, needsWork, editorFrom;
   let page = 'menu';
   let statusOpen = true;
   let memoOpen = false;
   let archiveOrigin;
+  let archiveType;
+  let modeChangedAt;
   let suppressPanelClick = false;
   const openExamples = new Set();
 
@@ -30,6 +33,9 @@
   const nameOf = entry => entry.title.trim() || '제목 없는 작품';
   const text = (entry, id) => entry.values[id] ?? '';
   const key = entry => prefix + entry.id;
+  const transferFormat = 'narrative-blueprint';
+  const transferVersion = 1;
+  const storedMode = entry => entry.mode === 'core' && entry.type === 'short' ? 'core' : 'full';
 
   function element(tag, content, className) {
     const node = document.createElement(tag);
@@ -102,17 +108,21 @@
     return null;
   }
 
-  function save(entry, message = '') {
-    const updated = { ...entry, updatedAt: new Date().toISOString() };
+  function save(entry, message = '', { preserveUpdatedAt = false } = {}) {
+    const updated = { ...entry, updatedAt: preserveUpdatedAt ? entry.updatedAt : new Date().toISOString() };
+    if (entry === draft && (mode === 'core' || entry.mode !== undefined)) updated.mode = mode;
     try {
       localStorage.setItem(key(entry), JSON.stringify(updated));
       entry.updatedAt = updated.updatedAt;
+      if (updated.mode !== undefined) entry.mode = updated.mode;
       session.delete(key(entry));
       if (archiveOrigin?.draft.id === entry.id) archiveOrigin.draft = entry;
       tell(message);
       return true;
     } catch {
       if (entry === draft) {
+        entry.updatedAt = updated.updatedAt;
+        if (updated.mode !== undefined) entry.mode = updated.mode;
         session.set(key(entry), entry);
         tell('저장하지 못했습니다. 입력 내용은 이 탭에 남아 있습니다. 저장을 다시 시도하거나 Markdown으로 내보내세요.', true);
       } else {
@@ -135,7 +145,7 @@
       tell('보관함을 읽을 수 없습니다. 브라우저의 저장 공간 설정을 확인하세요.', true);
     }
     for (const [storageKey, entry] of session) entries.set(storageKey, entry);
-    return [...entries.values()].filter(entry => entry.type === draft.type)
+    return [...entries.values()].filter(entry => entry.type === archiveType)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
@@ -143,7 +153,7 @@
     return phase.items.filter(item => selectedMode === 'full' || item.core);
   }
 
-  function progress(entry, selectedMode, selectedPhases = phases()) {
+  function progress(entry, selectedMode, selectedPhases = templates[entry.type].phases) {
     const items = selectedPhases
       .filter(phase => entry.pages[phase.id] !== 0)
       .flatMap(phase => visibleItems(phase, selectedMode))
@@ -228,6 +238,7 @@
       clash: 'm13 2-9 12h7l-1 8 10-12h-8z',
       landscape: 'M3 20h18l-6-10-4 5-3-3zm6-13a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
       hook: 'M13 5a2 2 0 1 1 4 0 2 2 0 0 1-4 0zm2 2v9a5 5 0 0 1-10 0v-3m-2 2 2-2 2 2',
+      clipboard: 'M8 4H5v17h14V4h-3M8 3h8v4H8zm1 10h6m-6 4h6',
       pencil: 'm4 16-1 5 5-1L21 7l-4-4zM14 6l4 4',
       right: 'm9 5 7 7-7 7',
       reset: 'M20 7v5h-5m5 0a8 8 0 1 0-2 6',
@@ -265,7 +276,8 @@
     if (from === 'menu') archiveOrigin = null;
     draft = entry;
     activeStep = 0;
-    mode = 'full';
+    mode = storedMode(entry);
+    modeChangedAt = undefined;
     expanded = false;
     oneColumn = false;
     needsWork = false;
@@ -277,7 +289,13 @@
   }
 
   function renderArchive() {
-    view.append(pageHeading('보관함'), element('p', '이 브라우저에 저장됩니다.', 'blueprint-muted'));
+    const importButton = button('데이터 불러오기', openImport);
+    importButton.setAttribute('aria-haspopup', 'dialog');
+    importButton.prepend(icon('clipboard'));
+    const tools = row(pageHeading('보관함'), importButton);
+    tools.classList.add('blueprint-archive-tools');
+    view.append(tools,
+      element('p', '이 브라우저에 저장됩니다.', 'blueprint-muted'));
     const entries = records();
     if (!entries.length) {
       view.append(element('p', '저장된 설계도가 없습니다.'));
@@ -306,7 +324,7 @@
           button('이어서 작성', () => startEditor(entry, 'archive'), 'blueprint-primary'),
           button('작품명 변경', () => { rename.hidden = false; titleInput.focus(); }),
           button('복제', () => {
-            const { id, createdAt, updatedAt } = fresh();
+            const { id, createdAt, updatedAt } = fresh(entry.type);
             const copy = { ...structuredClone(entry), id, createdAt, updatedAt, title: nameOf(entry) + ' (복제)' };
             if (save(copy, '설계도를 복제했습니다.')) go('archive', { keepPosition: true, keepNotice: true });
           }),
@@ -315,7 +333,7 @@
             try {
               localStorage.removeItem(key(entry));
               session.delete(key(entry));
-              if (archiveOrigin?.draft.id === entry.id) archiveOrigin.draft = fresh();
+              if (archiveOrigin?.draft.id === entry.id) archiveOrigin.draft = fresh(entry.type);
               tell('설계도를 삭제했습니다.');
               go('archive', { keepPosition: true, keepNotice: true });
             } catch {
@@ -876,7 +894,8 @@
 
   function openArchive() {
     if (!archiveOrigin) {
-      archiveOrigin = { draft, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, memoOpen,
+      archiveType = draft.type;
+      archiveOrigin = { draft, activeStep, mode, modeChangedAt, expanded, oneColumn, needsWork, statusOpen, memoOpen,
         scroll: body.scrollTop, examples: [...openExamples] };
     }
     go('archive');
@@ -885,7 +904,7 @@
   function returnFromArchive() {
     const origin = archiveOrigin;
     archiveOrigin = null;
-    ({ draft, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, memoOpen } = origin);
+    ({ draft, activeStep, mode, modeChangedAt, expanded, oneColumn, needsWork, statusOpen, memoOpen } = origin);
     openExamples.clear();
     origin.examples.forEach(id => openExamples.add(id));
     editorFrom = 'menu';
@@ -896,6 +915,7 @@
   function changeMode(value) {
     if (mode === value) return;
     mode = value;
+    modeChangedAt = new Date().toISOString();
     go('editor', { keepPosition: true, focusBack: false });
     document.getElementById('blueprint-change-mode').focus({ preventScroll: true });
   }
@@ -921,7 +941,10 @@
       phase.items.forEach(item => {
         const card = button('', () => {
           reader.close();
-          if (!item.core) mode = 'full';
+          if (!item.core && mode !== 'full') {
+            mode = 'full';
+            modeChangedAt = new Date().toISOString();
+          }
           selectStep(index, { itemId: item.id });
         }, 'blueprint-reader-item');
         card.append(element('strong', item.title + (draft.omitted[item.id] ? ' · 생략' : '')),
@@ -969,22 +992,22 @@
     return lines.join('\n');
   }
 
-  async function copy(value) {
+  async function copy(value, success = '클립보드에 복사했습니다.', label = '복사할 Markdown') {
     try {
       await navigator.clipboard.writeText(value);
-      tell('클립보드에 복사했습니다.');
+      tell(success);
     } catch {
       const selection = element('textarea', undefined, 'blueprint-copy-fallback');
       selection.value = value;
       selection.rows = 8;
       selection.readOnly = true;
-      selection.setAttribute('aria-label', '복사할 Markdown');
+      selection.setAttribute('aria-label', label);
       const destination = reader.open ? reader : view;
       destination.querySelector('.blueprint-copy-fallback')?.remove();
       destination.append(selection);
       selection.focus();
       selection.select();
-      tell('자동 복사를 사용할 수 없습니다. 선택된 Markdown을 직접 복사하세요.', true);
+      tell('자동 복사를 사용할 수 없습니다. 선택된 내용을 직접 복사하세요.', true);
     }
   }
 
@@ -1037,6 +1060,17 @@
       { label: 'MD 다운로드', action: download },
       { label: 'AI 검수 요청문 복사', action: () => copy(template().aiRequest + '\n\n' + markdown()) }
     ];
+    if (includeSave) choices.push({
+      label: '설계도 데이터 복사',
+      action: () => copy(
+        JSON.stringify({
+          format: transferFormat, version: transferVersion,
+          data: { ...draft, mode, updatedAt: mode !== storedMode(draft) && modeChangedAt ? modeChangedAt : draft.updatedAt }
+        }),
+        '설계도 데이터가 복사되었습니다. 다른 기기의 보관함에서 불러올 수 있습니다.',
+        '복사할 설계도 데이터'
+      )
+    });
     if (includeSave) choices.unshift({
       label: '저장',
       async action() {
@@ -1044,6 +1078,146 @@
       }
     });
     return choices;
+  }
+
+  function decodeTransfer(value) {
+    if (!value.trim()) throw new Error('설계도 데이터를 붙여넣어 주세요.');
+    let envelope;
+    try {
+      envelope = JSON.parse(value);
+    } catch {
+      throw new Error('설계도 데이터가 아니거나 일부가 손상되었습니다. 전체 데이터를 다시 복사해 주세요.');
+    }
+    if (envelope?.format !== transferFormat) throw new Error('설계도 데이터 형식이 아닙니다.');
+    if (envelope.version !== transferVersion) throw new Error('지원하지 않는 이동 데이터 버전입니다.');
+    const entry = envelope.data;
+    const validType = typeof entry?.type === 'string' && Object.hasOwn(templates, entry.type);
+    if (!validType || entry.version !== templates[entry.type].version) {
+      throw new Error('지원하지 않는 설계도 유형 또는 버전입니다.');
+    }
+    const { id, type, title, version, values, omitted, connections, review, memo, pages, createdAt, updatedAt } = entry;
+    const settings = templates[type];
+    const validMap = (map, validate) => map && Object.getPrototypeOf(map) === Object.prototype &&
+      Object.entries(map).every(([name, value]) =>
+        !Object.hasOwn(Object.prototype, name) && name !== 'prototype' && validate(value));
+    const isText = value => typeof value === 'string';
+    const isDate = value => isText(value) && Number.isFinite(Date.parse(value));
+    const requiredPages = settings.phases.filter(phase => phase.pages).map(phase => phase.id);
+    const validPage = value => Number.isSafeInteger(value) && value >= 0 &&
+      value <= Math.floor(Number.MAX_SAFE_INTEGER / settings.phases.length);
+    if (!isText(id) || !/^[a-zA-Z0-9_-]{1,128}$/.test(id) || !isText(title) || !isText(memo) ||
+        !isDate(createdAt) || !isDate(updatedAt) || !['full', 'core'].includes(entry.mode) ||
+        (entry.mode === 'core' && type !== 'short') ||
+        !validMap(values, isText) || !validMap(omitted, value => typeof value === 'boolean') ||
+        !validMap(connections, isText) || !validMap(review, value => settings.reviewStates.includes(value)) ||
+        !validMap(pages, validPage) || !requiredPages.every(id => Object.hasOwn(pages, id))) {
+      throw new Error('설계도 복원에 필요한 정보가 누락되었거나 손상되었습니다.');
+    }
+    return { id, type, title, version, mode: entry.mode, values, omitted, connections, review, memo, pages, createdAt, updatedAt };
+  }
+
+  function openImport() {
+    const title = element('h2', '설계도 데이터 불러오기');
+    title.id = 'blueprint-dialog-title';
+    const instructions = element('p', '다른 기기에서 복사한 설계도 데이터를 아래에 붙여넣어 주세요.');
+    const input = element('textarea', undefined, 'blueprint-transfer-input');
+    input.rows = 5;
+    input.spellcheck = false;
+    input.setAttribute('aria-label', '붙여넣을 설계도 데이터');
+    const message = element('p', undefined, 'blueprint-transfer-error');
+    message.setAttribute('role', 'status');
+    const paste = button('클립보드에서 붙여넣기', async () => {
+      try {
+        const value = await navigator.clipboard.readText();
+        if (!input.isConnected || !dialog.open) return;
+        if (value) {
+          input.value = value;
+          message.textContent = '';
+        } else {
+          message.textContent = '클립보드가 비어 있습니다.';
+        }
+      } catch {
+        message.textContent = '클립보드를 읽을 수 없습니다. 입력란에 직접 붙여넣어 주세요.';
+      }
+    });
+    const submit = button('불러오기', () => {
+      try {
+        importTransfer(decodeTransfer(input.value), message);
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    }, 'blueprint-primary');
+    dialog.replaceChildren(title, instructions, input, paste, message,
+      row(button('취소', () => dialog.close()), submit));
+    dialog.showModal();
+  }
+
+  function importTransfer(entry, message) {
+    let previousRaw;
+    let stored;
+    try {
+      previousRaw = localStorage.getItem(key(entry));
+      stored = previousRaw === null ? null : read(key(entry));
+    } catch {
+      message.textContent = '보관함을 읽을 수 없습니다. 브라우저의 저장 공간 설정을 확인하세요.';
+      return;
+    }
+    const pending = session.get(key(entry));
+    const origin = archiveOrigin;
+    const live = draft.id === entry.id ? draft : origin?.draft.id === entry.id ? origin.draft : null;
+    const liveMode = live === draft ? mode : origin?.mode;
+    const dirty = !!(pending || live && (!stored || liveMode !== storedMode(stored)));
+    if (previousRaw === null && !dirty) {
+      finishImport(entry, message);
+      return;
+    }
+
+    const title = element('h2', '동일한 작품이 이미 보관함에 존재합니다.');
+    title.id = 'blueprint-dialog-title';
+    const date = value => transferDateFormat.format(new Date(value));
+    const local = pending ?? stored ?? live;
+    const info = element('p', local
+      ? '현재 기기: ' + date(local.updatedAt) + ' / 불러오는 데이터: ' + date(entry.updatedAt)
+      : '기존 데이터의 수정 날짜를 확인할 수 없습니다.');
+    const older = local && Date.parse(entry.updatedAt) < Date.parse(local.updatedAt);
+    const warning = older
+      ? element('p', '불러오려는 데이터가 현재 저장된 작품보다 오래되었습니다. 기존 작품을 업데이트하시겠습니까?', 'blueprint-transfer-error')
+      : null;
+    const update = button('기존 작품 업데이트', () => {
+      try {
+        if (localStorage.getItem(key(entry)) !== previousRaw || session.has(key(entry))) {
+          message.textContent = '보관함의 작품이 변경되었습니다. 창을 닫고 다시 불러와 주세요.';
+          return;
+        }
+        finishImport(entry, message);
+      } catch {
+        message.textContent = '보관함에 접근할 수 없습니다. 기존 작품은 유지됩니다.';
+      }
+    });
+    update.disabled = dirty || !stored || stored.type !== entry.type;
+    const choice = element('div', undefined, 'blueprint-dialog-options');
+    choice.append(update, button('별도 작품으로 저장', () => {
+      const { id } = fresh(entry.type);
+      finishImport({ ...entry, id }, message);
+    }), button('취소', () => dialog.close()));
+    message.textContent = dirty ? '이 작품에 저장되지 않은 변경 사항이 있습니다. 별도 작품으로 저장할 수 있습니다.'
+      : update.disabled ? '이 작품은 별도 작품으로 저장할 수 있습니다.' : '';
+    dialog.replaceChildren(title, info, ...(warning ? [warning] : []), message, choice);
+    choice.lastElementChild.focus({ preventScroll: true });
+  }
+
+  function finishImport(entry, message) {
+    if (!save(entry, '설계도 데이터를 불러왔습니다.', { preserveUpdatedAt: true })) {
+      message.textContent = '설계도를 저장하지 못했습니다. 저장 공간을 확인하고 다시 시도해 주세요.';
+      return;
+    }
+    if (archiveOrigin?.draft.id === entry.id) {
+      archiveOrigin.mode = storedMode(entry);
+      archiveOrigin.modeChangedAt = undefined;
+    }
+    archiveType = entry.type;
+    dialog.close();
+    go('archive', { keepNotice: true });
   }
 
   async function confirmAction(message, destructiveLabel) {

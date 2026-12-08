@@ -857,3 +857,23 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 }
 
 ul.blueprint-principle-content { padding-inline-start: 26px; }
+
+.blueprint-archive-tools { justify-content: space-between; }
+.blueprint-archive-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#screen-story-blueprint .blueprint-archive-tools svg { width: 16px; height: 16px; }
+#screen-story-blueprint :is(.blueprint-transfer-input, .blueprint-copy-fallback) {
+  overflow: auto;
+  max-height: 32vh;
+}
+#blueprint-dialog:has(.blueprint-transfer-input) {
+  inset-block: var(--blueprint-top, 0px) auto;
+  margin-block: max(8px, calc((var(--blueprint-height, 100vh) - 340px) / 2)) 0;
+  max-height: calc(var(--blueprint-height, 100vh) - 24px);
+  overflow: auto;
+}
+.blueprint-transfer-error { color: #96372f; }
+.blueprint-transfer-error:empty { display: none; }
