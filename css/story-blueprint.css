@@ -877,3 +877,61 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
 }
 .blueprint-transfer-error { color: #96372f; }
 .blueprint-transfer-error:empty { display: none; }
+
+#blueprint-dialog .blueprint-save-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#screen-story-blueprint #blueprint-dialog .blueprint-save-tiles button {
+  min-width: 0;
+  padding-inline: 3px;
+  word-break: keep-all;
+  font-size: .76rem;
+  font-weight: 600;
+}
+#screen-story-blueprint #blueprint-dialog .blueprint-save-tiles button:first-child {
+  color: #704613;
+  border-color: #e4bf83;
+  background: linear-gradient(155deg, #fff8e5, #f4ddb7);
+}
+#screen-story-blueprint #blueprint-dialog .blueprint-save-tiles button:nth-child(2) {
+  color: #245481;
+  border-color: #aecae7;
+  background: linear-gradient(155deg, #f1f8ff, #d8e9fb);
+}
+#screen-story-blueprint #blueprint-dialog .blueprint-save-tiles button:last-child {
+  color: #195c54;
+  border-color: #9bcfc5;
+  background: linear-gradient(155deg, #edfcf8, #d1eee7);
+}
+
+#screen-story-blueprint #blueprint-reader-dialog {
+  touch-action: pan-y;
+  background: radial-gradient(ellipse at 12% 0%, #2a4b6266, transparent 62%),
+    linear-gradient(160deg, #224257, #19354b 45%, #102439);
+  color: #f0e9dc;
+  border-color: #a58d67;
+  box-shadow: inset 0 1px 0 #d0b88a77, inset 0 -2px 4px #071b2c66, 0 12px 28px #07152166;
+}
+#screen-story-blueprint #blueprint-reader-dialog > .blueprint-row:first-child {
+  background: #224257;
+  box-shadow: 0 1px 0 #a58d6780;
+}
+#screen-story-blueprint #blueprint-reader-dialog .blueprint-reader h3 {
+  color: #ead3a0;
+  border-color: #a58d6770;
+}
+#screen-story-blueprint #blueprint-reader-dialog button {
+  color: #f0e9dc;
+  border-color: #a58d6790;
+  background: linear-gradient(155deg, #2a4b62, #19354b);
+}
+#screen-story-blueprint #blueprint-reader-dialog .blueprint-reader-item {
+  background: linear-gradient(155deg, #2a4b62, #19354b);
+  border-color: #a58d6790;
+  color: #f0e9dc;
+}
+#screen-story-blueprint #blueprint-reader-dialog :is(.blueprint-reader strong, .blueprint-reader-title, .blueprint-reader-notice) {
+  color: #ead3a0;
+}
+#screen-story-blueprint #blueprint-reader-dialog .blueprint-reader-notice.is-error { color: #ffd4c8; }
+#screen-story-blueprint #blueprint-reader-dialog :focus-visible { outline-color: #ead3a0; }

@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
     const dialog = screen.locator('#blueprint-dialog');
     const field = name => screen.getByRole('textbox', { name, exact: true });
     const archive = async () => { await tap('저장 메뉴'); await tap('보관함'); };
-    const exportData = async () => { await tap('저장 메뉴'); await tap('저장'); await tap('설계도 데이터 복사'); };
+    const exportData = async () => { await tap('저장 메뉴'); await tap('저장'); await tap('다른 기기에 저장'); };
     const back = () => screen.locator('#blueprint-back').tap();
     const list = screen.locator('.blueprint-archive-item');
     await page.locator('#screen-home.active').waitFor();

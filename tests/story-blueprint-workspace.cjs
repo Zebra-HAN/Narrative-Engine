@@ -63,7 +63,7 @@ const { chromium } = require('playwright');
 
     await tap('저장 메뉴');
     await tap('저장');
-    await tap('저장');
+    await tap('보관함 저장');
     await confirm('아니오');
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('narrative_blueprint_v1:'))), [storageKey]);
 
@@ -159,6 +159,45 @@ const { chromium } = require('playwright');
     assert(await reader.isVisible());
     await reader.getByRole('button', { name: '닫기', exact: true }).tap();
     assert.equal(await screen.locator('#blueprint-body').evaluate(node => node.scrollTop), scroll);
+    const readerTouch = await page.context().newCDPSession(page);
+    async function swipeReader(dx, dy = 0) {
+      const card = reader.locator('.blueprint-reader-item').first();
+      await card.scrollIntoViewIfNeeded();
+      const { x, y, width, height } = await card.boundingBox();
+      const start = { x: Math.round(x + width * .8), y: Math.round(y + height / 2) };
+      await readerTouch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+      for (let i = 1; i <= 6; i++) {
+        await readerTouch.send('Input.dispatchTouchEvent', {
+          type: 'touchMove', touchPoints: [{ x: start.x + dx * i / 6, y: start.y + dy * i / 6 }]
+        });
+      }
+      if (Math.abs(dx) > 12) {
+        assert(await reader.evaluate(node => new DOMMatrixReadOnly(getComputedStyle(node).transform).m41) * dx > 0);
+      }
+      await readerTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    await tap('설계도 확인');
+    const cardColors = await reader.locator('.blueprint-reader-item').first().evaluate(node =>
+      [getComputedStyle(node).color, getComputedStyle(node).backgroundImage]);
+    assert.equal(cardColors[0], 'rgb(240, 233, 220)');
+    assert(cardColors[1].includes('rgb(42, 75, 98)'));
+    await swipeReader(0, -80);
+    await page.waitForFunction(() => document.getElementById('blueprint-reader-dialog').scrollTop > 0);
+    await swipeReader(35);
+    await page.waitForFunction(() => getComputedStyle(document.getElementById('blueprint-reader-dialog')).transform === 'none');
+    assert(await reader.isVisible());
+    await swipeReader(-90);
+    await reader.waitFor({ state: 'hidden' });
+    await tap('설계도 확인');
+    await swipeReader(110);
+    await reader.waitFor({ state: 'hidden' });
+    assert.equal(await screen.locator('#blueprint-nav-introduction').getAttribute('aria-current'), 'step');
+    assert.equal(await screen.locator('#blueprint-body').evaluate(node => node.scrollTop), scroll);
+    await tap('설계도 확인');
+    await reader.locator('.blueprint-reader-item').filter({ hasText: '훅' }).tap();
+    await reader.waitFor({ state: 'hidden' });
+    assert.equal(await screen.locator('#blueprint-nav-introduction').getAttribute('aria-current'), 'step');
+    await readerTouch.detach();
     await tap('훅 작성 내용 삭제');
     await confirm('아니오');
     assert.equal(await input('훅').inputValue(), previousDraft.values.hook);
@@ -190,7 +229,7 @@ const { chromium } = require('playwright');
     });
     await tap('저장 메뉴');
     await tap('저장');
-    await tap('저장');
+    await tap('보관함 저장');
     await confirm('예');
     const notice = screen.getByRole('status');
     await notice.getByText('보관함에 저장했습니다.').waitFor();

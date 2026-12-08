@@ -62,7 +62,8 @@ const { chromium } = require('playwright');
     assert.equal(await formulas.locator('li:visible').count(), 6);
 
     await field('작품 제목').fill('초단편 독립 저장');
-    await field('핵심 발상').fill('4P의 입력');
+    const authored = '4P의 입력\n> 직접 적은 기호: # * - \\ 日本語\n\n마지막 줄';
+    await field('핵심 발상').fill(authored);
     await tap('핵심 발상 생략');
     assert.equal(await chapter.textContent(), '0% (0/11)');
     await tap('핵심 발상 생략');
@@ -77,9 +78,30 @@ const { chromium } = require('playwright');
 
     const saveMenu = async () => { await tap('저장 메뉴'); await tap('저장'); };
     await saveMenu();
-    await tap('저장');
+    await tap('보관함 저장');
     await confirm('예');
+    await page.evaluate(() => {
+      window.copiedBlueprint = undefined;
+      Object.defineProperty(navigator, 'clipboard', { value: {
+        writeText: async value => { window.copiedBlueprint = value; }
+      } });
+    });
     await saveMenu();
+    const choices = screen.getByRole('dialog');
+    assert.deepEqual(await choices.getByRole('button').allTextContents(),
+      ['보관함 저장', '마크다운 복사', '다른 기기에 저장', '닫기']);
+    assert.equal(await choices.locator('.blueprint-save-tiles button svg').count(), 3);
+    const colors = await choices.locator('.blueprint-save-tiles button').evaluateAll(nodes =>
+      nodes.map(node => getComputedStyle(node).backgroundImage));
+    assert.equal(new Set(colors).size, 3);
+    await tap('마크다운 복사');
+    const copied = await page.evaluate(() => copiedBlueprint);
+    assert(copied.startsWith('초단편 독립 저장\n\n4P 초단편 설계서 V2.0'));
+    assert(copied.includes('【페이지 배분】\n\n총 4p\n\n- 제시: 1p (1p)'));
+    assert(copied.includes('【사전 설계】\n\n- 핵심 발상\n' + authored + '\n\n- 핵심 재미\n\n- 중심 인물'));
+    assert(!copied.includes('\n> —'));
+    await tap('설계도 확인');
+    await tap('내보내기');
     const downloaded = page.waitForEvent('download');
     await tap('MD 다운로드');
     const file = await downloaded;
@@ -88,6 +110,7 @@ const { chromium } = require('playwright');
     assert(markdown.includes('4P의 입력'));
     assert(!markdown.includes('45P 단편만화'));
 
+    await screen.locator('#blueprint-reader-dialog').getByRole('button', { name: '닫기', exact: true }).tap();
     const archive = async () => { await tap('저장 메뉴'); await tap('보관함'); };
     await archive();
     const records = screen.locator('.blueprint-archive-item');
@@ -100,7 +123,7 @@ const { chromium } = require('playwright');
     await confirm('삭제');
     assert.equal(await records.count(), 1);
     await tap('이어서 작성');
-    assert.equal(await field('핵심 발상').inputValue(), '4P의 입력');
+    assert.equal(await field('핵심 발상').inputValue(), authored);
     await back();
     await back();
     await back();
@@ -122,7 +145,7 @@ const { chromium } = require('playwright');
     await archive();
     assert.equal(await records.count(), 1);
     await tap('이어서 작성');
-    assert.equal(await field('핵심 발상').inputValue(), '4P의 입력');
+    assert.equal(await field('핵심 발상').inputValue(), authored);
     assert.deepEqual(errors, []);
     console.log('PASS: 4P and 45P, research references, typed archives, save/duplicate/delete, Markdown and offline reload.');
   } finally {

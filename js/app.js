@@ -5246,13 +5246,15 @@ document.addEventListener('touchmove', (e) => {
 /* ════════════════════════════════════════════════
    스와이프로 닫기(왼쪽 스와이프로 패널 닫기)
 ════════════════════════════════════════════════ */
-function attachSwipeToClose(panelEl, closeFn, { lockDirection = false, suppressSwipeClick = false, nativeVerticalScroll = false } = {}) {
+function attachSwipeToClose(panelEl, closeFn, {
+  lockDirection = false, suppressSwipeClick = false, nativeVerticalScroll = false,
+  overlayEl = panelEl?.parentElement
+} = {}) {
   if (!panelEl) return;
 
   // 이전에 붙인 리스너 제거 (중복 방지)
   if (panelEl._swipeCleanup) panelEl._swipeCleanup();
 
-   const overlayEl = panelEl.parentElement;
   const CLOSE_THRESHOLD = 80;
   const FADE_DISTANCE = 220;
   const CLOSE_DURATION = 220;

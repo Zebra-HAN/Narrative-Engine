@@ -230,6 +230,7 @@
       eyeOff: 'm3 3 18 18M10 10a3 3 0 0 0 4 4M7 7a13 13 0 0 0-5 5c4 6 11 8 16 4m2-2 2-2C18 6 13 4 9 6',
       eye: 'M2 12c5-7 15-7 20 0-5 7-15 7-20 0zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
       trash: 'M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7',
+      devices: 'M3 4h15v9H3zm2 12h6m5-5h5v10h-5zm2 7h1',
       share: 'M12 16V2m-4 4 4-4 4 4M8 9H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-3',
       document: 'M5 2h9l5 5v15H5zm9 0v6h5M8 12h8m-8 4h7',
       sparkle: 'M19 21l-5-5m2-5a6 6 0 1 1-12 0 6 6 0 0 1 12 0zm3-9c0 3-1 4-4 4 3 0 4 1 4 4 0-3 1-4 4-4-3 0-4-1-4-4z',
@@ -850,6 +851,9 @@
     const read = iconButton('설계도 확인', 'document', () => {
       renderReader();
       reader.showModal();
+      attachSwipeToClose(reader, () => reader.close(), {
+        lockDirection: true, suppressSwipeClick: true, nativeVerticalScroll: true, overlayEl: null
+      });
       reader.querySelector('button').focus({ preventScroll: true });
     });
     read.setAttribute('aria-haspopup', 'dialog');
@@ -863,7 +867,7 @@
     expand.setAttribute('aria-expanded', expanded);
     const saveMenu = iconButton('저장 메뉴', 'share', () => openChoices('저장 메뉴', [
       { label: '보관함', image: 'archive', action: openArchive },
-      { label: '저장', image: 'save', action: () => openChoices('저장 및 내보내기', exportChoices(true)) }
+      { label: '저장', image: 'save', action: () => openChoices('저장 및 내보내기', saveChoices(), { saveTiles: true }) }
     ]));
     saveMenu.setAttribute('aria-haspopup', 'dialog');
     const step = steps()[activeStep];
@@ -959,7 +963,7 @@
       grid.append(item);
     });
     grid.append(element('h3', '메모'), element('p', draft.memo || '—', 'blueprint-reader-wide'));
-    const exportMenu = button('내보내기', () => openChoices('내보내기', exportChoices(false)));
+    const exportMenu = button('내보내기', () => openChoices('내보내기', exportChoices()));
     exportMenu.setAttribute('aria-haspopup', 'dialog');
     const message = element('p', undefined, 'blueprint-reader-notice');
     message.setAttribute('role', 'status');
@@ -990,6 +994,34 @@
       `- ${criterion} — ${draft.review[index] ?? '미검토'}`
     )), '', '## 메모', '', block(draft.memo), '');
     return lines.join('\n');
+  }
+
+  reader.addEventListener('close', () => reader._swipeCleanup?.());
+
+  function copyText() {
+    const { stages, total } = allocation(draft);
+    const ranges = new Map(stages.map(({ phase, range }) => [phase.id, range]));
+    const section = (title, content) => '【' + title + '】\n\n' + content;
+    const item = (title, value) => '- ' + title + (value ? '\n' + value : '');
+    const contents = [
+      draft.title.trim() ? draft.title : nameOf(draft),
+      template().title + ' V' + draft.version,
+      section('페이지 배분', ['총 ' + total + 'p', '',
+        ...stages.map(({ phase, count, range }) => '- ' + phase.title + ': ' + count + 'p (' + range + ')')].join('\n'))
+    ];
+    for (const phase of phases()) {
+      const range = ranges.get(phase.id);
+      const entries = phase.items.map(entry =>
+        item(entry.title + (draft.omitted[entry.id] ? ' · 생략' : ''), text(draft, entry.id)));
+      const connection = draft.connections[phase.id];
+      if (typeof connection === 'string' && connection.trim()) {
+        entries.push(item(template().connection?.title ?? '다음 단계와의 연결', connection));
+      }
+      contents.push(section(phase.title + (range ? ' · ' + range : ''), entries.join('\n\n')));
+    }
+    contents.push(section('최종 검수', template().review.map((criterion, index) =>
+      '- ' + criterion + ' · ' + (draft.review[index] ?? '미검토')).join('\n')));
+    return contents.join('\n\n') + '\n\n【메모】' + (draft.memo ? '\n\n' + draft.memo : '');
   }
 
   async function copy(value, success = '클립보드에 복사했습니다.', label = '복사할 Markdown') {
@@ -1035,7 +1067,7 @@
     });
   }
 
-  function openChoices(title, choices) {
+  function openChoices(title, choices, { saveTiles = false } = {}) {
     const heading = element('h2', title);
     heading.id = 'blueprint-dialog-title';
     const options = element('div', undefined, 'blueprint-dialog-options');
@@ -1048,36 +1080,42 @@
       if (selected !== undefined) choice.setAttribute('aria-pressed', selected);
       options.append(choice);
     }
+    options.classList.toggle('blueprint-save-tiles', saveTiles);
     options.classList.toggle('blueprint-choice-tiles', choices.every(choice => choice.image));
     dialog.replaceChildren(heading, options, button('닫기', () => dialog.close()));
     dialog.showModal();
     (options.querySelector('[aria-pressed="true"]') ?? options.firstElementChild).focus();
   }
 
-  function exportChoices(includeSave) {
-    const choices = [
-      { label: '마크다운 복사', action: () => copy(markdown()) },
+  function exportChoices() {
+    return [
+      { label: '마크다운 복사', action: () => copy(copyText()) },
       { label: 'MD 다운로드', action: download },
       { label: 'AI 검수 요청문 복사', action: () => copy(template().aiRequest + '\n\n' + markdown()) }
     ];
-    if (includeSave) choices.push({
-      label: '설계도 데이터 복사',
-      action: () => copy(
-        JSON.stringify({
-          format: transferFormat, version: transferVersion,
-          data: { ...draft, mode, updatedAt: mode !== storedMode(draft) && modeChangedAt ? modeChangedAt : draft.updatedAt }
-        }),
-        '설계도 데이터가 복사되었습니다. 다른 기기의 보관함에서 불러올 수 있습니다.',
-        '복사할 설계도 데이터'
-      )
-    });
-    if (includeSave) choices.unshift({
-      label: '저장',
-      async action() {
-        if (await confirmAction('현재 설계도를 저장하시겠습니까?')) save(draft, '보관함에 저장했습니다.');
+  }
+
+  function saveChoices() {
+    return [
+      {
+        label: '보관함 저장', image: 'archive',
+        async action() {
+          if (await confirmAction('현재 설계도를 저장하시겠습니까?')) save(draft, '보관함에 저장했습니다.');
+        }
+      },
+      { label: '마크다운 복사', image: 'document', action: () => copy(copyText()) },
+      {
+        label: '다른 기기에 저장', image: 'devices',
+        action: () => copy(
+          JSON.stringify({
+            format: transferFormat, version: transferVersion,
+            data: { ...draft, mode, updatedAt: mode !== storedMode(draft) && modeChangedAt ? modeChangedAt : draft.updatedAt }
+          }),
+          '설계도 데이터가 복사되었습니다. 다른 기기의 보관함에서 불러올 수 있습니다.',
+          '복사할 설계도 데이터'
+        )
       }
-    });
-    return choices;
+    ];
   }
 
   function decodeTransfer(value) {
