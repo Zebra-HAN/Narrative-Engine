@@ -7,6 +7,9 @@
   --blueprint-accent: #087f72;
   --blueprint-accent-light: #e2f5f1;
   --blueprint-gutter: 12px;
+  --blueprint-reference-surface: #f3f7fc;
+  --blueprint-reference-border: #cad9eb;
+  --blueprint-reference-ink: #244869;
   --blueprint-safe-bottom: env(safe-area-inset-bottom, 0px);
   --blueprint-footer-space: var(--blueprint-footer-height, 0px);
   top: var(--blueprint-top, 0px);
@@ -54,6 +57,10 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
 #screen-story-blueprint :focus-visible {
   outline: 2px solid var(--blueprint-accent);
   outline-offset: 2px;
+}
+/* A navigation announcement can receive focus without becoming a control. */
+#screen-story-blueprint :is(.blueprint-step-intro h3, .blueprint-item-heading h4, #blueprint-dialog-title)[tabindex="-1"]:focus {
+  outline: none;
 }
 #screen-story-blueprint :is(.blueprint-primary, [aria-pressed="true"], [aria-current="step"], button[aria-expanded="true"]) {
   border-color: #94cfc6;
@@ -436,16 +443,49 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
 #screen-story-blueprint .blueprint-skip[aria-pressed="true"] { color: #873a31; background: #f8e1dd; }
 .blueprint-examples {
   display: grid;
-  gap: 4px;
-  background: var(--blueprint-panel);
-  border-radius: 7px;
-  padding: 7px;
+  gap: 8px;
+  margin-block-start: 3px;
+  padding: 8px;
+  border: 1px solid #c7d4e2;
+  border-radius: 8px;
+  background: #dbe5ef;
   overflow-wrap: anywhere;
 }
+.blueprint-example-group {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.blueprint-example-label, .blueprint-hints {
+  color: var(--blueprint-muted);
+  font-size: .7rem;
+  font-weight: 400;
+}
+.blueprint-idea-tags, .blueprint-work-examples {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.blueprint-idea-tags { display: flex; flex-wrap: wrap; }
+.blueprint-idea-tags li, .blueprint-work-examples li {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--blueprint-reference-border);
+  border-radius: 8px;
+  background: var(--blueprint-reference-surface);
+  color: var(--blueprint-reference-ink);
+  font-size: .76rem;
+  word-break: keep-all;
+}
+.blueprint-idea-tags li {
+  max-width: 100%;
+  padding-block: 3px;
+  border-radius: 999px;
+}
+.blueprint-example-group + .blueprint-example-group { margin-block-start: 4px; }
 .blueprint-question { color: var(--blueprint-muted); font-size: .8rem; }
-.blueprint-hints { color: var(--blueprint-muted); font-size: .7rem; }
-.blueprint-hints strong { display: block; font-weight: 700; }
-.blueprint-edit-item { gap: .32rem; }
 
 .blueprint-omit { display: inline-flex; align-items: center; gap: .35rem; color: var(--blueprint-muted); font-size: .75rem; }
 .blueprint-review-item {
@@ -782,7 +822,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 #blueprint-status .blueprint-status-tools > button:last-child { justify-self: end; min-width: 38px; }
 #screen-story-blueprint #blueprint-change-mode { font-size: 60%; }
 
-#screen-story-blueprint .blueprint-edit-item { gap: 2px; }
+#screen-story-blueprint .blueprint-edit-item { gap: 5px; }
 .blueprint-item-art {
   grid-area: art;
   width: 100%;
@@ -914,10 +954,10 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 
 .blueprint-principle {
   min-width: 0;
-  border: 1px solid #cad9eb;
+  border: 1px solid var(--blueprint-reference-border);
   border-radius: 8px;
-  background: #f3f7fc;
-  color: #244869;
+  background: var(--blueprint-reference-surface);
+  color: var(--blueprint-reference-ink);
 }
 
 .blueprint-principle summary {

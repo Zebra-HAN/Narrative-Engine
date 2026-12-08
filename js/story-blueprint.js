@@ -643,7 +643,7 @@
     const matches = STORY_BLUEPRINT_PRINCIPLES.filter(principle => principle.items.some(id => ids.includes(id)));
     if (!matches.length) return null;
     const section = element('div', undefined, 'blueprint-related-principles');
-    section.append(element('h4', '관련 창작 원리'), ...matches.map(renderPrinciple));
+    section.append(...matches.map(renderPrinciple));
     return section;
   }
 
@@ -653,6 +653,23 @@
     list.append(...lines.map(line => element('li', line)));
     details.append(element('summary', title), list);
     return details;
+  }
+
+  function renderExampleGroup(title, className, entries) {
+    const group = element('div', undefined, 'blueprint-example-group');
+    const list = element('ul', undefined, className);
+    list.setAttribute('role', 'list');
+    list.append(...entries);
+    group.append(element('p', title, 'blueprint-example-label'), list);
+    return group;
+  }
+
+  function renderWorkExample(example) {
+    const box = element('li');
+    const separator = example.indexOf(' — ');
+    if (separator < 0) box.textContent = example;
+    else box.append(element('strong', example.slice(0, separator)), example.slice(separator));
+    return box;
   }
 
   function renderItem(item, stepId, updateProgress) {
@@ -687,11 +704,10 @@
 
     const hints = element('div', undefined, 'blueprint-examples');
     hints.id = 'blueprint-examples-' + item.id;
-    for (const [heading, value] of [['발상 후보', item.ideas.join(' · ')], ['작품 사례', item.example]]) {
-      const line = element('p', undefined, 'blueprint-hints');
-      line.append(element('strong', heading), value);
-      hints.append(line);
-    }
+    hints.append(
+      renderExampleGroup('발상 후보', 'blueprint-idea-tags', item.ideas.map(idea => element('li', idea))),
+      renderExampleGroup('작품 사례', 'blueprint-work-examples', item.example.split(' / ').map(renderWorkExample))
+    );
     if (item.note) hints.append(element('p', item.note, 'blueprint-hints'));
     const related = relatedPrinciples(item.id);
     if (related) hints.append(related);
@@ -1209,6 +1225,8 @@
   function openChoices(title, choices, { saveTiles = false } = {}) {
     const heading = element('h2', title);
     heading.id = 'blueprint-dialog-title';
+    heading.tabIndex = -1;
+    heading.autofocus = true;
     const options = element('div', undefined, 'blueprint-dialog-options');
     for (const { label, selected, action, image } of choices) {
       const choice = button(label, () => {
@@ -1223,7 +1241,7 @@
     options.classList.toggle('blueprint-choice-tiles', choices.every(choice => choice.image));
     dialog.replaceChildren(heading, options, button('닫기', () => dialog.close()));
     dialog.showModal();
-    (options.querySelector('[aria-pressed="true"]') ?? options.firstElementChild).focus();
+    heading.focus({ preventScroll: true });
   }
 
   function exportChoices() {
