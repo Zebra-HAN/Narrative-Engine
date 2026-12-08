@@ -171,7 +171,7 @@
   }
 
   function saveToArchive() {
-    const saved = writeArchive(draft, '보관함에 저장했습니다.');
+    const saved = writeArchive(draft, '보관함에 저장되었습니다.');
     if (!saved) return;
     clearDraft(draftSlot, draft);
     draft = saved;
@@ -501,9 +501,19 @@
     if (itemId) revealInBody(target, true);
   }
 
+  function stageTint(fill) {
+    if (fill === 100) return 100;
+    if (fill >= 75) return 65;
+    if (fill >= 50) return 55;
+    if (fill >= 25) return 40;
+    return fill > 0 ? 20 : 0;
+  }
+
   function renderAllocation(updateProgress) {
     const panel = element('section', undefined, 'blueprint-allocation');
     const inputs = element('div', undefined, 'blueprint-page-inputs');
+    const useStageTint = draft.type === 'short';
+    inputs.classList.toggle('has-stage-tint', useStageTint);
     const controls = allocation(draft).stages.map(({ phase }) => {
       const count = element('input');
       const range = element('small');
@@ -552,12 +562,15 @@
       update({ stages, total }) {
         inputs.style.gridTemplateColumns = stages.map(({ count }) =>
           'minmax(var(--page-column-min), ' + (total ? count : 1) + 'fr)').join(' ');
+        const currentPhase = phases()[activeStep]?.id;
         stages.forEach(({ phase, range }, index) => {
           const control = controls[index];
           const result = progress(draft, mode, [phase]);
           control.range.textContent = range;
           const fill = result.total ? result.completed / result.total * 100 : 0;
           control.label.style.setProperty('--fill', fill + '%');
+          if (useStageTint) control.label.style.setProperty('--stage-tint', stageTint(fill) + '%');
+          control.label.classList.toggle('is-current-stage', useStageTint && currentPhase === phase.id);
           control.label.classList.toggle('is-excluded', result.total === 0);
           const progressText = result.total ? `작성 ${result.completed}/${result.total}` : '작성 대상 없음';
           control.count.title = `${phase.title} ${range} · ${progressText}`;
@@ -1078,7 +1091,7 @@
     grid.append(element('h3', '메모'), element('p', draft.memo, 'blueprint-reader-text blueprint-reader-wide'));
     const exportMenu = button('내보내기', () => openChoices('내보내기', exportChoices()));
     exportMenu.setAttribute('aria-haspopup', 'dialog');
-    const message = element('p', undefined, 'blueprint-reader-notice');
+    const message = element('p', undefined, 'blueprint-reader-notice blueprint-toast');
     message.setAttribute('role', 'status');
     reader.append(row(exportMenu), message);
   }
@@ -1138,7 +1151,7 @@
     return contents.join('\n\n') + '\n\n【메모】' + (draft.memo ? '\n\n' + draft.memo : '');
   }
 
-  async function copy(value, success = '클립보드에 복사했습니다.', label = '복사할 Markdown') {
+  async function copy(value, success = '클립보드에 복사되었습니다.', label = '복사할 Markdown') {
     try {
       await navigator.clipboard.writeText(value);
       tell(success);
@@ -1219,7 +1232,7 @@
             format: transferFormat, version: transferVersion,
             data: { ...draft, mode }
           }),
-          '설계도 데이터가 복사되었습니다. 다른 기기의 보관함에서 불러올 수 있습니다.',
+          '복사되었습니다. 다른 기기에서 불러올 수 있습니다.',
           '복사할 설계도 데이터'
         )
       },

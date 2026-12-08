@@ -33,6 +33,46 @@ const { chromium } = require('playwright');
 
     await tap('단편 / 장편');
     assert.equal(await chapter.textContent(), '0% (0/32)');
+    const labels = screen.locator('.blueprint-page-inputs label');
+    assert.deepEqual(await labels.evaluateAll(nodes => nodes.map(node => node.style.getPropertyValue('--stage-color'))),
+      ['#8DBCE8', '#79CDBB', '#B3D88B', '#EBD37E', '#E99B86', '#B593C9', '#929FCE']);
+    async function checkStage(index, fill, tint) {
+      const state = await labels.nth(index).evaluate(node => {
+        const style = getComputedStyle(node.querySelector('input'));
+        return {
+          fill: node.style.getPropertyValue('--fill'),
+          tint: node.style.getPropertyValue('--stage-tint'),
+          color: style.backgroundColor,
+          gauge: style.backgroundImage
+        };
+      });
+      assert.equal(state.fill, fill + '%');
+      assert.equal(state.tint, tint + '%');
+      assert(state.gauge.includes(fill + '%'));
+      if (!tint) assert([ 'rgb(238, 241, 243)', 'color(srgb 0.933333 0.945098 0.952941)' ].includes(state.color));
+    }
+    await checkStage(0, 0, 0);
+    await step('도입');
+    assert(await labels.nth(0).evaluate(node => node.classList.contains('is-current-stage')));
+    await field('훅').fill('첫 입력');
+    await checkStage(0, 20, 20);
+    await field('훅').fill('');
+    await checkStage(0, 0, 0);
+    await step('계기');
+    const beats = ['촉발 사건', '목표 확립', '이해관계', '행동 개시'];
+    for (const [i, tint] of [40, 55, 65, 100].entries()) {
+      await field(beats[i]).fill('작성');
+      await checkStage(1, (i + 1) * 25, tint);
+    }
+    await field('행동 개시').fill('');
+    await checkStage(1, 75, 65);
+    await tap('행동 개시 생략');
+    await checkStage(1, 100, 100);
+    await tap('행동 개시 생략');
+    await checkStage(1, 75, 65);
+    for (const name of beats.slice(0, 3)) await field(name).fill('');
+    await checkStage(1, 0, 0);
+    await step('사전 설계');
     await field('작품 제목').fill('45P 보존 확인');
     await field('핵심 발상').fill('장편의 입력');
     await tap('예시');
@@ -97,6 +137,7 @@ const { chromium } = require('playwright');
       nodes.map(node => getComputedStyle(node).backgroundImage));
     assert.equal(new Set(colors).size, 3);
     await tap('마크다운 복사');
+    await screen.getByRole('status').getByText('클립보드에 복사되었습니다.', { exact: true }).waitFor();
     const copied = await page.evaluate(() => copiedBlueprint);
     assert(copied.startsWith('초단편 독립 저장\n\n4P 초단편 설계서 V2.0'));
     assert(copied.includes('【페이지 배분】\n\n총 4p\n\n- 제시: 1p (1p)'));

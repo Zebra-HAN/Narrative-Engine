@@ -948,8 +948,9 @@
 .detail-content { padding-bottom: 8px; scrollbar-width: none; }
 .detail-content::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
-/* Shared card/title description: luminous cyan edges around a deep-blue reading surface. */
-.detail-sheet #detail-desc:is(.card-desc-selectable, .detail-static-desc):not([aria-disabled="true"]) {
+/* Shared reading surface for card descriptions and blueprint completion notices. */
+.detail-sheet #detail-desc:is(.card-desc-selectable, .detail-static-desc):not([aria-disabled="true"]),
+#screen-story-blueprint .blueprint-toast:not(.is-error) {
   color: #f4f1e6;
   border-color: #a2def0;
   background:
@@ -978,7 +979,8 @@
 }
 .detail-sheet.detail-modern #detail-divider { display: none !important; }
 .detail-sheet.detail-modern #detail-body:not(:empty) { margin-top: 36px; }
-.detail-sheet.detail-modern #detail-desc:not([aria-disabled="true"]) {
+.detail-sheet.detail-modern #detail-desc:not([aria-disabled="true"]),
+#screen-story-blueprint .blueprint-toast:not(.is-error) {
   text-shadow: 0 1px 1px #061c35cc, 0 0 4px #072541cc, 0 0 8px #09294199;
 }
 

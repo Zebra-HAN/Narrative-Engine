@@ -105,24 +105,27 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   min-height: 100%;
   place-items: center;
 }
-#blueprint-notice:empty, .blueprint-toast:empty { display: none; }
-#screen-story-blueprint :is(#blueprint-notice, .blueprint-toast, .blueprint-reader-notice):not(:empty) {
+.blueprint-toast:empty { display: none; }
+#screen-story-blueprint .blueprint-toast:not(:empty) {
   padding: .55rem .75rem;
-  background: #172b43;
-  color: #f8fbff;
-  border: 1px solid #5e748d;
+  border-width: 1px;
+  border-style: solid;
   border-radius: 9px;
-  box-shadow: 0 4px 14px #0e203d40;
   font-size: .77rem;
   line-height: 1.45;
   animation: blueprint-toast-in .16s ease-out;
   transition: opacity .7s ease;
 }
-#screen-story-blueprint :is(#blueprint-notice, .blueprint-toast, .blueprint-reader-notice).is-error { background: #552a2d; }
-#screen-story-blueprint :is(#blueprint-notice, .blueprint-toast, .blueprint-reader-notice).is-fading { opacity: 0; }
+#screen-story-blueprint .blueprint-toast.is-error {
+  background: #552a2d;
+  color: #f8fbff;
+  border-color: #5e748d;
+  box-shadow: 0 4px 14px #0e203d40;
+}
+#screen-story-blueprint .blueprint-toast.is-fading { opacity: 0; }
 @keyframes blueprint-toast-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) {
-  #screen-story-blueprint :is(#blueprint-notice, .blueprint-toast, .blueprint-reader-notice):not(:empty) { animation: none; transition: none; }
+  #screen-story-blueprint .blueprint-toast:not(:empty) { animation: none; transition: none; }
 }
 
 .blueprint-row {
@@ -254,6 +257,18 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
 #screen-story-blueprint .blueprint-page-inputs label:last-child input { border-radius: 0 8px 8px 0; }
 #screen-story-blueprint .blueprint-page-inputs .is-excluded input {
   background: repeating-linear-gradient(135deg, #eef1f3 0 3px, #f7f9fa 3px 6px);
+}
+#screen-story-blueprint .blueprint-page-inputs.has-stage-tint label:not(.is-excluded) input {
+  background-color: #eef1f3;
+  background-color: color-mix(in srgb, var(--stage-color) var(--stage-tint, 0%), #eef1f3);
+  background-image: linear-gradient(90deg, var(--stage-color) var(--fill, 0%), transparent var(--fill, 0%));
+}
+#blueprint-status .blueprint-page-inputs .is-current-stage > span {
+  color: var(--stage-color);
+  font-weight: 700;
+}
+#screen-story-blueprint .blueprint-page-inputs .is-current-stage input {
+  box-shadow: inset 0 0 0 2px var(--stage-color), inset 0 0 0 3px #203657;
 }
 #screen-story-blueprint .blueprint-page-inputs input::-webkit-inner-spin-button,
 #screen-story-blueprint .blueprint-page-inputs input::-webkit-outer-spin-button { appearance: none; margin: 0; }

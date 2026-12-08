@@ -60,7 +60,7 @@ const { chromium } = require('playwright');
     });
     await a.field('핵심 발상').fill(latest);
     await a.exportData();
-    await a.notice.getByText(/설계도 데이터가 복사되었습니다/).waitFor();
+    await a.notice.getByText('복사되었습니다. 다른 기기에서 불러올 수 있습니다.', { exact: true }).waitFor();
     const clipboard = await source.evaluate(() => navigator.clipboard.readText());
     const packet = JSON.parse(clipboard);
     assert.equal(packet.data.values.concept, latest);
@@ -75,6 +75,7 @@ const { chromium } = require('playwright');
     });
     await a.exportData();
     assert.equal(await a.field('복사할 설계도 데이터').inputValue(), clipboard);
+    assert.equal(await a.notice.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(85, 42, 45)');
 
     const b = await workspace(target);
     await b.tap('초단편');

@@ -259,8 +259,8 @@ const { chromium } = require('playwright');
     await tap('저장');
     await tap('보관함 저장');
     const notice = screen.getByRole('status');
-    await notice.getByText('보관함에 저장했습니다.').waitFor();
-    assert.equal(await notice.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(23, 43, 67)');
+    await notice.getByText('보관함에 저장되었습니다.').waitFor();
+    assert.equal(await notice.evaluate(node => getComputedStyle(node).borderTopColor), 'rgb(162, 222, 240)');
     const savedEntry = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
     assert.deepEqual(savedEntry, {
       ...previousDraft, mode: 'full', omitted: { relation: false },

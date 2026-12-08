@@ -115,7 +115,7 @@ const SHORT_STORY_BLUEPRINT = {
       "purpose": "관심을 끌고 이야기를 이해할 기반을 마련한다.",
       "question": "독자가 인물과 상황을 이해하고 계속 읽고 싶어 하는가?",
       "pages": 5,
-      "color": "#8aa7bb",
+      "color": "#8DBCE8",
       "items": [
         {
           "id": "hook",
@@ -199,7 +199,7 @@ const SHORT_STORY_BLUEPRINT = {
       "purpose": "이야기의 중심 문제와 진행 방향을 확립한다.",
       "question": "무엇 때문에 이야기가 시작되며 어디로 향하는지 명확한가?",
       "pages": 5,
-      "color": "#b5c7dc",
+      "color": "#79CDBB",
       "items": [
         {
           "id": "trigger",
@@ -274,7 +274,7 @@ const SHORT_STORY_BLUEPRINT = {
       "purpose": "작품 고유의 재미를 제공하며 후반부를 준비한다.",
       "question": "사건이 진행될수록 재미와 기대가 축적되는가?",
       "pages": 10,
-      "color": "#b99463",
+      "color": "#B3D88B",
       "items": [
         {
           "id": "attempt",
@@ -362,7 +362,7 @@ const SHORT_STORY_BLUEPRINT = {
       "purpose": "이야기의 진행 방향이나 상황에 의미 있는 변화를 준다.",
       "question": "전반부와 후반부 사이에 의미 있는 차이가 발생하는가?",
       "pages": 5,
-      "color": "#dfbd89",
+      "color": "#EBD37E",
       "items": [
         {
           "id": "turn",
@@ -402,7 +402,7 @@ const SHORT_STORY_BLUEPRINT = {
       "purpose": "축적된 갈등을 심화시키고 결정적인 순간을 준비한다.",
       "question": "왜 지금까지의 방식으로는 충분하지 않은지 이해되는가?",
       "pages": 8,
-      "color": "#c9827b",
+      "color": "#E99B86",
       "items": [
         {
           "id": "crisis",
@@ -456,7 +456,7 @@ const SHORT_STORY_BLUEPRINT = {
       "purpose": "축적된 기대와 감정을 가장 강렬하게 실현한다.",
       "question": "앞서 준비한 요소들이 가장 효과적인 순간에 기능하는가?",
       "pages": 7,
-      "color": "#e9c363",
+      "color": "#B593C9",
       "items": [
         {
           "id": "decision",
@@ -528,7 +528,7 @@ const SHORT_STORY_BLUEPRINT = {
       "purpose": "이야기의 결과를 전달하고 마지막 감정을 남긴다.",
       "question": "독자가 이 이야기가 끝났다는 만족감이나 의도된 여운을 느끼는가?",
       "pages": 5,
-      "color": "#96b6a5",
+      "color": "#929FCE",
       "items": [
         {
           "id": "result",
