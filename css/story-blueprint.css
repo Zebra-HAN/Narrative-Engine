@@ -435,24 +435,43 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-flow: row;
   gap: .25rem .45rem;
-  font-size: .8rem;
+  font-size: .6rem; /* 75% of the previous .8rem body size. */
 }
 .blueprint-reader.is-single-column { grid-template-columns: minmax(0, 1fr); }
 .blueprint-reader > :is(h3, .blueprint-reader-wide) { grid-column: 1 / -1; }
-.blueprint-reader h3 { padding-block: .5rem .1rem; border-top: 1px solid var(--blueprint-border); }
-.blueprint-reader-title { overflow-wrap: anywhere; }
-#screen-story-blueprint .blueprint-reader-item, .blueprint-reader-wide {
+
+#screen-story-blueprint #blueprint-reader-dialog .blueprint-reader h3 {
+  padding-block: .5rem .1rem;
+  border-top: 1px solid #a58d6770;
+  color: var(--hotel-muted);
+  text-align: end;
+  font-size: .49rem; /* 50% of the previous .98rem. */
+  font-weight: 500;
+}
+#screen-story-blueprint #blueprint-reader-dialog .blueprint-reader-item {
   display: grid;
-  align-content: start;
-  gap: .15rem;
-  padding: .3rem .4rem;
+  grid-template-rows: auto 1fr;
+  gap: 4px;
   text-align: start;
-  font-size: inherit;
   overflow-wrap: anywhere;
 }
-#screen-story-blueprint button.blueprint-reader-item { min-height: 44px; background: var(--blueprint-panel); }
-.blueprint-reader :is(span, p) { white-space: pre-wrap; }
-.blueprint-reader strong { font-size: .76rem; color: #154e48; }
+#blueprint-reader-dialog button.blueprint-reader-item { min-height: 44px; }
+#blueprint-reader-dialog .blueprint-reader-item strong {
+  margin-inline: 3px;
+  color: #fff;
+  font-size: .532rem; /* 70% of the previous .76rem. */
+  font-weight: 600;
+  line-height: 1.45;
+}
+#blueprint-reader-dialog .blueprint-reader-text {
+  display: block;
+  padding: 5px 6px;
+  min-height: calc(1.55em + 10px);
+  color: #000;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 #blueprint-dialog {
   position: fixed;
@@ -759,18 +778,43 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   margin: auto;
   box-sizing: border-box;
   width: min(100% - 24px, 500px);
+  max-width: calc(100% - 34px); /* Preserve the dialog inset from the previous 14px font. */
   max-height: 88%;
-  padding: 13px;
-  background: var(--blueprint-surface);
-  color: var(--blueprint-text);
-  border: 1px solid var(--blueprint-border);
-  border-radius: 16px;
+  padding: 11px; /* Keep the original content width inside the thicker card frame. */
+  border-width: 3px;
+  border-style: solid;
+  border-radius: var(--radius-panel);
   overscroll-behavior: contain;
   overflow: auto;
+  touch-action: pan-y;
+  font-size: 10.5px; /* 75% of the previous 14px control and notice size. */
+}
+#blueprint-reader-dialog::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  pointer-events: none;
 }
 #blueprint-reader-dialog[open] { display: grid; gap: 8px; }
 #blueprint-reader-dialog::backdrop { background: #182b4966; }
-#blueprint-reader-dialog > .blueprint-row:first-child { justify-content: space-between; }
+#screen-story-blueprint #blueprint-reader-title {
+  font-size: .56rem; /* 50% of the previous 1.12rem. */
+  font-weight: 500;
+}
+#blueprint-reader-dialog .blueprint-reader-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-block: 18px 20px;
+}
+#blueprint-reader-dialog .blueprint-reader-title {
+  text-align: center;
+  overflow-wrap: anywhere;
+  font: 800 1.02rem/1.45 'Noto Serif KR', serif;
+  letter-spacing: .04em;
+}
 #blueprint-dialog .blueprint-choice-tiles {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -812,10 +856,12 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 .blueprint-reader-notice.is-error { color: #96372f; }
 #blueprint-reader-dialog > .blueprint-row:first-child {
   position: sticky;
-  top: -13px;
+  top: -11px;
   z-index: 1;
+  justify-content: space-between;
   padding-block: 4px;
-  background: var(--blueprint-surface);
+  background: #224257;
+  box-shadow: 0 1px 0 #a58d6780;
 }
 
 #screen-story-blueprint .blueprint-menu-tiles button:nth-child(3) {
@@ -904,34 +950,11 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   background: linear-gradient(155deg, #edfcf8, #d1eee7);
 }
 
-#screen-story-blueprint #blueprint-reader-dialog {
-  touch-action: pan-y;
-  background: radial-gradient(ellipse at 12% 0%, #2a4b6266, transparent 62%),
-    linear-gradient(160deg, #224257, #19354b 45%, #102439);
-  color: #f0e9dc;
-  border-color: #a58d67;
-  box-shadow: inset 0 1px 0 #d0b88a77, inset 0 -2px 4px #071b2c66, 0 12px 28px #07152166;
-}
-#screen-story-blueprint #blueprint-reader-dialog > .blueprint-row:first-child {
-  background: #224257;
-  box-shadow: 0 1px 0 #a58d6780;
-}
-#screen-story-blueprint #blueprint-reader-dialog .blueprint-reader h3 {
-  color: #ead3a0;
-  border-color: #a58d6770;
-}
-#screen-story-blueprint #blueprint-reader-dialog button {
+#screen-story-blueprint #blueprint-reader-dialog > .blueprint-row button {
   color: #f0e9dc;
   border-color: #a58d6790;
   background: linear-gradient(155deg, #2a4b62, #19354b);
 }
-#screen-story-blueprint #blueprint-reader-dialog .blueprint-reader-item {
-  background: linear-gradient(155deg, #2a4b62, #19354b);
-  border-color: #a58d6790;
-  color: #f0e9dc;
-}
-#screen-story-blueprint #blueprint-reader-dialog :is(.blueprint-reader strong, .blueprint-reader-title, .blueprint-reader-notice) {
-  color: #ead3a0;
-}
+#screen-story-blueprint #blueprint-reader-dialog .blueprint-reader-notice { color: var(--hotel-glint); }
 #screen-story-blueprint #blueprint-reader-dialog .blueprint-reader-notice.is-error { color: #ffd4c8; }
 #screen-story-blueprint #blueprint-reader-dialog :focus-visible { outline-color: #ead3a0; }

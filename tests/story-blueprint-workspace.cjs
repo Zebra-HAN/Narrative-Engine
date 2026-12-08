@@ -177,10 +177,37 @@ const { chromium } = require('playwright');
       await readerTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     }
     await tap('설계도 확인');
-    const cardColors = await reader.locator('.blueprint-reader-item').first().evaluate(node =>
-      [getComputedStyle(node).color, getComputedStyle(node).backgroundImage]);
-    assert.equal(cardColors[0], 'rgb(240, 233, 220)');
-    assert(cardColors[1].includes('rgb(42, 75, 98)'));
+    const appearance = await reader.evaluate(node => {
+      const card = node.querySelector('.blueprint-reader-item');
+      const text = card.querySelector('.blueprint-reader-text');
+      const title = getComputedStyle(node.querySelector('.blueprint-reader-title'));
+      const category = getComputedStyle(node.querySelector('.blueprint-reader h3'));
+      const ornament = node.querySelector('.detail-title-divider');
+      return {
+        frame: getComputedStyle(node).borderTopColor,
+        card: getComputedStyle(card).backgroundImage,
+        label: getComputedStyle(card.querySelector('strong')).color,
+        body: getComputedStyle(text).backgroundImage,
+        ink: getComputedStyle(text).color,
+        emptyBody: text.textContent,
+        title: title.textAlign,
+        category: category.textAlign,
+        ornament: ornament.getAttribute('src'),
+        columns: getComputedStyle(node.querySelector('.blueprint-reader')).gridTemplateColumns.split(' ').length,
+        noOverflow: node.scrollWidth <= node.clientWidth
+      };
+    });
+    assert.equal(appearance.frame, 'rgb(16, 36, 57)');
+    assert(appearance.card.includes('rgb(68, 100, 120)'));
+    assert.equal(appearance.label, 'rgb(255, 255, 255)');
+    assert(appearance.body.includes('rgb(231, 237, 241)'));
+    assert.equal(appearance.ink, 'rgb(0, 0, 0)');
+    assert.equal(appearance.emptyBody, '');
+    assert.equal(appearance.title, 'center');
+    assert.equal(appearance.category, 'end');
+    assert.equal(appearance.ornament, 'images/core/sub-nav/title_divider.webp');
+    assert.equal(appearance.columns, 2);
+    assert(appearance.noOverflow);
     await swipeReader(0, -80);
     await page.waitForFunction(() => document.getElementById('blueprint-reader-dialog').scrollTop > 0);
     await swipeReader(35);
@@ -188,12 +215,13 @@ const { chromium } = require('playwright');
     assert(await reader.isVisible());
     await swipeReader(-90);
     await reader.waitFor({ state: 'hidden' });
-    await tap('설계도 확인');
+    // Reopen independently of Chromium's synthetic touch sequence.
+    await button('설계도 확인').click();
     await swipeReader(110);
     await reader.waitFor({ state: 'hidden' });
     assert.equal(await screen.locator('#blueprint-nav-introduction').getAttribute('aria-current'), 'step');
     assert.equal(await screen.locator('#blueprint-body').evaluate(node => node.scrollTop), scroll);
-    await tap('설계도 확인');
+    await button('설계도 확인').click();
     await reader.locator('.blueprint-reader-item').filter({ hasText: '훅' }).tap();
     await reader.waitFor({ state: 'hidden' });
     assert.equal(await screen.locator('#blueprint-nav-introduction').getAttribute('aria-current'), 'step');

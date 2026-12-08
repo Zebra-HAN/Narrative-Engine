@@ -284,7 +284,8 @@
 .detail-sheet { padding-left: 8px; padding-right: 8px; }
 .detail-content { padding-left: 4px; padding-right: 4px; }
 .detail-body { width: 100%; margin-left: 0; margin-right: 0; }
-.detail-section {
+.detail-section,
+#blueprint-reader-dialog .blueprint-reader-item {
   min-width: 0;
   padding: 7px 5px 5px;
   border: 1px solid #708b9d77;
@@ -305,7 +306,8 @@
 }
 .detail-column { gap: 10px; }
 .detail-section-items { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.detail-body .detail-idea-block {
+.detail-body .detail-idea-block,
+#blueprint-reader-dialog .blueprint-reader-text {
   border: 0;
   border-radius: 8px;
   background: linear-gradient(165deg, #e7edf1, #d7dfe5 50%, #c4d0d9);
@@ -416,8 +418,9 @@
 }
 .detail-desc.card-desc-selectable[aria-disabled="true"] { cursor: default; pointer-events: none; opacity: 1; }
 
-/* Two reading popups only: keep every box metric, paint a fine antique-metal rim. */
-.detail-sheet, .status-panel {
+/* Shared antique-metal frame paint for reading popups. */
+.detail-sheet, .status-panel,
+#blueprint-reader-dialog {
   background: radial-gradient(ellipse at 12% 0%, #2a4b6266, transparent 62%),
     linear-gradient(160deg, #224257, #19354b 45%, #102439);
   color: #f0e9dc;
@@ -425,7 +428,7 @@
   box-shadow: inset 0 0 0 1px #a58d67aa, inset 0 1px 0 #d0b88a77,
     inset 0 -2px 4px #071b2c66, 0 12px 28px #07152166;
 }
-.detail-sheet::before { background: linear-gradient(180deg, #d0b88a33, transparent 1px); }
+.detail-sheet::before, #blueprint-reader-dialog::before { background: linear-gradient(180deg, #d0b88a33, transparent 1px); }
 .detail-sheet .detail-name, .status-panel :is(.status-title, .status-section-title) {
   color: #f0e9dc;
   text-shadow: none;
@@ -968,7 +971,8 @@
 .detail-sheet.detail-modern #detail-icon { margin-bottom: 6px; }
 .detail-sheet.detail-modern #detail-name { padding-bottom: 0; }
 .detail-sheet.detail-modern #detail-name::after { content: none; }
-.detail-sheet.detail-modern .detail-title-divider {
+.detail-sheet.detail-modern .detail-title-divider,
+#blueprint-reader-dialog .detail-title-divider {
   display: block; width: 94%; height: auto; flex-shrink: 0;
   align-self: center; margin-top: -6px;
 }

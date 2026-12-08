@@ -1013,7 +1013,15 @@
     const heading = pageHeading('전체 설계서 확인');
     heading.id = 'blueprint-reader-title';
     const close = button('닫기', () => reader.close());
-    reader.replaceChildren(row(heading, columns, close), element('p', nameOf(draft), 'blueprint-reader-title'), grid);
+    const workHeading = element('div', undefined, 'blueprint-reader-heading');
+    const ornament = element('img', undefined, 'detail-title-divider');
+    ornament.src = 'images/core/sub-nav/title_divider.webp';
+    ornament.alt = '';
+    ornament.draggable = false;
+    ornament.width = 2099;
+    ornament.height = 180;
+    workHeading.append(element('p', nameOf(draft), 'blueprint-reader-title'), ornament);
+    reader.replaceChildren(row(heading, columns, close), workHeading, grid);
     reader.scrollTop = 0;
 
     phases().forEach((phase, index) => {
@@ -1029,17 +1037,17 @@
           selectStep(index, { itemId: item.id });
         }, 'blueprint-reader-item');
         card.append(element('strong', item.title + (draft.omitted[item.id] ? ' · 생략' : '')),
-          element('span', text(draft, item.id).trim() ? text(draft, item.id) : '—'));
+          element('span', text(draft, item.id), 'blueprint-reader-text'));
         grid.append(card);
       });
     });
     grid.append(element('h3', '최종 검수'));
     template().review.forEach((criterion, index) => {
       const item = element('div', undefined, 'blueprint-reader-item');
-      item.append(element('strong', criterion), element('span', draft.review[index] ?? '미검토'));
+      item.append(element('strong', criterion), element('span', draft.review[index] ?? '미검토', 'blueprint-reader-text'));
       grid.append(item);
     });
-    grid.append(element('h3', '메모'), element('p', draft.memo || '—', 'blueprint-reader-wide'));
+    grid.append(element('h3', '메모'), element('p', draft.memo, 'blueprint-reader-text blueprint-reader-wide'));
     const exportMenu = button('내보내기', () => openChoices('내보내기', exportChoices()));
     exportMenu.setAttribute('aria-haspopup', 'dialog');
     const message = element('p', undefined, 'blueprint-reader-notice');
