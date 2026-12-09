@@ -11,7 +11,10 @@ const { chromium } = require('playwright');
     omitted: { pressure: true }, review: { 0: '완료', 2: '보완' },
     memo: '메모\n日本語 — ©', connections: { introduction: '이전 연결 내용' },
     pages: { introduction: 4, incident: 5, development: 10, turn: 5, crisis: 0, climax: 7, ending: 5 },
-    curve: { introduction: { position: .5, level: -1, note: '곡선 메모 🎨' } },
+    curve: {
+      introduction: { position: .5, level: -1, note: '곡선 메모 🎨' },
+      crisis: { position: .5, level: -2, note: '미배정 단계의 메모' }
+    },
     createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-02T00:00:00.000Z'
   };
 
@@ -49,6 +52,14 @@ const { chromium } = require('playwright');
     await a.tap('단편 7단계');
     await a.archive();
     await a.tap('이어서 작성');
+    await a.tap('서사 곡선 미니맵');
+    await a.screen.locator('.blueprint-curve-expand').tap();
+    assert.equal(await a.field('도입 사건·메모').inputValue(), original.curve.introduction.note);
+    assert.equal(await a.screen.getByRole('slider', { name: '도입 높낮이' }).getAttribute('aria-valuenow'), '-1');
+    assert.equal(await a.field('위기 사건·메모').inputValue(), '미배정 단계의 메모');
+    await a.field('도입 사건·메모').fill('이전 메모를 바꾼 곡선 🎨');
+    await a.screen.locator('#blueprint-reader-dialog').getByRole('button', { name: '닫기', exact: true }).tap();
+    await a.tap('작품 상태창');
     await a.tap('전체 설계');
     await a.tap('핵심 설계');
     const latest = '한국어 / 日本語 / English 🎨\n<script>window.injected=true</script>\n' + '길게 쓴 문장。'.repeat(280);
@@ -66,10 +77,12 @@ const { chromium } = require('playwright');
     const packet = JSON.parse(clipboard);
     assert.equal(packet.data.values.concept, latest);
     assert.deepEqual(packet.data.values, { ...original.values, concept: latest });
-    for (const key of ['id', 'type', 'title', 'version', 'omitted', 'review', 'memo', 'connections', 'pages', 'curve', 'createdAt']) {
+    for (const key of ['id', 'type', 'title', 'version', 'omitted', 'review', 'memo', 'connections', 'pages', 'createdAt']) {
       assert.deepEqual(packet.data[key], original[key], key);
     }
     assert.equal(packet.data.mode, 'core');
+    assert.deepEqual(packet.data.curve[0], { id: 'introduction', title: '도입', level: -1, note: '이전 메모를 바꾼 곡선 🎨' });
+    assert.equal(packet.data.curve.find(point => point.id === 'crisis').note, '미배정 단계의 메모');
 
     await source.evaluate(() => {
       Object.defineProperty(navigator.clipboard, 'writeText', { value: async () => { throw Error('denied'); } });

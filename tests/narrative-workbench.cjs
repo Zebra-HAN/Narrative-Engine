@@ -121,7 +121,7 @@ const { chromium } = require('playwright');
       await button('다른 기기에 저장').click();
       const transfer = await page.evaluate(() => navigator.clipboard.readText());
       assert.equal(JSON.parse(transfer).project.title, '잃어버린 지도');
-      assert.equal(JSON.parse(transfer).project.curve['01'].note, '첫 욕구가 드러난다');
+      assert.equal(JSON.parse(transfer).project.curve.find(point => point.id === '01').note, '첫 욕구가 드러난다');
       await button('저장 메뉴').click();
       await button('보관함').click();
       const archive = page.locator('#blueprint-archive-dialog');

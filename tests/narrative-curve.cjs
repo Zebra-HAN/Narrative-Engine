@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
       const main = screen.locator('#blueprint-status-main');
       const mini = main.locator('.blueprint-curve-minimap');
       const popup = screen.locator('#blueprint-reader-dialog');
-      const drag = async (target, dx, dy) => {
+      const drag = async (target, dx, dy, during) => {
         const { x, y, width: targetWidth, height } = await target.boundingBox();
         const point = { x: Math.round(x + targetWidth / 2), y: Math.round(y + height / 2) };
         if (width < 500) {
@@ -26,12 +26,14 @@ const { chromium } = require('playwright');
           await cdp.send('Input.dispatchTouchEvent', {
             type: 'touchMove', touchPoints: [{ x: point.x + dx, y: point.y + dy }]
           });
+          await during?.();
           await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
           await cdp.detach();
         } else {
           await page.mouse.move(point.x, point.y);
           await page.mouse.down();
           await page.mouse.move(point.x + dx, point.y + dy, { steps: 6 });
+          await during?.();
           await page.mouse.up();
         }
       };
@@ -62,7 +64,7 @@ const { chromium } = require('playwright');
       await screen.getByRole('spinbutton', { name: '도입 페이지 수' }).fill('10');
       await screen.getByRole('spinbutton', { name: '도입 페이지 수' }).blur();
       await control('서사 곡선 미니맵').click();
-      assert(Math.abs(await ratio() - 2) < .02, 'page count determines band width');
+      assert(Math.abs(await ratio() - 1) < .02, 'page count keeps point spacing equal');
 
       const grip = control('상태 정보 접기 또는 펼치기');
       await tools.click({ position: { x: 82, y: 15 } });
@@ -80,16 +82,109 @@ const { chromium } = require('playwright');
       assert.equal(await grip.getAttribute('aria-expanded'), 'true');
 
       await tools.getByRole('button', { name: '서사 곡선 상세 열기' }).click();
-      assert(await popup.getByRole('heading', { name: '서사 곡선' }).isVisible());
+      assert(await popup.isVisible());
+      assert(!(await popup.locator('#blueprint-reader-title').isVisible()));
+      assert.deepEqual(await popup.locator('.narrative-curve-level').allTextContents(), ['긍정 / 희망', '중립 / 평온', '부정 / 절망']);
+      assert(await control('실행 취소', popup).isDisabled());
       const slider = popup.getByRole('slider', { name: '도입 높낮이' });
       const note = popup.getByRole('textbox', { name: '도입 사건·메모' });
       await note.fill('벽 너머 첫 발견');
+      if (width < 500) {
+        await page.evaluate(() => {
+          Object.defineProperty(visualViewport, 'height', { configurable: true, value: 340 });
+          Object.defineProperty(visualViewport, 'offsetTop', { configurable: true, value: 36 });
+          visualViewport.dispatchEvent(new Event('resize'));
+        });
+        const bounds = await popup.boundingBox();
+        assert(bounds.y >= 36 && bounds.y + bounds.height <= 376);
+        await page.evaluate(() => {
+          delete visualViewport.height;
+          delete visualViewport.offsetTop;
+          visualViewport.dispatchEvent(new Event('resize'));
+        });
+      }
       const drawing = popup.locator('.narrative-curve-line');
       const previous = await drawing.getAttribute('d');
-      await drag(slider, 0, -66);
+      const plot = popup.locator('.narrative-curve-plot');
+      const interval = (await plot.boundingBox()).height * (233 - 58) / 260 / 4;
+      await drag(slider, 0, -Math.round(interval * .53), async () => {
+        assert.equal(await slider.getAttribute('aria-valuenow'), '0');
+        assert.equal(await drawing.getAttribute('d'), previous);
+      });
+      await drag(slider, 0, -Math.round(interval * 2), async () => {
+        assert.equal(await slider.getAttribute('aria-valuenow'), '2');
+      });
       assert.equal(await slider.getAttribute('aria-valuenow'), '2');
       assert.notEqual(await drawing.getAttribute('d'), previous);
       assert.equal(await note.inputValue(), '벽 너머 첫 발견');
+      const curveButton = name => control(name, popup);
+      await curveButton('실행 취소').click();
+      assert.equal(await slider.getAttribute('aria-valuenow'), '0');
+      assert.equal(await note.inputValue(), '벽 너머 첫 발견');
+      await drag(slider, 0, -Math.round(interval * 2));
+      const formButton = name => control(name, choices);
+      await curveButton('저장').click();
+      await choices.getByRole('textbox', { name: '그래프 이름' }).fill('첫 그래프');
+      await formButton('새 그래프로 저장').click();
+      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('narrative_curve_library_v1')));
+      assert.equal((await stored())[0].points[0].note, '벽 너머 첫 발견');
+
+      const label = popup.getByRole('textbox', { name: '1번째 단계 명칭' });
+      await label.fill('');
+      assert.equal(await popup.locator('.narrative-curve-stage').first().inputValue(), '');
+      await curveButton('실행 취소').click();
+      assert.equal(await label.inputValue(), '도입');
+
+      await curveButton('점 추가').click();
+      await plot.click({ position: { x: 2, y: 140 } });
+      assert.equal(await popup.getByRole('slider').count(), 8);
+      assert.equal(await popup.locator('.narrative-curve-stage').first().inputValue(), '');
+      await curveButton('실행 취소').click();
+      assert.equal(await popup.getByRole('slider').count(), 7);
+
+      await slider.focus();
+      await curveButton('점 삭제').click();
+      await formButton('삭제').click();
+      await slider.waitFor({ state: 'detached' });
+      assert.equal(await popup.getByRole('slider').count(), 6);
+      await curveButton('실행 취소').click();
+      assert.equal(await slider.getAttribute('aria-valuenow'), '2');
+      assert.equal(await note.inputValue(), '벽 너머 첫 발견');
+
+      await curveButton('초기화').click();
+      await formButton('예').click();
+      await popup.locator('.narrative-curve-point[aria-valuenow="2"]').waitFor({ state: 'detached' });
+      assert.equal(await note.inputValue(), '');
+      assert.equal(await slider.getAttribute('aria-valuenow'), '0');
+      assert.equal(await label.inputValue(), '도입');
+      assert.equal((await stored())[0].points[0].note, '벽 너머 첫 발견');
+      await curveButton('기본값').click();
+      await formButton('예').click();
+      await plot.locator('[data-point=introduction]').waitFor({ state: 'detached' });
+      await curveButton('실행 취소').click();
+      await curveButton('실행 취소').click();
+      assert.equal(await note.inputValue(), '벽 너머 첫 발견');
+      assert.equal(await slider.getAttribute('aria-valuenow'), '2');
+
+      await note.fill('저장하지 않은 변경');
+      await curveButton('불러오기').click();
+      let entry = choices.locator('.curve-library-entry');
+      await entry.getByRole('button', { name: '이름 변경' }).click();
+      await choices.getByRole('textbox', { name: '그래프 이름' }).fill('수정한 그래프');
+      await formButton('이름 저장').click();
+      await entry.getByRole('button', { name: '복제' }).click();
+      assert.equal((await stored()).length, 2);
+      await entry.last().getByRole('button', { name: '삭제' }).click();
+      await formButton('저장본 삭제').click();
+      assert.equal((await stored()).length, 1);
+      await entry.getByRole('button', { name: '불러오기' }).click();
+      await formButton('불러오기 계속').click();
+      assert.equal(await note.inputValue(), '벽 너머 첫 발견');
+      await note.fill('덮어쓰기 검증');
+      await curveButton('저장').click();
+      await formButton('덮어쓰기 저장').click();
+      assert.equal((await stored())[0].points[0].note, '덮어쓰기 검증');
+      await note.fill('벽 너머 첫 발견');
       await control('닫기', popup).click();
       assert(await mini.getByText('벽 너머 첫 발견').count());
       assert.equal(await screen.locator('.blueprint-progress-count').textContent(), percent);
@@ -99,7 +194,8 @@ const { chromium } = require('playwright');
       await control('다른 기기에 저장').click();
       const transfer = await page.evaluate(() => navigator.clipboard.readText());
       const curve = Object.values(JSON.parse(transfer).data.curve);
-      assert.deepEqual(curve, [{ position: .5, level: 2, note: '벽 너머 첫 발견' }]);
+      assert.equal(curve.length, 7);
+      assert.deepEqual(curve[0], { id: 'introduction', title: '도입', level: 2, note: '벽 너머 첫 발견' });
       await page.reload();
       await enter('단편 7단계');
       await control('서사 곡선 미니맵').click();
@@ -112,6 +208,11 @@ const { chromium } = require('playwright');
       await control('서사 곡선 미니맵').click();
       assert.equal(await mini.locator('.narrative-curve-point').count(), 4);
       assert.equal(await mini.getByText('벽 너머 첫 발견').count(), 0);
+      await mini.click();
+      await curveButton('불러오기').click();
+      await choices.locator('.curve-library-entry').getByRole('button', { name: '불러오기' }).click();
+      assert.equal(await note.inputValue(), '덮어쓰기 검증');
+      assert.equal(await popup.getByRole('slider').count(), 7);
       await context.close();
       console.log('PASS narrative curve', width);
     }

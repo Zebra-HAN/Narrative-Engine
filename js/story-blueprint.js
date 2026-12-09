@@ -342,6 +342,8 @@
       right: 'm9 5 7 7-7 7',
       reset: 'M20 7v5h-5m5 0a8 8 0 1 0-2 6',
       layout: 'M4 5h16v14H4zm7 0v14m3-9h3m-3 4h3',
+      curvePlus: 'M12 5v14M5 12h14',
+      curveUndo: 'M9 5 4 10l5 5m-5-5h10a5 5 0 0 1 0 10',
       diagonal: 'M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7',
       expand: 'm7 9 5-5 5 5m-10 6 5 5 5-5',
       collapse: 'm7 5 5 5 5-5m-10 14 5-5 5 5',
@@ -903,41 +905,30 @@
     inner.append(meterRow, allocationUI.panel);
     const owner = custom?.project ?? draft;
     const persist = custom?.persist ?? persistDraft;
-    const stages = custom?.curveStages ?? (() => allocation(owner).stages.map(({ phase, count }) =>
-      ({ id: phase.id, title: phase.title, count })));
+    const stages = custom?.curveStages ?? (() => allocation(owner).stages.map(({ phase }) =>
+      ({ id: phase.id, title: phase.title })));
     const minimap = button('', openCurve, 'blueprint-curve-minimap');
     minimap.setAttribute('aria-label', '서사 곡선 상세 열기');
     minimap.setAttribute('aria-haspopup', 'dialog');
     main.append(inner, minimap);
 
-    let miniLayout;
-    function updateMinimap(preview, distribution = stages()) {
-      miniLayout = JSON.stringify(distribution);
-      narrativeCurve.render(minimap, distribution, preview ?? owner.curve ?? {}, { element, mini: true });
+    function updateMinimap(points = narrativeCurve.pointsFor(owner.curve, stages())) {
+      narrativeCurve.render(minimap, points, { element, mini: true });
     }
 
     function openCurve() {
-      const grid = renderReaderShell(nameOf(owner), false, '서사 곡선');
-      const scroller = element('div', undefined, 'blueprint-reader-wide narrative-curve-scroll');
-      scroller.dataset.popupSwipeIgnore = '';
-      grid.append(scroller);
-      narrativeCurve.render(scroller, stages(), owner.curve ?? {}, {
-        element,
-        save(id, point) {
-          owner.curve ??= {};
-          owner.curve[id] = point;
-          persist();
-        },
-        updateMini: updateMinimap
+      reader.classList.add('is-narrative-curve');
+      narrativeCurve.open(reader, owner, stages(), {
+        element, button, icon, row, dialog, close: button('닫기', () => reader.close()),
+        confirm: confirmAction, persist, updateMini: updateMinimap
       });
+      const heading = pageHeading('서사 곡선');
+      heading.id = 'blueprint-reader-title';
+      heading.hidden = true;
+      reader.prepend(heading);
+      reader.scrollTop = 0;
       showEditorPopup(reader);
     }
-
-    const refreshMinimap = () => {
-      if (!minimap.firstElementChild) return;
-      const distribution = stages();
-      if (miniLayout !== JSON.stringify(distribution)) updateMinimap(undefined, distribution);
-    };
 
     const memoPanel = element('div', undefined, 'blueprint-status-panel');
     memoPanel.id = 'blueprint-status-memo';
@@ -1032,7 +1023,6 @@
     enablePanelDrag(main, inner, syncPanels, selectStatusPage, () => {
       if (!minimap.firstElementChild) updateMinimap();
     });
-    return refreshMinimap;
   }
 
   function enablePanelDrag(panel, content, syncPanels, selectStatusPage, prepareMinimap) {
@@ -1175,12 +1165,11 @@
     });
     const { totalLabel, count, meter, update } = createEditorMeter();
     const allocationUI = renderAllocation(updateProgress);
-    const refreshMinimap = renderStatus(title, count, meter, totalLabel, allocationUI);
+    renderStatus(title, count, meter, totalLabel, allocationUI);
     function updateProgress() {
       const distribution = allocation(draft);
       update(progress(draft, mode), distribution.total);
       allocationUI.update(distribution);
-      refreshMinimap();
     }
 
     steps().forEach((step, index) => {
@@ -1302,7 +1291,6 @@
         total += pages;
       });
       update(model.progress(), total);
-      refreshMinimap();
     };
     const reset = iconButton('초기화 및 기본값', 'reset', () => openChoices('초기화 및 기본값', [
       { label: '작성 초기화', image: 'reset', action: model.resetAnswers },
@@ -1314,11 +1302,9 @@
         model.persist();
       } }
     ]), 'blueprint-top-reset');
-    const refreshMinimap = renderStatus(title, count, meter, totalLabel, { panel }, {
+    renderStatus(title, count, meter, totalLabel, { panel }, {
       memo, mode: modeButton, reset, project, persist: model.persist,
-      curveStages: () => entries.filter((_, i) => !project.order[i].omitted).map(stage => ({
-        id: stage.id, title: stage.title.slice(5), count: project.pages[stage.id] ?? 0
-      }))
+      curveStages: () => entries.map(stage => ({ id: stage.id, title: stage.title.slice(5) }))
     });
     model.updateChrome();
     panel.scrollLeft = pageControls[index].label.offsetLeft - panel.clientWidth / 2;
@@ -1426,7 +1412,7 @@
     document.getElementById('blueprint-change-mode').focus({ preventScroll: true });
   }
 
-  function renderReaderShell(title, research = false, label = '전체 설계서 확인') {
+  function renderReaderShell(title, research = false) {
     const grid = element('div', undefined, 'blueprint-reader');
     let single = research ? researchReaderColumns : oneColumn;
     grid.classList.toggle('is-single-column', single);
@@ -1437,9 +1423,8 @@
       grid.classList.toggle('is-single-column', single);
       columns.textContent = single ? '2열 보기' : '1열 보기';
     });
-    const isCurve = label === '서사 곡선';
-    reader.classList.toggle('is-narrative-curve', isCurve);
-    const heading = pageHeading(label);
+    reader.classList.remove('is-narrative-curve');
+    const heading = pageHeading('전체 설계서 확인');
     heading.id = 'blueprint-reader-title';
     const close = button('닫기', () => reader.close());
     const workHeading = element('div', undefined, 'blueprint-reader-heading');
@@ -1450,7 +1435,7 @@
     ornament.width = 2099;
     ornament.height = 180;
     workHeading.append(element('p', title, 'blueprint-reader-title'), ornament);
-    reader.replaceChildren(row(heading, ...(isCurve ? [] : [columns]), close), workHeading, grid);
+    reader.replaceChildren(row(heading, columns, close), workHeading, grid);
     reader.scrollTop = 0;
 
     return grid;
@@ -1778,7 +1763,7 @@
   }
 
   async function confirmAction(message, destructiveLabel) {
-    if (archive.open) {
+    if (archive.open || reader.open) {
       return new Promise(resolve => {
         let accepted = false;
         const heading = pageHeading(message);

@@ -1281,11 +1281,49 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
 #screen-story-blueprint .blueprint-status-tools .blueprint-curve-expand svg { width: 16px; height: 16px; }
 
 #blueprint-reader-dialog.is-narrative-curve {
-  width: min(100% - 24px, 880px);
+  top: auto;
+  bottom: max(5dvh, calc(env(safe-area-inset-bottom) + 6px));
+  width: min(calc(100% - max(12px, env(safe-area-inset-left) + env(safe-area-inset-right))), 960px);
+  max-width: none;
+  max-height: calc(100dvh - max(5dvh, env(safe-area-inset-bottom) + 6px) - max(8px, env(safe-area-inset-top)));
+  min-height: min(70dvh, 520px);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  align-items: center;
 }
-#blueprint-reader-dialog.is-narrative-curve #blueprint-reader-title { font-size: 1rem; }
+#screen-story-blueprint.has-keyboard #blueprint-reader-dialog.is-narrative-curve {
+  top: calc(var(--blueprint-top, 0px) + 4px);
+  bottom: auto;
+  max-height: calc(var(--blueprint-height, 100dvh) - 8px);
+  min-height: 0;
+}
+#screen-story-blueprint .curve-toolbar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+#screen-story-blueprint .curve-toolbar-bottom { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#screen-story-blueprint .curve-toolbar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  padding: 3px;
+  min-height: 42px;
+}
+#screen-story-blueprint .curve-toolbar svg { width: 14px; height: 14px; flex: none; }
+#screen-story-blueprint .curve-toolbar [aria-pressed="true"] { outline: 1px solid #ebc574; }
+.curve-feedback { min-height: 1.4em; color: #dbeaff; text-align: center; }
+.curve-library-list { min-height: 0; overflow: auto; display: grid; gap: 8px; }
+.curve-library-entry { overflow-wrap: anywhere; padding: 6px; border: 1px solid #bfd0e5; border-radius: 7px; }
+.curve-library-preview { height: 78px; margin-block: 3px; background: #132d4a; border-radius: 5px; }
+.narrative-curve-scroll.is-placing .narrative-curve-plot,
+#screen-story-blueprint .narrative-curve-scroll.is-placing .narrative-curve-point { cursor: crosshair; }
+
 .narrative-curve-scroll {
+  align-self: stretch;
   min-width: 0;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior-inline: contain;
   background: #132d4a;
@@ -1294,19 +1332,27 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
 .narrative-curve-chart {
   position: relative;
   box-sizing: border-box;
-  height: 260px;
   padding: 0 12px 0 60px;
   color: #eef4ff;
   font-size: 12px;
 }
 .narrative-curve-chart.is-mini {
   height: 100%;
-  padding: 0;
+  padding: 0 0 4px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 13px;
 }
 .narrative-curve-plot {
   position: relative;
-  height: 100%;
+  height: clamp(204px, 39dvh, 370px);
   container-type: inline-size;
+}
+.is-mini .narrative-curve-plot { height: auto; }
+.narrative-curve-labels {
+  display: grid;
+  align-items: stretch;
+  gap: 0;
+  background: #142a43;
 }
 #screen-story-blueprint .narrative-curve-plot svg {
   position: absolute;
@@ -1315,8 +1361,8 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   height: 100%;
   stroke: none;
 }
-.narrative-curve-plot .is-band { fill: #dce8ff08; }
-.narrative-curve-plot .is-stripe { fill: #dce8ff15; }
+.narrative-curve-plot .is-positive { fill: #1a3553; }
+.narrative-curve-plot .is-negative { fill: #162d48; }
 .narrative-curve-plot :is(.narrative-curve-band, .narrative-curve-guide) {
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
@@ -1324,25 +1370,39 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
 .narrative-curve-plot .narrative-curve-band { stroke: #a2b4cc45; }
 .narrative-curve-plot .narrative-curve-guide { stroke: #cbd9ec60; }
 .narrative-curve-plot .narrative-curve-line { stroke: #ebc574; }
-.narrative-curve-stage {
-  position: absolute;
-  bottom: 6px;
+#screen-story-blueprint .narrative-curve-stage {
+  box-sizing: border-box;
+  min-width: 0;
   overflow: hidden;
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.is-mini .narrative-curve-stage { font-size: 9px; bottom: 0; color: #d9e5f5; }
+#screen-story-blueprint input.narrative-curve-stage {
+  border: 1px solid #516b86;
+  border-radius: 0;
+  background: #152c47;
+  color: #eef4ff;
+  min-height: 34px;
+  font-size: 16px;
+}
+#screen-story-blueprint .is-mini .narrative-curve-stage {
+  font-size: 8px;
+  color: #d9e5f54d;
+}
+.is-mini .narrative-curve-guide,
+.is-mini .narrative-curve-band { stroke-width: .75; opacity: .7; }
 .narrative-curve-level {
   position: absolute;
-  left: 4px;
-  width: 50px;
-  display: grid;
+  left: -58px;
+  width: 56px;
   text-align: center;
-  line-height: 1.12;
+  font-size: 10px;
   transform: translateY(-50%);
 }
-.narrative-curve-level small { font-size: 9px; color: #c8d8ee; }
+.narrative-curve-mark.is-selected .narrative-curve-point::before {
+  box-shadow: 0 0 0 2px #132d4a, 0 0 0 4px #fff0bd;
+}
 .narrative-curve-mark {
   position: absolute;
   width: 0;
@@ -1402,7 +1462,10 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   padding: 0;
   border: 0;
   background: transparent;
-  color: #f8edcf;
+  color: #8adfff;
+  -webkit-text-stroke: .5px #0b2138;
+  paint-order: stroke fill;
+  text-shadow: 0 1px 2px #06111f;
   font-size: 9px;
   line-height: 1.12;
 }
