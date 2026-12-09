@@ -20,8 +20,8 @@ const root = path.resolve(__dirname, '..');
     });
     await page.goto('https://mine.test/');await page.waitForTimeout(1600);
     await page.evaluate(()=>switchScreen('screen-home',null,{type:'instant'}));
-    assert.deepEqual(await page.locator('#screen-home button').allTextContents(),['현자의 서고','아이디어 광산','인물 조각실','서사 설계도','창작 여행']);
-    await page.locator('#btn-idea-mine').click();
+    assert.deepEqual(await page.locator('#screen-home button').allTextContents(),['비밀의 방','서사의 지도','창작 여행']);
+    await page.locator('#btn-secret-room').click();await page.locator('#btn-idea-mine').click();
     assert(await page.locator('#mine-page-main').isVisible());
     assert.deepEqual(await page.locator('.mine-menu button').allTextContents(),['되돌아가기','설명','저장 창고','아이디어 채굴하기']);
     const menu=await page.locator('.mine-menu').boundingBox();
@@ -321,7 +321,7 @@ const root = path.resolve(__dirname, '..');
       assert.equal(await savedData(),beforeDelete);
     }
     const dl=page.waitForEvent('download');await page.locator('#mine-export').click();assert((await dl).suggestedFilename().endsWith('.txt'));
-    await page.reload();await page.waitForTimeout(1600);await page.locator('#btn-idea-mine').click();await page.locator('#mine-open-storage').click();
+    await page.reload();await page.waitForTimeout(1600);await page.locator('#btn-secret-room').click();await page.locator('#btn-idea-mine').click();await page.locator('#mine-open-storage').click();
     await page.locator('#mine-saved button').first().click();
     assert.equal(await page.locator('#mine-result').textContent(),text);
     assert.equal(await page.locator('#mine-slots .slot.locked').count(),3,'restored records paint all locks');
@@ -351,7 +351,7 @@ const root = path.resolve(__dirname, '..');
       {mode:5,values:{outcome:'도시 전체가 잠들었다',cause:'오래된 약속이 깨졌기 때문이다'},text:'도시 전체가 잠들었다 왜냐하면 오래된 약속이 깨졌기 때문이다'}
      ].map((x,i)=>({...x,id:'legacy-'+i,time:'이전 기록'}));
      await page.evaluate(items=>localStorage.setItem('narrative_idea_mine_saves_v1',JSON.stringify(items)),legacy);
-     await page.reload();await page.waitForTimeout(1600);await page.locator('#btn-idea-mine').click();await page.locator('#mine-open-storage').click();
+     await page.reload();await page.waitForTimeout(1600);await page.locator('#btn-secret-room').click();await page.locator('#btn-idea-mine').click();await page.locator('#mine-open-storage').click();
      assert.deepEqual(await page.locator('#mine-saved .savedtext').allTextContents(),legacy.map(x=>x.text));
      assert(await page.locator('#mine-page-storage').evaluate(n=>n.scrollHeight>n.clientHeight),'long storage remains scrollable');
      for(let i=0;i<legacy.length;i++){
@@ -365,7 +365,7 @@ const root = path.resolve(__dirname, '..');
      await page.locator('#mine-saved .saveditem').nth(1).locator('button').first().click();
      await page.locator('#mine-save').click();
     await confirm();
-     await page.reload();await page.waitForTimeout(1600);await page.locator('#btn-idea-mine').click();await page.locator('#mine-open-storage').click();
+     await page.reload();await page.waitForTimeout(1600);await page.locator('#btn-secret-room').click();await page.locator('#btn-idea-mine').click();await page.locator('#mine-open-storage').click();
      await page.locator('#mine-saved .saveditem').first().locator('button').first().click();
      assert.equal(await page.locator('#mine-result').textContent(),legacy[1].text,'v1 custom object survives save/reload as v2');
      // Once that old custom object is edited, the new base-form particle rule applies.

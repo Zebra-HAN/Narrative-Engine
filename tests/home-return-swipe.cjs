@@ -87,7 +87,7 @@ const path=require('node:path');
    await page.waitForTimeout(700);
   }
   const active=async()=>{const id=await page.locator('body > .screen.active').getAttribute('id',{timeout:1500}).catch(()=>null);assert(id,'active screen missing at '+page.url());return id};
-  async function mine(){await page.evaluate(()=>switchScreen('screen-home',null,{type:'instant'}));await page.locator('#btn-idea-mine').click()}
+  async function mine(){await page.evaluate(()=>switchScreen('screen-home',null,{type:'instant'}));await page.locator('#btn-secret-room').click();await page.locator('#btn-idea-mine').click()}
   await mine();
   for(const invalid of [{dx:24},{dx:0,dy:150},{dx:-25},{cancel:true}]){
    await swipe(invalid);assert.equal(await active(),'screen-idea-mine','short, vertical, left and canceled gestures do not return home');
@@ -95,20 +95,22 @@ const path=require('node:path');
   await page.locator('#mine-open-guide').click();await guardedSwipe();assert.equal(await active(),'screen-idea-mine','popup blocks home swipe');
   await page.locator('#app-dialog-actions button').click();
   await swipe({cancel:true,expectCue:true});assert.equal(await active(),'screen-idea-mine','canceled home arrow gesture stays in place');
-  await swipe({expectCue:true});assert.equal(await active(),'screen-home','mine main returns home from center');
+  await swipe({expectCue:true});assert.equal(await active(),'screen-secret-room','mine main returns to the secret room');
   for(const options of [{x:32,dx:100},{x:260,dx:90,dy:35},{x:150,dx:70,hold:1250},{x:150,dx:35}]) {
-   await mine();await swipe(options);assert.equal(await active(),'screen-home','natural root swipe '+JSON.stringify(options));
+   await mine();await swipe(options);assert.equal(await active(),'screen-secret-room','natural root swipe '+JSON.stringify(options));
   }
   await page.evaluate(()=>goToCreate());await page.waitForTimeout(300);
   await swipe({expectCue:true});assert.equal(await active(),'screen-home','initial create returns home');
   await page.evaluate(()=>goToNarrative());await page.waitForTimeout(500);
   await swipe({expectCue:true});assert.equal(await active(),'screen-home','story structure returns home');
+  await page.locator('#btn-secret-room').click();
   await page.locator('#btn-creator-notebook').click();
   await page.getByRole('button',{name:'스토리 구조',exact:true}).click();
   await swipe({expectCue:true});assert.equal(await active(),'screen-creator-notebook','story structure returns to its bookshelf');
   await page.getByRole('button',{name:'창작 개념',exact:true}).click();
   await swipe({expectCue:true});assert.equal(await active(),'screen-creator-notebook','placeholder volume returns to its bookshelf');
-  await swipe({expectCue:true});assert.equal(await active(),'screen-home','notebook returns home');
+  await swipe({expectCue:true});assert.equal(await active(),'screen-secret-room','notebook returns to the secret room');
+  await swipe({expectCue:true});assert.equal(await active(),'screen-home','secret room returns home');
   await mine();await page.locator('#mine-open-mining').click();await swipe({x:160,y:260,expectCue:true});
   assert.equal(await active(),'screen-idea-mine');assert(await page.locator('#mine-page-main').isVisible(),'mine subpage swipes to mine main');
   await page.locator('#mine-open-mining').click();await page.locator('#mine-roll').click();

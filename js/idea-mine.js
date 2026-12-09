@@ -579,7 +579,7 @@
   drawSaved();
   switchMode(0);
   document.getElementById('btn-idea-mine').onclick=()=>showPage('main');
-  $('home').onclick=()=>goHome();
+  $('home').onclick=()=>returnToSecretRoom('btn-idea-mine');
   $('open-mining').dataset.sound='miningEntry';
   $('open-mining').onclick=()=>showPage('mining');
   $('back').onclick=()=>showPage('main');

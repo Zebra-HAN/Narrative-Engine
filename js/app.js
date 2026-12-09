@@ -2191,13 +2191,29 @@ function goHome({ instant = false, playSound = true } = {}) {
   if (createScreen) createScreen.classList.remove('entering');
   resetCreativeBackgroundActivation();
 
-  switchScreen('screen-home', null, {
+  const fromSecretRoom = document.getElementById('screen-secret-room').classList.contains('active');
+  switchScreen('screen-home', fromSecretRoom ? () => {
+    document.getElementById('btn-secret-room').focus({ preventScroll: true });
+  } : null, {
     type: instant ? 'instant' : 'dissolve',
     skipHomeIntro: instant,
     duration: FADE_MS_BACK,
     easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)'
   });
 }
+function goToSecretRoom() {
+  switchScreen('screen-secret-room', () => {
+    document.getElementById('secret-room-title').focus({ preventScroll: true });
+  }, { type: 'dissolve' });
+}
+
+function returnToSecretRoom(entryId, { playSound = true } = {}) {
+  if (playSound) playReturnSound();
+  switchScreen('screen-secret-room', () => {
+    document.getElementById(entryId).focus({ preventScroll: true });
+  }, { type: 'dissolve', duration: FADE_MS_BACK });
+}
+
 // Books flow onto shelves in this order. Each new book gets its own screen.
 const CREATOR_NOTEBOOK_BOOKS = [
   { title: '스토리 구조', cover: 'burgundy', screenId: 'screen-narrative' },
@@ -6153,7 +6169,7 @@ window.BackSwipeMotion=(()=> {
 // storage alone reveal the previous screen, without an additional arrow.
 (()=> {
   let gesture=null, suppressClickUntil=0;
-  for(const screen of document.querySelectorAll('#screen-idea-mine, #screen-create, #screen-narrative, #screen-creator-notebook, .notebook-volume')) {
+  for(const screen of document.querySelectorAll('#screen-secret-room, #screen-idea-mine, #screen-create, #screen-narrative, #screen-creator-notebook, .notebook-volume')) {
     const cue=document.createElement('span');cue.className='home-return-cue';cue.setAttribute('aria-hidden','true');screen.appendChild(cue);
   }
   function route() {
@@ -6168,13 +6184,16 @@ window.BackSwipeMotion=(()=> {
         return {screen,previous,kind:'screen',commit:back.commit};
       }
       if(document.getElementById('mine-page-main').hidden)return null;
+      return {screen,kind:'arrow',homeReturn:true,commit:()=>returnToSecretRoom('btn-idea-mine',{playSound:false})};
     } else if(screen?.id==='screen-create') {
       if(currentSubId||!document.getElementById('page-default').classList.contains('active')||canNavigateBackInTrail())return null;
     } else if(screen?.id==='screen-narrative') {
       return {screen,kind:'arrow',homeReturn:true,commit:()=>leaveNarrative({playSound:false})};
     } else if(screen?.classList.contains('notebook-volume')) {
       return {screen,kind:'arrow',homeReturn:true,commit:()=>returnToNotebook({playSound:false})};
-    } else if(screen?.id!=='screen-creator-notebook')return null;
+    } else if(screen?.id==='screen-creator-notebook') {
+      return {screen,kind:'arrow',homeReturn:true,commit:()=>returnToSecretRoom('btn-creator-notebook',{playSound:false})};
+    } else if(screen?.id!=='screen-secret-room')return null;
     return {screen,kind:'arrow',homeReturn:true,commit:()=>goHome({playSound:false})};
   }
   function resetGesture() {
@@ -6227,7 +6246,7 @@ window.BackSwipeMotion=(()=> {
   document.addEventListener('click',e=>{if(BackSwipeMotion.busy||performance.now()<suppressClickUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
 })();
 
-// An independent home entry for future character recruitment.
+// The character studio entry retains its existing availability notice.
 async function openCharacterShop() {
   await showAppNotice('인물 조각실은 준비 중입니다.');
   document.getElementById('btn-character-shop').focus({preventScroll:true});

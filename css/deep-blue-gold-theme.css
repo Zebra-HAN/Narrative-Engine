@@ -1134,3 +1134,66 @@
   word-break: normal;
 }
 .status-png-board .status-idea-section-title { font-size: .8rem; }
+
+#screen-home .home-container { gap: clamp(14px, 2.4dvh, 22px); }
+
+#screen-secret-room {
+  z-index: 80;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 50% 12%, #344861 0%, var(--hotel-deep) 66%);
+  color: var(--hotel-title);
+}
+#screen-secret-room:not(:is(.active, .transition-source, .transition-target)) { visibility: hidden; }
+.secret-room-panel {
+  width: min(100%, 470px);
+  margin: auto;
+  padding: clamp(16px, 4vw, 28px);
+  border: 1px solid var(--hotel-bronze);
+  border-radius: 16px;
+  background: var(--hotel-surface);
+  box-shadow: var(--hotel-edge);
+}
+.secret-room-panel h1 {
+  margin: 6px 0 20px;
+  text-align: center;
+  font: 600 clamp(1.55rem, 5vw, 2rem)/1.4 'Noto Serif KR', serif;
+}
+.secret-room-back {
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--hotel-title);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.secret-room-menu { display: grid; gap: 10px; }
+.secret-room-link {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  padding: 10px 14px;
+  text-align: start;
+  font: inherit;
+  color: var(--hotel-title);
+  background: linear-gradient(155deg, #2a4767, #152a43);
+  border: 1px solid #a98a577a;
+  border-radius: 10px;
+  box-shadow: var(--hotel-small-edge);
+  cursor: pointer;
+}
+.secret-room-link svg {
+  width: 100%;
+  fill: none;
+  stroke: var(--hotel-glint);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#screen-secret-room button:focus-visible { outline: 2px solid var(--hotel-glint); outline-offset: 2px; }
+.secret-room-link:is(:active, .is-pressing) { border-color: var(--hotel-glint); }

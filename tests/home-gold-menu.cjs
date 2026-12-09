@@ -20,7 +20,7 @@ const path=require('node:path');
     await page.goto('https://home.test/');await page.waitForTimeout(1600);
     const home=page.locator('#screen-home');
     await page.evaluate(()=>switchScreen('screen-home',null,{type:'instant'}));await page.waitForTimeout(1450);
-    assert.deepEqual(await home.locator('button').allTextContents(),['현자의 서고','아이디어 광산','인물 조각실','서사 설계도','창작 여행']);
+    assert.deepEqual(await home.locator('button').allTextContents(),['비밀의 방','서사의 지도','창작 여행']);
     assert.equal(await home.locator('.home-menu-divider').count(),0);
     assert(await home.evaluate(n=>getComputedStyle(n).backgroundImage.includes('forestglow.jpg')));
     assert(await home.evaluate(n=>getComputedStyle(n,'::before').backgroundImage.includes('royal-banner.webp')));
@@ -90,12 +90,20 @@ const path=require('node:path');
      }
      await cdp.detach();
     }
+    await page.locator('#btn-secret-room').click();
+    const room=page.locator('#screen-secret-room');
+    const roomButtons=room.locator('.secret-room-link');
+    assert.deepEqual(await roomButtons.allTextContents().then(names=>names.map(name=>name.trim())),['현자의 서고','아이디어 광산','인물 조각실']);
+    assert.equal(await roomButtons.locator('.secret-room-icon').count(),3);
+    assert.equal(await roomButtons.locator('.secret-room-chevron').count(),3);
+    assert(await roomButtons.evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().height>=44)));
     await page.locator('#btn-character-shop').click();
-    assert(await home.evaluate(n=>n.classList.contains('active')));
+    assert(await room.evaluate(n=>n.classList.contains('active')));
     assert.equal(await page.locator('#app-dialog-msg').textContent(),'인물 조각실은 준비 중입니다.');
     await page.locator('#app-dialog-actions button').click();
     assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-character-shop');
     for(const [button,target] of [['btn-creator-notebook','screen-creator-notebook'],['btn-idea-mine','screen-idea-mine'],['btn-story-blueprint','screen-story-blueprint'],['btn-create','screen-create']]){
+     if(target==='screen-idea-mine') await page.locator('#btn-secret-room').click();
      await page.locator('#'+button).click();await page.waitForTimeout(450);
      assert(await page.locator('#'+target).evaluate(n=>n.classList.contains('active')),'original navigation remains');
      if (target==='screen-creator-notebook') {
@@ -138,14 +146,20 @@ const path=require('node:path');
         assert.equal(await cover.evaluate(n=>document.activeElement===n),true);
        }
       }
-      await notebook.getByRole('button',{name:'← 홈으로'}).click();
-      await page.locator('#screen-home.active').waitFor();
+      await notebook.getByRole('button',{name:'← 비밀의 방으로'}).click();
+      await room.locator('#btn-creator-notebook').waitFor();
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-creator-notebook');
+     }
+     if (target==='screen-idea-mine') {
+      await page.locator('#mine-home').click();
+      await room.locator('#btn-idea-mine').waitFor();
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-idea-mine');
      }
      await page.evaluate(()=>switchScreen('screen-home',null,{type:'instant',skipHomeIntro:true}));
      await page.waitForFunction(()=>[...document.querySelectorAll('#screen-home .home-link')].every(button=>getComputedStyle(button).opacity==='1'));
     }
     assert.deepEqual(errors,[]);
-    console.log(`PASS ${engine.name()} ${width}x${height}: five compact menus, no dividers, opaque text with a metallic gradient, stable layout, placeholder and original routes`);
+    console.log(`PASS ${engine.name()} ${width}x${height}: three home menus, no dividers, opaque text with a metallic gradient, stable layout, placeholder and original routes`);
     await page.close();
    }
   }finally{await browser.close();}

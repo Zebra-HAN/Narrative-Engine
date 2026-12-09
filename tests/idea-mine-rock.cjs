@@ -19,7 +19,7 @@ const root=path.resolve(__dirname,'..');
      try{await route.fulfill({body:await fs.readFile(file),contentType:types[ext]||'application/octet-stream'});}catch{await route.fulfill({status:404,body:''});}
     });
     await page.goto('https://mine.test/');await page.waitForTimeout(1600);
-    await page.locator('#btn-idea-mine').click();await page.locator('#mine-open-mining').click();
+    await page.locator('#btn-secret-room').click();await page.locator('#btn-idea-mine').click();await page.locator('#mine-open-mining').click();
     const surface=page.locator('#mine-page-mining .idea-display');
     assert.equal(await page.locator('#mine-result').textContent(),'');
     const appearance=await surface.evaluate(n=>{
