@@ -11,7 +11,13 @@
   const footer = document.getElementById('blueprint-footer');
   const dialog = document.getElementById('blueprint-dialog');
   const reader = document.getElementById('blueprint-reader-dialog');
-  const deleteDialog = document.getElementById('blueprint-delete-dialog');
+  const confirmDialog = document.getElementById('blueprint-confirm-dialog');
+  document.addEventListener('pointerdown', () => screen.classList.remove('uses-keyboard-navigation'), true);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Tab' || (['Enter', ' '].includes(event.key) && event.target.closest?.('button, summary, a[href]'))) {
+      screen.classList.add('uses-keyboard-navigation');
+    }
+  }, true);
   const archive = document.getElementById('blueprint-archive-dialog');
   const notice = document.getElementById('blueprint-notice');
   const prefix = 'narrative_blueprint_v1:';
@@ -990,7 +996,7 @@
       });
       const heading = pageHeading('서사 곡선');
       heading.id = 'blueprint-reader-title';
-      reader.prepend(row(heading, button('닫기', () => reader.close())), renderReaderWorkTitle(nameOf(owner)));
+      reader.prepend(row(heading, button('닫기', () => reader.close())));
       reader.scrollTop = 0;
       showEditorPopup(reader);
     }
@@ -1685,7 +1691,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  for (const popup of [dialog, reader, archive, deleteDialog]) {
+  for (const popup of [dialog, reader, archive, confirmDialog]) {
     let startedOutside = false;
     function outside(event) {
       const bounds = popup.getBoundingClientRect();
@@ -1892,26 +1898,21 @@
   }
 
   async function confirmAction(message, destructiveLabel) {
-    if (destructiveLabel === '삭제') {
-      if (deleteDialog.open) return false;
-      deleteDialog.querySelector('.app-dialog-msg').textContent = message;
-      deleteDialog.returnValue = '';
+    const deletion = destructiveLabel === '삭제';
+    if (deletion || archive.open || reader.open || dialog.open) {
+      if (confirmDialog.open) return false;
+      confirmDialog.querySelector('.app-dialog-msg').textContent = message;
+      const actions = confirmDialog.querySelector('form');
+      const cancel = button(destructiveLabel ? '취소' : '아니오', () => confirmDialog.close());
+      cancel.className = 'app-dialog-btn app-dialog-btn-cancel';
+      const accept = button(destructiveLabel ?? '예', () => confirmDialog.close('accepted'));
+      accept.className = 'app-dialog-btn ' + (deletion ? 'app-dialog-btn-danger' : 'app-dialog-btn-confirm');
+      actions.replaceChildren(...(deletion ? [accept, cancel] : [cancel, accept]));
+      confirmDialog.returnValue = '';
       return new Promise(resolve => {
-        deleteDialog.addEventListener('close', () => resolve(deleteDialog.returnValue === 'delete'), { once: true });
-        deleteDialog.showModal();
-      });
-    }
-    if (archive.open || reader.open) {
-      return new Promise(resolve => {
-        let accepted = false;
-        const heading = pageHeading(message);
-        heading.id = 'blueprint-dialog-title';
-        const cancel = button('취소', () => dialog.close());
-        const confirm = button(destructiveLabel ?? '예', () => { accepted = true; dialog.close(); });
-        dialog.replaceChildren(heading, row(cancel, confirm));
-        dialog.addEventListener('close', () => resolve(accepted), { once: true });
-        dialog.showModal();
-        cancel.focus();
+        confirmDialog.addEventListener('close', () => resolve(confirmDialog.returnValue === 'accepted'), { once: true });
+        cancel.autofocus = true;
+        confirmDialog.showModal();
       });
     }
     const trigger = document.activeElement;
@@ -1984,7 +1985,7 @@
 
   function canDragFooter() {
     return (page === 'editor' || page === 'research-stage') && footer.offsetHeight > 0 &&
-      !screen.inert && !dialog.open && !archive.open && !reader.open && !deleteDialog.open;
+      !screen.inert && !dialog.open && !archive.open && !reader.open && !confirmDialog.open;
   }
 
   function footerReach(target, x, y) {

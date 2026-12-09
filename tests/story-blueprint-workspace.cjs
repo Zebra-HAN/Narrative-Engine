@@ -77,6 +77,8 @@ const { chromium } = require('playwright');
     assert.equal((await fills())[0], '25%');
     await tap('초기화 및 기본값');
     await tap('기본값');
+    const positive = page.locator('#app-dialog-actions').getByRole('button', { name: '예', exact: true });
+    assert.equal(await positive.evaluate(node => getComputedStyle(node).borderColor), 'rgb(135, 184, 138)');
     await confirm('아니오');
     assert(await screen.getByText('총 47p', { exact: true }).isVisible());
     const introductionPages = screen.getByRole('spinbutton', { name: '도입 페이지 수' });
@@ -129,7 +131,7 @@ const { chromium } = require('playwright');
       await popup.waitFor({ state: 'hidden' });
     }
     await tap('훅 작성 내용 삭제');
-    const confirmPopup = screen.locator('#blueprint-delete-dialog');
+    const confirmPopup = screen.locator('#blueprint-confirm-dialog');
     await confirmPopup.waitFor();
     await page.touchscreen.tap(4, 4);
     await confirmPopup.waitFor({ state: 'hidden' });

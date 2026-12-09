@@ -55,13 +55,20 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   transform: scale(.96);
 }
 #screen-story-blueprint button:disabled { cursor: default; opacity: .42; }
-#screen-story-blueprint :focus-visible {
+/* A programmatic focus transfer can match :focus-visible after editing text. */
+#screen-story-blueprint :focus,
+#screen-story-blueprint[data-page] button:focus,
+body:has(#screen-story-blueprint.active) #app-dialog-actions button:focus {
+  outline: none;
+}
+#screen-story-blueprint :is(input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable="true"]):focus {
   outline: 2px solid var(--blueprint-accent);
   outline-offset: 2px;
 }
-/* A navigation announcement can receive focus without becoming a control. */
-#screen-story-blueprint :is(.blueprint-step-intro h3, .blueprint-item-heading h4, #blueprint-dialog-title)[tabindex="-1"]:focus {
-  outline: none;
+#screen-story-blueprint.uses-keyboard-navigation :is(button, select, summary, a[href], .blueprint-step-strip):focus-visible,
+body:has(#screen-story-blueprint.active.uses-keyboard-navigation) #app-dialog-actions button:focus-visible {
+  box-shadow: inset 0 -3px #358abb;
+  text-decoration: underline;
 }
 #screen-story-blueprint :is(.blueprint-primary, [aria-pressed="true"], [aria-current="step"], button[aria-expanded="true"]) {
   border-color: #94cfc6;
@@ -1048,7 +1055,7 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   border-color: #a58d6790;
   background: linear-gradient(155deg, #2a4b62, #19354b);
 }
-#screen-story-blueprint #blueprint-reader-dialog :focus-visible { outline-color: #ead3a0; }
+
 
 #blueprint-archive-dialog {
   width: min(100% - 24px, 500px);
@@ -1290,11 +1297,19 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   max-width: none;
   max-height: calc(100dvh - max(5dvh, env(safe-area-inset-bottom) + 6px) - max(8px, env(safe-area-inset-top)));
   min-height: 0;
-  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   align-items: center;
 }
-#screen-story-blueprint #blueprint-reader-dialog.is-narrative-curve #blueprint-reader-title { font-size: 1rem; }
-#blueprint-reader-dialog.is-narrative-curve .blueprint-reader-heading { padding-block: 4px; gap: 4px; }
+#screen-story-blueprint #blueprint-reader-dialog.is-narrative-curve #blueprint-reader-title {
+  font: 800 1.02rem/1.45 'Noto Serif KR', serif;
+  letter-spacing: .04em;
+}
+.is-narrative-curve .narrative-curve-scroll > .narrative-curve-chart {
+  display: grid;
+  min-height: 100%;
+  grid-template-rows: minmax(204px, 1fr) auto;
+}
+.is-narrative-curve .narrative-curve-scroll .narrative-curve-plot { height: auto; }
 #screen-story-blueprint.has-keyboard #blueprint-reader-dialog.is-narrative-curve {
   top: calc(var(--blueprint-top, 0px) + 4px);
   bottom: auto;
@@ -1318,7 +1333,7 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   min-height: 42px;
 }
 #screen-story-blueprint .curve-toolbar svg { width: 14px; height: 14px; flex: none; }
-#screen-story-blueprint .curve-toolbar [aria-pressed="true"] { outline: 1px solid #ebc574; }
+#screen-story-blueprint .curve-toolbar [aria-pressed="true"] { background: #35628b; }
 .curve-feedback { min-height: 1.4em; color: #dbeaff; text-align: center; }
 .curve-library-list { min-height: 0; overflow: auto; display: grid; gap: 8px; }
 .curve-library-entry { overflow-wrap: anywhere; padding: 6px; border: 1px solid #bfd0e5; border-radius: 7px; }
@@ -1563,7 +1578,7 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
 #blueprint-status.is-status-folded:has(#blueprint-status-memo.is-folded) { touch-action: none; }
 #screen-story-blueprint .blueprint-management button svg { translate: 0 -3px; }
 
-#blueprint-delete-dialog.app-dialog {
+#blueprint-confirm-dialog.app-dialog {
   inset: 0;
   margin: auto;
   width: min(320px, calc(100% - 32px));
@@ -1572,16 +1587,24 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   color: #202932;
   transform: none;
 }
-#screen-story-blueprint #blueprint-delete-dialog .app-dialog-msg { margin-bottom: 18px; color: #202932; }
-#screen-story-blueprint #blueprint-delete-dialog button { min-height: 42px; }
-#screen-story-blueprint #blueprint-delete-dialog .app-dialog-btn-danger {
+#screen-story-blueprint #blueprint-confirm-dialog .app-dialog-msg { margin-bottom: 18px; color: #202932; }
+#screen-story-blueprint #blueprint-confirm-dialog button { min-height: 44px; }
+#screen-story-blueprint #blueprint-confirm-dialog .app-dialog-btn-confirm,
+body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-confirm {
+  background: #e2f5e1;
+  color: #205a32;
+  border-color: #87b88a !important;
+}
+#screen-story-blueprint #blueprint-confirm-dialog .app-dialog-btn-danger {
   background: #a83c39;
   color: #fff;
+  border-color: #a83c39 !important;
   font-weight: 700;
 }
-#screen-story-blueprint #blueprint-delete-dialog .app-dialog-btn-cancel {
+#screen-story-blueprint #blueprint-confirm-dialog .app-dialog-btn-cancel {
   background: #f5f7f8;
   color: #202932;
+  border-color: #dce3e7 !important;
 }
 
 .blueprint-v2-substage {

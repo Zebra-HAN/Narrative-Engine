@@ -65,7 +65,7 @@
     <button class="home-link" id="btn-story-blueprint" data-sound="card"><span class="home-menu-label">서사의 지도</span></button>
     <button class="home-link" id="btn-create" data-sound="card" onclick="goToCreate()"><span class="home-menu-label">창작 여행</span></button>
   </div>
-  <p class="home-version">v26.1209.2311</p>
+  <p class="home-version">v26.1209.2320</p>
 </div>
 
 
@@ -123,12 +123,9 @@
   <div id="blueprint-notice" class="blueprint-toast" role="status"></div>
   <footer id="blueprint-footer"></footer>
   <dialog id="blueprint-dialog" aria-labelledby="blueprint-dialog-title"></dialog>
-  <dialog id="blueprint-delete-dialog" class="app-dialog" role="alertdialog" aria-labelledby="blueprint-delete-message">
-    <p id="blueprint-delete-message" class="app-dialog-msg"></p>
-    <form class="app-dialog-actions" method="dialog">
-      <button class="app-dialog-btn app-dialog-btn-danger" value="delete">삭제</button>
-      <button class="app-dialog-btn app-dialog-btn-cancel" value="cancel" autofocus>취소</button>
-    </form>
+  <dialog id="blueprint-confirm-dialog" class="app-dialog" role="alertdialog" aria-labelledby="blueprint-confirm-message">
+    <p id="blueprint-confirm-message" class="app-dialog-msg"></p>
+    <form class="app-dialog-actions" method="dialog"></form>
   </dialog>
   <dialog id="blueprint-archive-dialog" aria-labelledby="blueprint-archive-title"></dialog>
   <dialog id="blueprint-reader-dialog" aria-labelledby="blueprint-reader-title"></dialog>

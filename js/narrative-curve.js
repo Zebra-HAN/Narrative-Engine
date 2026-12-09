@@ -402,11 +402,10 @@ const narrativeCurve = (() => {
           message.textContent = '서사 곡선을 불러왔습니다.';
         };
         item.append(element('strong', record.name), preview, row(
-          button('불러오기', () => {
-            if (JSON.stringify(points) === state.baseline) { load(); return; }
-            libraryModal('저장하지 않은 곡선 변경사항이 있습니다.', [
-              row(button('취소', library), button('불러오기 계속', load))
-            ]);
+          button('불러오기', async () => {
+            if (JSON.stringify(points) !== state.baseline &&
+                !await confirm('저장하지 않은 곡선 변경사항이 있습니다.', '불러오기 계속')) return;
+            load();
           }),
           button('이름 변경', () => {
             const name = nameField(record.name);

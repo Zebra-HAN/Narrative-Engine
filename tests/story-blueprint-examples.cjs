@@ -39,7 +39,8 @@ const { chromium } = require('playwright');
     assert.equal(await dialog.locator(':focus').evaluate(node => getComputedStyle(node).outlineStyle), 'none');
     await page.keyboard.press('Tab');
     assert.equal(await dialog.locator(':focus').textContent(), '보관함');
-    assert.equal(await dialog.locator(':focus').evaluate(node => getComputedStyle(node).outlineStyle), 'solid');
+    assert.equal(await dialog.locator(':focus').evaluate(node => getComputedStyle(node).outlineStyle), 'none');
+    assert.match(await dialog.locator(':focus').evaluate(node => getComputedStyle(node).boxShadow), /inset/);
     await page.keyboard.press('Escape');
 
     await tap('전개');
