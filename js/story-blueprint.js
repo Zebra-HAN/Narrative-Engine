@@ -5,6 +5,7 @@
   const screen = document.getElementById('screen-story-blueprint');
   const view = document.getElementById('blueprint-view');
   const body = document.getElementById('blueprint-body');
+  const scrollLead = document.getElementById('blueprint-scroll-lead');
   const header = screen.querySelector('.blueprint-header');
   const status = document.getElementById('blueprint-status');
   const footer = document.getElementById('blueprint-footer');
@@ -29,6 +30,7 @@
   const researchExamples = new Set();
   let researchStageParent;
   let statusOpen = true;
+  let footerOpen = true;
   let statusPage = 0;
   let memoOpen = false;
   const suspendedEditors = [];
@@ -237,6 +239,7 @@
   function go(next, { keepPosition = false, keepNotice = false, focusBack = true } = {}) {
     const previousScroll = body.scrollTop;
     cancelSwipe();
+    finishFooterDrag(true);
     view.getAnimations().forEach(animation => animation.cancel());
     inputObserver.disconnect();
     percentObserver.disconnect();
@@ -296,8 +299,12 @@
       renderNarrativeResearch(view, page, researchStage, {
         element, button, go, copy, tell, confirmAction, field, iconButton, textarea, renderArtwork,
         renderExampleGroup, renderWorkExample, mountResearchEditor: model => mountResearchEditor(model, back),
-        expanded: researchExpanded, examples: researchExamples, instanceId: researchInstance, openStage(number, instanceId) {
-        if (page !== 'research-stage') researchStageParent = page;
+        expanded: researchExpanded, examplesVisible: id => researchExamples.has(id),
+        instanceId: researchInstance, openStage(number, instanceId) {
+        if (page !== 'research-stage') {
+          researchStageParent = page;
+          footerOpen = true;
+        }
         researchExpanded = false;
         researchStage = number;
         researchInstance = instanceId;
@@ -308,9 +315,12 @@
     }
     if (roomMenu) footer.append(back);
     else if (!editing) footer.append(row(back));
-    body.scrollTop = keepPosition ? previousScroll : 0;
+    if (editing) {
+      measureStatus();
+      measureFooter();
+    }
+    body.scrollTop = keepPosition ? previousScroll : editing ? scrollLead.offsetHeight : 0;
     fitViewport();
-    if (editing) measureFooter();
     if (focusBack) back.focus({ preventScroll: true });
   }
 
@@ -377,7 +387,7 @@
     const slot = archiveSlot(entry);
     const pending = readDraft(slot);
     if (entry.id === draft.id && (pending || JSON.stringify(entry) === JSON.stringify(draft))) return;
-    suspendedEditors.push({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, statusPage, memoOpen,
+    suspendedEditors.push({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, statusPage, memoOpen, footerOpen,
       editorFrom, archiveType, scroll: body.scrollTop, examples: [...openExamples] });
     startEditor(pending?.id === entry.id && pending.type === entry.type ? pending : entry, slot, 'archive');
   }
@@ -392,6 +402,7 @@
     oneColumn = false;
     needsWork = false;
     statusOpen = true;
+    footerOpen = true;
     statusPage = 0;
     memoOpen = false;
     openExamples.clear();
@@ -493,11 +504,10 @@
       measure.rows = 1;
       measure.value = input.value.slice(0, caretOffset) + '\u200b';
       const caretBottom = input.getBoundingClientRect().top + measure.scrollHeight + inset;
-      const bounds = body.getBoundingClientRect();
-      const bottom = Math.min(bounds.bottom, footer.getBoundingClientRect().top || bounds.bottom);
+      const { top, bottom } = writingBounds();
       const lineHeight = parseFloat(getComputedStyle(input).lineHeight) || 20;
       if (caretBottom > bottom - 8) body.scrollTop += caretBottom - bottom + 8;
-      else if (caretBottom - lineHeight < bounds.top + 8) body.scrollTop += caretBottom - lineHeight - bounds.top - 8;
+      else if (caretBottom - lineHeight < top + 8) body.scrollTop += caretBottom - lineHeight - top - 8;
     }
     measure.remove();
   }
@@ -531,14 +541,20 @@
     return input;
   }
 
-  function revealInBody(target, alignStart = false) {
+  function writingBounds() {
     const bounds = body.getBoundingClientRect();
-    const item = target.getBoundingClientRect();
     const bottom = Math.min(bounds.bottom, footer.getBoundingClientRect().top || bounds.bottom);
-    if (alignStart || (item.top < bounds.top && item.bottom < bottom)) {
-      body.scrollTop += item.top - bounds.top - 8;
-    } else if (item.top >= bounds.top && item.bottom > bottom - 8) {
-      body.scrollTop += Math.min(item.bottom - bottom + 8, item.top - bounds.top - 8);
+    const panelBottom = status.getBoundingClientRect().bottom;
+    return { top: Math.min(bottom - 28, Math.max(bounds.top, panelBottom)), bottom };
+  }
+
+  function revealInBody(target, alignStart = false) {
+    const { top, bottom } = writingBounds();
+    const item = target.getBoundingClientRect();
+    if (alignStart || (item.top < top && item.bottom < bottom)) {
+      body.scrollTop += item.top - top - 8;
+    } else if (item.top >= top && item.bottom > bottom - 8) {
+      body.scrollTop += Math.min(item.bottom - bottom + 8, item.top - top - 8);
     }
   }
 
@@ -782,7 +798,7 @@
     if (item.note) hints.append(element('p', item.note, 'blueprint-hints'));
     const related = relatedPrinciples(item.id);
     if (related) hints.append(related);
-    hints.hidden = !openExamples.has(stepId);
+    hints.hidden = !openExamples.has(expanded ? steps()[activeStep].id : stepId);
     const clear = button('', async () => {
       if (!await confirmAction('이 항목의 작성 내용을 삭제하시겠습니까?')) return;
       draft.values[item.id] = '';
@@ -943,6 +959,7 @@
     memoButton.setAttribute('aria-label', '메모');
     memoButton.replaceChildren(icon('memo'));
     function toggleStatus() {
+      UI_SOUND.play(CARD_INFO_OPEN_SOUND);
       statusOpen = !statusOpen;
       if (!statusOpen) memoOpen = false;
       syncPanels();
@@ -1036,7 +1053,7 @@
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
         canSlide: statusOpen && panel.contains(event.target), axis: '' };
     };
-    status.onpointermove = event => {
+    screen.onpointermove = event => {
       if (drag?.id !== event.pointerId) return;
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
@@ -1082,6 +1099,7 @@
       const from = panel.getBoundingClientRect().height;
       const dy = event.clientY - gesture.y;
       if (!cancelled && Math.abs(dy) >= Math.min(36, gesture.max * .3)) {
+        if (statusOpen !== (dy > 0)) UI_SOUND.play(CARD_INFO_OPEN_SOUND);
         statusOpen = dy > 0;
         if (!statusOpen) memoOpen = false;
       }
@@ -1093,8 +1111,8 @@
           { duration: 180, easing: 'ease-out' });
       }
     }
-    status.onpointerup = event => finish(event, false);
-    status.onpointercancel = event => finish(event, true);
+    screen.onpointerup = event => finish(event, false);
+    screen.onpointercancel = event => finish(event, true);
   }
 
   status.addEventListener('click', event => {
@@ -1104,8 +1122,25 @@
     event.stopImmediatePropagation();
   }, true);
 
+  function measureStatus() {
+    if (!statusOpen || status.querySelector('.is-dragging')) return;
+    const main = status.querySelector('#blueprint-status-main');
+    if (main?.getAnimations().length) return;
+    const inner = main?.querySelector('.blueprint-status-inner');
+    const tools = status.querySelector('.blueprint-status-tools');
+    if (!inner || !tools || !status.offsetHeight || !inner.scrollHeight) return;
+    const style = getComputedStyle(status);
+    const inset = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth']
+      .reduce((total, key) => total + parseFloat(style[key]), 0);
+    screen.style.setProperty('--blueprint-top-reserve', Math.min(inner.scrollHeight + tools.offsetHeight + inset, screen.clientHeight * .55, 310) + 'px');
+  }
+
+  window.addEventListener('resize', measureStatus);
+
   function measureFooter() {
-    const height = footer.getBoundingClientRect().height;
+    const height = footer.offsetHeight;
+    const management = footer.querySelector('.blueprint-management');
+    if (management?.offsetHeight) footer.style.setProperty('--blueprint-management-height', management.offsetHeight + 'px');
     // Keep the last visible height while the keyboard hides the footer. CSS
     // restores that reserve in the same layout that brings back the footer.
     if (height) screen.style.setProperty('--blueprint-footer-height', height + 'px');
@@ -1203,16 +1238,23 @@
     ]));
     saveMenu.setAttribute('aria-haspopup', 'dialog');
     const step = steps()[activeStep];
-    const examples = iconButton('예시', 'sparkle', () => {
-      const open = !openExamples.has(step.id);
-      if (open) openExamples.add(step.id);
-      else openExamples.delete(step.id);
-      examples.setAttribute('aria-expanded', open);
-      view.querySelectorAll('#blueprint-step-' + step.id + ' .blueprint-examples').forEach(hints => { hints.hidden = !open; });
-    });
-    examples.disabled = !step.items;
-    examples.setAttribute('aria-expanded', openExamples.has(step.id));
+    const examples = examplesToggle(openExamples, step.id, expanded);
+    examples.disabled = !expanded && !step.items;
     mountEditorFooter(back, expand, read, saveMenu, examples, renderStepNavigation());
+  }
+
+  function examplesToggle(state, activeId, showAll, reveal = false) {
+    const examples = iconButton('예시', 'sparkle', () => {
+      const open = !state.has(activeId);
+      if (open) state.add(activeId);
+      else state.delete(activeId);
+      examples.setAttribute('aria-expanded', open);
+      const hints = view.querySelectorAll('.blueprint-examples');
+      hints.forEach(hint => { hint.hidden = !open; });
+      if (open && reveal && !showAll && hints[0]) revealInBody(hints[0], true);
+    });
+    examples.setAttribute('aria-expanded', state.has(activeId));
+    return examples;
   }
 
   function mountEditorFooter(back, expand, read, saveMenu, examples, navigation) {
@@ -1220,6 +1262,16 @@
     const management = row(back, expand, read, saveMenu, examples);
     management.classList.add('blueprint-management');
     footer.append(navigation.shell, management);
+    navigation.shell.tabIndex = 0;
+    navigation.shell.setAttribute('role', 'group');
+    navigation.shell.setAttribute('aria-label', '하단 기능 패널');
+    navigation.shell.addEventListener('keydown', event => {
+      if (event.target !== navigation.shell || !['Enter', ' '].includes(event.key)) return;
+      event.preventDefault();
+      setFooterOpen(!footerOpen);
+    });
+    setFooterOpen(footerOpen);
+    footer.getAnimations().forEach(animation => animation.cancel());
     navigation.revealSelected();
   }
 
@@ -1343,16 +1395,7 @@
       ], { saveTiles: true }) }
     ]));
     for (const control of [read, saveMenu, reset, modeButton]) control.setAttribute('aria-haspopup', 'dialog');
-    const examples = iconButton('예시', 'sparkle', () => {
-      const open = !researchExamples.has(current.id);
-      if (open) researchExamples.add(current.id);
-      else researchExamples.delete(current.id);
-      examples.setAttribute('aria-expanded', open);
-      const reference = view.querySelector('[data-research-examples="' + current.id + '"]');
-      reference.hidden = !open;
-      if (open) revealInBody(reference, true);
-    });
-    examples.setAttribute('aria-expanded', researchExamples.has(current.id));
+    const examples = examplesToggle(researchExamples, current.id, researchExpanded, true);
     const navigate = renderStepNavigation(entries, index, model.choose);
     mountEditorFooter(back, expand, read, saveMenu, examples, navigate);
     const activeHeading = document.getElementById('blueprint-step-' + current.id)?.querySelector('h3');
@@ -1365,8 +1408,9 @@
         revealInBody(card, true);
       }
     }
-    fitViewport();
+    measureStatus();
     measureFooter();
+    fitViewport();
   }
 
   function showEditorPopup(popup) {
@@ -1396,7 +1440,7 @@
 
   function returnToSuspendedEditor() {
     const origin = suspendedEditors.pop();
-    ({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, statusPage, memoOpen, editorFrom } = origin);
+    ({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, statusPage, memoOpen, footerOpen, editorFrom } = origin);
     openExamples.clear();
     origin.examples.forEach(id => openExamples.add(id));
     go('editor');
@@ -1829,6 +1873,106 @@
     go(parent[page]);
   }
 
+  let footerDrag;
+  let suppressFooterClickUntil = 0;
+
+  function setFooterOpen(open) {
+    footerOpen = open;
+    footer.classList.toggle('is-folded', !open);
+    const strip = footer.querySelector('.blueprint-step-strip');
+    const management = footer.querySelector('.blueprint-management');
+    if (strip) strip.setAttribute('aria-expanded', open);
+    if (management) {
+      if (!open && management.contains(document.activeElement)) strip?.focus({ preventScroll: true });
+      management.inert = !open;
+    }
+  }
+
+  function canDragFooter() {
+    return (page === 'editor' || page === 'research-stage') && footer.offsetHeight > 0 &&
+      !screen.inert && !dialog.open && !archive.open && !reader.open;
+  }
+
+  function footerReach(target, x, y) {
+    if (!canDragFooter()) return false;
+    const bounds = body.getBoundingClientRect();
+    if (y < bounds.bottom - Math.min(165, bounds.height * .18) ||
+        x < bounds.left + 14 || x > bounds.right - 14) return false;
+    // The expanded hit area uses empty space around writing cards, never their controls.
+    return window.getSelection()?.isCollapsed !== false &&
+      !target.closest('.blueprint-item, .blueprint-review-item, .narrative-writing-card, .blueprint-examples, button, input, textarea, select, summary, label, a, h2, h3, h4, p, [contenteditable]');
+  }
+
+  function beginFooterDrag(x, y, pointerId) {
+    suppressFooterClickUntil = 0;
+    footerDrag = { x, y, pointerId, live: false };
+  }
+
+  function trackFooterDrag(x, y, event) {
+    const gesture = footerDrag;
+    if (!gesture) return false;
+    const dx = x - gesture.x;
+    const dy = y - gesture.y;
+    if (!gesture.live) {
+      if (Math.hypot(dx, dy) < 10) return false;
+      if (Math.abs(dy) < Math.abs(dx) * 1.35 || (footerOpen ? dy < 0 : dy > 0) ||
+          (gesture.pointerId === undefined && !event.cancelable)) {
+        footerDrag = null;
+        return false;
+      }
+      const management = footer.querySelector('.blueprint-management');
+      const safe = parseFloat(getComputedStyle(screen).getPropertyValue('--blueprint-safe-bottom')) || 0;
+      gesture.travel = management.offsetHeight + parseFloat(getComputedStyle(footer).rowGap) - safe;
+      const transform = getComputedStyle(footer).transform;
+      gesture.start = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+      gesture.live = true;
+      footer.classList.add('is-dragging');
+      if (gesture.pointerId !== undefined) screen.setPointerCapture(gesture.pointerId);
+      cancelSwipe();
+    }
+    if (event.cancelable) event.preventDefault();
+    gesture.distance = dy;
+    const offset = Math.max(0, Math.min(gesture.travel, gesture.start + dy));
+    footer.style.setProperty('--blueprint-footer-offset', offset + 'px');
+    return true;
+  }
+
+  function finishFooterDrag(cancelled = false) {
+    const gesture = footerDrag;
+    footerDrag = null;
+    if (!gesture?.live) return;
+    suppressFooterClickUntil = performance.now() + 350;
+    const distance = gesture.distance;
+    const commit = !cancelled && Math.abs(distance) >= Math.min(32, gesture.travel * .4);
+    // Commit the pointer position before CSS animates the remaining travel.
+    footer.getBoundingClientRect();
+    footer.classList.remove('is-dragging');
+    footer.style.removeProperty('--blueprint-footer-offset');
+    setFooterOpen(commit ? distance < 0 : footerOpen);
+  }
+
+  screen.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || !canDragFooter()) return;
+    suppressFooterClickUntil = 0;
+    if (footer.contains(event.target) || (event.pointerType === 'mouse' && body.contains(event.target) &&
+      footerReach(event.target, event.clientX, event.clientY))) beginFooterDrag(event.clientX, event.clientY, event.pointerId);
+  });
+  screen.addEventListener('pointermove', event => {
+    if (footerDrag?.pointerId === event.pointerId) trackFooterDrag(event.clientX, event.clientY, event);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    screen.addEventListener(type, event => {
+      if (type === 'lostpointercapture' && event.target !== screen) return;
+      if (footerDrag?.pointerId === event.pointerId) finishFooterDrag(type !== 'pointerup');
+    });
+  }
+  screen.addEventListener('click', event => {
+    if (!event.detail || performance.now() >= suppressFooterClickUntil) return;
+    if (!footer.contains(event.target) && !body.contains(event.target) && event.target !== screen) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+
   // Only the central surface tracks a swipe. Title, stage tags and footer keep
   // their own controls, and starting on a field leaves native editing alone.
   let swipe;
@@ -1853,22 +1997,29 @@
 
   body.addEventListener('touchstart', event => {
     cancelSwipe();
+    suppressSwipeClickUntil = 0;
     if (event.touches.length !== 1 || screen.inert || dialog.open || reader.open || archive.open) return;
+    const touch = event.touches[0];
+    if (footerReach(event.target, touch.clientX, touch.clientY)) beginFooterDrag(touch.clientX, touch.clientY);
+    else suppressFooterClickUntil = 0;
     const reviewControl = event.target.closest('.blueprint-review-item');
     if (!reviewControl && event.target.closest('input, select, label, [contenteditable]')) return;
     const field = event.target.closest('textarea');
     if (field && document.activeElement === field && field.selectionStart !== field.selectionEnd) return;
     if ((page === 'editor' || page === 'research-stage') && event.target.closest('button')) return;
     view.getAnimations().forEach(animation => animation.cancel());
-    const touch = event.touches[0];
     swipe = { x: touch.clientX, y: touch.clientY, direction: 0, field, started: performance.now(),
       focused: !!field && document.activeElement === field };
   }, { passive: true });
 
   body.addEventListener('touchmove', event => {
-    if (!swipe) return;
-    if (event.touches.length !== 1) return cancelSwipe();
+    if (event.touches.length !== 1) {
+      if (footerDrag?.pointerId === undefined) finishFooterDrag(true);
+      return cancelSwipe();
+    }
     const touch = event.touches[0];
+    if (footerDrag?.pointerId === undefined && trackFooterDrag(touch.clientX, touch.clientY, event)) return;
+    if (!swipe) return;
     const dx = touch.clientX - swipe.x;
     const dy = touch.clientY - swipe.y;
     if (!swipe.direction) {
@@ -1887,6 +2038,7 @@
   }, { passive: false });
 
   body.addEventListener('touchend', event => {
+    if (footerDrag?.pointerId === undefined) finishFooterDrag();
     const gesture = swipe;
     cancelSwipe();
     if (!gesture?.direction) return;
@@ -1910,7 +2062,10 @@
       }
     }
   }, { passive: true });
-  body.addEventListener('touchcancel', cancelSwipe, { passive: true });
+  body.addEventListener('touchcancel', () => {
+    if (footerDrag?.pointerId === undefined) finishFooterDrag(true);
+    cancelSwipe();
+  }, { passive: true });
   body.addEventListener('click', event => {
     if (event.detail && performance.now() < suppressSwipeClickUntil) {
       event.preventDefault();

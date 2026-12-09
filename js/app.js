@@ -351,7 +351,7 @@ function initUiSounds() {
   }
 
   function playActivationSound(event) {
-    if (event.target.closest('#blueprint-back')) return;
+    if (event.target.closest('#blueprint-back, .blueprint-status-grip')) return;
     if (document.querySelector('#screen-story-blueprint.active[data-page="editor"]')) {
       const control = event.target.closest('button, input, textarea, select');
       if (control?.closest('#screen-story-blueprint, #app-dialog-overlay.active')) {

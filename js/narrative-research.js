@@ -105,7 +105,7 @@ function renderNarrativeResearch(view, page, stageNumber, ui) {
           '빈칸형 창작 설계 공식', '작품 분석 사례', '핵심 연구 발견'];
         const reference = element('section', undefined, 'blueprint-examples blueprint-research-results');
         reference.dataset.researchExamples = instance.id;
-        reference.hidden = !ui.examples.has(instance.id);
+        reference.hidden = !ui.examplesVisible(ui.expanded ? selected.id : instance.id);
         reference.append(element('h4', '단계별 발상 지원'));
         for (const source of stage.sections) {
           const category = /^[A-G]\. /.test(source.title) ? labels[source.title.charCodeAt(0) - 65] : source.title;

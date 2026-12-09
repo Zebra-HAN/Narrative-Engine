@@ -229,7 +229,7 @@ const { chromium } = require('playwright');
     await reader.waitFor({ state: 'hidden' });
     assert.equal(await screen.locator('#blueprint-nav-introduction').getAttribute('aria-current'), 'step');
     await readerTouch.detach();
-    await tap('훅 작성 내용 삭제');
+    await button('훅 작성 내용 삭제').click();
     await confirm('아니오');
     assert.equal(await input('훅').inputValue(), previousDraft.values.hook);
     await tap('메모');
@@ -328,9 +328,11 @@ const { chromium } = require('playwright');
     async function swipe(dx, expectedSound = dx > 0 ? 'softTouch5New' : 'softPage3New', field = false) {
       await clearSounds();
       const workspace = screen.locator('#blueprint-body');
+      await workspace.locator('#blueprint-view').evaluate(node =>
+        Promise.allSettled(node.getAnimations().map(animation => animation.finished)));
       if (field === true) await input('훅').scrollIntoViewIfNeeded();
       const target = await workspace.evaluate((node, field) => {
-        if (!field) node.scrollTop = 0;
+        if (!field) node.scrollTop = node.querySelector('#blueprint-scroll-lead').offsetHeight;
         const heading = node.querySelector(field === 'review' ? '.blueprint-review-item span' :
           field ? '#blueprint-item-hook textarea' : '.blueprint-step-intro');
         const box = (heading ?? node).getBoundingClientRect();
@@ -404,10 +406,13 @@ const { chromium } = require('playwright');
     await footer.waitFor({ state: 'hidden' });
     const editorBody = screen.locator('#blueprint-body');
     await editorBody.evaluate(node => { node.scrollTop = node.scrollHeight; });
-    const beforeEnter = await editorBody.evaluate(node => node.scrollTop);
     await last.press('Enter');
     await last.press('Enter');
-    assert(await editorBody.evaluate((node, before) => node.scrollTop >= before, beforeEnter));
+    assert(await last.evaluate(node => {
+      const bounds = node.closest('#blueprint-body').getBoundingClientRect();
+      const bottom = node.getBoundingClientRect().bottom;
+      return bottom > bounds.top && bottom <= bounds.bottom + 1;
+    }));
     assert((await last.inputValue()).endsWith('\n\n\n'));
     await last.evaluate(node => {
       node.blur();
