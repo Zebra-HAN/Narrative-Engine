@@ -1090,8 +1090,11 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
 }
 #screen-story-blueprint .blueprint-research > h2 { color: #12294a; }
 #screen-story-blueprint[data-page="research"] .blueprint-research {
-  width: min(100%, 460px);
+  width: min(85%, 391px);
   align-self: start;
+}
+#screen-story-blueprint[data-page="research-stages"] .blueprint-research {
+  width: min(85%, 697px);
 }
 #screen-story-blueprint[data-page="research"] .blueprint-research button,
 #screen-story-blueprint .blueprint-research-stages button {

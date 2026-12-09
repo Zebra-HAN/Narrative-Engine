@@ -18,8 +18,16 @@ const { chromium } = require('playwright');
       assert.deepEqual(await screen.locator('.blueprint-menu button').allTextContents(),
         ['장편 18단계', '단편 7단계', '초단편', '단편 / 장편']);
       await button('장편 18단계').click();
+      const checkResearchWidth = limit => research.evaluate((node, max) => {
+        const parent = node.parentElement;
+        const css = getComputedStyle(parent);
+        const available = parent.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+        return Math.abs(node.getBoundingClientRect().width - Math.min(available, max) * .85) < 1;
+      }, limit);
       await button('18단계 서사 구조').click();
+      assert(await checkResearchWidth(460));
       await button('18단계 서사 구조').click();
+      assert(await checkResearchWidth(820));
       const stages = research.locator('.blueprint-research-stages button');
       await stages.last().waitFor();
       assert.equal(await stages.count(), 18);

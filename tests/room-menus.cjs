@@ -14,6 +14,21 @@ const { chromium } = require('playwright');
       const active = id => page.locator('#' + id + '.active').waitFor();
       const tap = id => page.locator('#' + id).tap();
 
+      async function checkPanelWidth(links) {
+        assert(await links.evaluate(node => {
+          const panel = node.parentElement;
+          const frame = panel.parentElement;
+          const frameStyle = getComputedStyle(frame);
+          const panelStyle = getComputedStyle(panel);
+          const horizontalInsets = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
+            .reduce((total, key) => total + parseFloat(panelStyle[key]), 0);
+          const available = frame.clientWidth - parseFloat(frameStyle.paddingLeft) - parseFloat(frameStyle.paddingRight);
+          const expected = (Math.min(available, 470) - horizontalInsets) * .85;
+          return Math.abs(node.getBoundingClientRect().width - expected) < 1 &&
+            Math.abs(panel.getBoundingClientRect().width - expected - horizontalInsets) < 1;
+        }));
+      }
+
       async function inspect(screen, asset, names, tiles = false) {
         const background = await screen.evaluate(node => {
           const css = getComputedStyle(node);
@@ -24,11 +39,7 @@ const { chromium } = require('playwright');
         assert.deepEqual(await screen.locator('.room-menu-link span').allTextContents(), names);
         assert.equal(await screen.locator('.room-menu-link svg').count(), names.length * (tiles ? 1 : 2));
         const links = screen.locator('.room-menu-links');
-        assert(await links.evaluate(node => {
-          const panel = getComputedStyle(node.parentElement);
-          const content = node.parentElement.clientWidth - parseFloat(panel.paddingLeft) - parseFloat(panel.paddingRight);
-          return Math.abs(node.clientWidth / content - .85) < .01;
-        }));
+        await checkPanelWidth(links);
         if (tiles) {
           const boxes = await links.locator('button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()));
           assert(boxes.every(box => Math.abs(box.width - box.height) < 1));
@@ -72,6 +83,7 @@ const { chromium } = require('playwright');
       await tap('blueprint-back');
       await blueprint.getByRole('button', { name: '장편 18단계', exact: true }).tap();
       assert.deepEqual(await blueprint.locator('.room-menu-link span').allTextContents(), ['창작 원리', '18단계 서사 구조']);
+      await checkPanelWidth(blueprint.locator('.room-menu-links'));
       await blueprint.getByRole('button', { name: '18단계 서사 구조', exact: true }).tap();
       assert.equal(await blueprint.getAttribute('data-page'), 'research');
       assert(!(await blueprint.evaluate(node => getComputedStyle(node).backgroundImage)).includes('group_character-1.jpg'));
