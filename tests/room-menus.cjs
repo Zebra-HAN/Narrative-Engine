@@ -82,7 +82,7 @@ const { chromium } = require('playwright');
       assert(await blueprint.getByText('준비 중', { exact: true }).isVisible());
       await tap('blueprint-back');
       await blueprint.getByRole('button', { name: '장편 18단계', exact: true }).tap();
-      assert.deepEqual(await blueprint.locator('.room-menu-link span').allTextContents(), ['창작 원리', '18단계 서사 구조']);
+      assert.deepEqual(await blueprint.locator('.room-menu-link span').allTextContents(), ['창작 원리', '18단계 서사 구조', '18단계 설계도']);
       await checkPanelWidth(blueprint.locator('.room-menu-links'));
       await blueprint.getByRole('button', { name: '18단계 서사 구조', exact: true }).tap();
       assert.equal(await blueprint.getAttribute('data-page'), 'research');

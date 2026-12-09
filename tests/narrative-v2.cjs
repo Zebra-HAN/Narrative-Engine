@@ -1,0 +1,151 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  const url = process.env.PERF_TEST_URL || 'http://127.0.0.1:8000';
+  const phases = ['사전 설계', '도입', '계기', '전개', '전환', '위기', '클라이맥스', '결말'];
+  try {
+    for (const width of [320, 1100]) {
+      const context = await browser.newContext({ viewport: { width, height: 852 },
+        permissions: ['clipboard-read', 'clipboard-write'], hasTouch: width < 500, isMobile: width < 500 });
+      const page = await context.newPage();
+      await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
+      await page.goto(url);
+      const screen = page.locator('#screen-story-blueprint');
+      const button = (name, root = screen) => root.getByRole('button', { name, exact: true });
+      const field = name => screen.getByRole('textbox', { name, exact: true });
+      const nav = screen.getByRole('navigation', { name: '단계별 이동' });
+      const stage = name => button(name, nav).click();
+      const body = screen.locator('#blueprint-body');
+      const menu = async () => {
+        await page.locator('#btn-story-blueprint').click();
+        await button('장편 18단계').click();
+      };
+      const enter = async () => { await menu(); await button('18단계 설계도').click(); await nav.waitFor(); };
+
+      await enter();
+      assert.deepEqual(await nav.getByRole('button').allTextContents(), phases);
+      assert.equal(await body.locator('.blueprint-edit-item').count(), 6);
+      assert.equal(await screen.locator('.blueprint-progress-count').textContent(), '0/37');
+      assert.equal(await screen.locator('.blueprint-total').textContent(), '총 45p');
+      assert.deepEqual(await screen.getByRole('spinbutton').evaluateAll(nodes => nodes.map(input => +input.value)),
+        [5, 5, 10, 5, 8, 7, 5]);
+      await field('작품 제목').fill('V2 별도 작품');
+      await field('핵심 발상').fill('사전 설계 전용');
+      assert.equal(await screen.locator('.blueprint-progress-count').textContent(), '0/37');
+      assert.match(await body.locator('.blueprint-v2-prelude-count').textContent(), /^1\/6/);
+
+      await stage('도입');
+      assert.equal(await body.locator('.blueprint-v2-substage > h4').count(), 2);
+      const card = body.locator('#blueprint-item-S01-01');
+      const picker = card.getByRole('combobox');
+      const blank = () => card.getByRole('textbox', { name: '현재 상태 공식 빈칸 1', exact: true });
+      assert.equal(await card.locator('.narrative-inline-formula input').count(), 2);
+      const lead = await card.locator('.narrative-inline-formula').evaluate(node => {
+        const range = document.createRange();
+        range.selectNodeContents(node.firstChild);
+        const text = range.getBoundingClientRect();
+        const blank = node.querySelector('input').getBoundingClientRect();
+        return { x: blank.left - text.left, line: Math.abs(blank.top + blank.height / 2 - text.top - text.height / 2) };
+      });
+      assert(lead.x > 0 && lead.line < 12, 'formula blank flows with the sentence');
+      assert(!(await card.getByText('발상 후보', { exact: true }).isVisible()));
+      await blank().fill('지도 수리공');
+      await field('현재 상태 공식 빈칸 2').fill('낡은 지도를 복원');
+      await field('현재 상태 추가 작성').fill('해 질 무렵에만 작업한다.');
+      assert.equal(await screen.locator('.blueprint-progress-count').textContent(), '1/37');
+      assert((await picker.locator('optgroup').count()) >= 2);
+      await picker.selectOption({ value: 'v2-0' });
+      assert.equal(await blank().inputValue(), '');
+      await blank().fill('집으로 돌아가고');
+      const dbFormula = await picker.locator('option[value^="db-"]').first().getAttribute('value');
+      await picker.selectOption({ value: dbFormula });
+      await blank().fill('DB 공식에 남긴 문장');
+      await picker.selectOption({ value: 'base' });
+      assert.equal(await blank().inputValue(), '지도 수리공');
+
+      await button('예시').click();
+      assert(await card.getByText('발상 후보', { exact: true }).isVisible());
+      assert(await card.getByRole('cell', { name: '원피스 초기 단편', exact: true }).isVisible());
+      await button('예시').click();
+      assert(!(await card.getByText('작품 사례', { exact: true }).isVisible()));
+      await button('현재 상태 생략').click();
+      assert(!(await blank().isVisible()));
+      assert.equal(await screen.locator('.blueprint-progress-count').textContent(), '0/36');
+      await button('현재 상태 생략').click();
+      assert.equal(await blank().inputValue(), '지도 수리공');
+
+      await button('전체 펼치기').click();
+      assert.equal(await body.locator('.blueprint-v2-substage > h4').count(), 18);
+      assert.equal(await body.locator('.blueprint-v2-formula').count(), 37);
+      assert.equal(await body.locator('.blueprint-edit-item').count(), 43);
+      await button('단계 접기').click();
+
+      await button('설계도 확인').click();
+      const reader = screen.locator('#blueprint-reader-dialog');
+      assert(await reader.getByText(/지도 수리공이며 평소 낡은 지도를 복원하며 살아간다/).isVisible());
+      assert(await reader.getByText(/해 질 무렵에만 작업한다/).isVisible());
+      await button('닫기', reader).click();
+      const save = async action => {
+        await button('저장 메뉴').click();
+        await button('저장').click();
+        await button(action).click();
+      };
+      await save('마크다운 복사');
+      assert.match(await page.evaluate(() => navigator.clipboard.readText()), /지도 수리공이며 평소/);
+      await save('다른 기기에 저장');
+      const exported = await page.evaluate(() => navigator.clipboard.readText());
+      const data = JSON.parse(exported).data;
+      assert.equal(data.type, 'narrative-v2');
+      assert.equal(data.formulaEntries['S01-01'].answers['v2-0'][0], '집으로 돌아가고');
+      await page.reload();
+      await enter();
+      await stage('도입');
+      assert.equal(await blank().inputValue(), '지도 수리공');
+      await picker.selectOption({ value: 'v2-0' });
+      assert.equal(await blank().inputValue(), '집으로 돌아가고');
+      await picker.selectOption({ value: 'base' });
+      await save('보관함 저장');
+      await page.reload();
+      await enter();
+      await button('저장 메뉴').click();
+      await button('보관함').click();
+      await button('이어서 작성').click();
+      await stage('도입');
+      assert.equal(await blank().inputValue(), '지도 수리공');
+
+      if (width === 320) {
+        await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+        await context.setOffline(true);
+        await page.reload();
+        await enter();
+        await stage('도입');
+        await blank().waitFor();
+        await context.setOffline(false);
+        const importContext = await browser.newContext();
+        const receiver = await importContext.newPage();
+        await receiver.goto(url);
+        const b = name => receiver.locator('#screen-story-blueprint').getByRole('button', { name, exact: true });
+        await receiver.locator('#btn-story-blueprint').click();
+        await b('단편 7단계').click();
+        await b('저장 메뉴').click();
+        await b('보관함').click();
+        await b('데이터 불러오기').click();
+        await receiver.getByRole('textbox', { name: '붙여넣을 설계도 데이터' }).fill(exported);
+        await b('불러오기').click();
+        await b('이어서 작성').click();
+        await receiver.getByRole('navigation', { name: '단계별 이동' }).getByRole('button', { name: '도입', exact: true }).click();
+        assert.equal(await receiver.getByRole('textbox', { name: '현재 상태 공식 빈칸 1' }).inputValue(), '지도 수리공');
+        assert.equal(await receiver.getByRole('textbox', { name: '현재 상태 추가 작성' }).inputValue(), '해 질 무렵에만 작업한다.');
+        await receiver.getByRole('combobox', { name: '현재 상태 공식 선택' }).selectOption({ value: dbFormula });
+        assert.equal(await receiver.getByRole('textbox', { name: '현재 상태 공식 빈칸 1' }).inputValue(), 'DB 공식에 남긴 문장');
+        await importContext.close();
+      }
+      await context.close();
+      console.log('PASS V2 blueprint authoring, research, progress and persistence', width);
+    }
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

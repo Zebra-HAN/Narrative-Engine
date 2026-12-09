@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const templates = { short: SHORT_STORY_BLUEPRINT, ultra: ULTRA_STORY_BLUEPRINT };
+  const templates = { short: SHORT_STORY_BLUEPRINT, ultra: ULTRA_STORY_BLUEPRINT, 'narrative-v2': NARRATIVE_BLUEPRINT_V2 };
   const screen = document.getElementById('screen-story-blueprint');
   const view = document.getElementById('blueprint-view');
   const body = document.getElementById('blueprint-body');
@@ -42,9 +42,10 @@
 
   const template = () => templates[draft.type];
   const phases = () => template().phases;
-  const steps = () => [...phases(), { id: 'review', title: '최종 검수' }];
+  const steps = () => template().review.length ? [...phases(), { id: 'review', title: '최종 검수' }] : phases();
   const nameOf = entry => entry.title.trim() || '제목 없는 작품';
   const text = (entry, id) => entry.values[id] ?? '';
+  const writtenText = (entry, item) => narrativeV2Fields.writtenText(entry, item, text(entry, item.id));
   const key = entry => prefix + entry.id;
   const newSlot = type => draftPrefix + 'new:' + type;
   const archiveSlot = entry => draftPrefix + 'archive:' + entry.id;
@@ -209,14 +210,16 @@
     return phase.items.filter(item => selectedMode === 'full' || item.core);
   }
 
-  function progress(entry, selectedMode, selectedPhases = templates[entry.type].phases) {
-    const items = selectedPhases
+  function progress(entry, selectedMode, selectedPhases) {
+    const phases = selectedPhases ?? templates[entry.type].phases.filter(phase => entry.type !== 'narrative-v2' || phase.pages);
+    const items = phases
       .filter(phase => entry.pages[phase.id] !== 0)
       .flatMap(phase => visibleItems(phase, selectedMode))
       .filter(item => !entry.omitted[item.id]);
     const completed = items.filter(item => {
       const value = entry.values[item.id];
-      return typeof value === 'string' && value.trim().length > 0;
+      return (typeof value === 'string' && value.trim().length > 0) ||
+        (entry.type === 'narrative-v2' && narrativeV2Fields.hasAnswer(entry, item.id));
     }).length;
     return { completed, total: items.length, percent: items.length ? Math.round(completed / items.length * 100) : 0 };
   }
@@ -290,7 +293,8 @@
         } else {
           nav.append(
             menuButton('창작 원리', 'target', () => go('principles')),
-            menuButton('18단계 서사 구조', 'layout', () => go('research')));
+            menuButton('18단계 서사 구조', 'layout', () => go('research')),
+            menuButton('18단계 설계도', 'book', () => startNewV2Editor()));
         }
         panel.append(nav);
       }
@@ -378,13 +382,31 @@
     return control;
   }
 
-  function startNewEditor(type) {
-    const slot = newSlot(type);
-    const pending = readDraft(slot);
-    startEditor(pending?.type === type ? pending : fresh(type), slot, 'menu');
+  async function startNewV2Editor() {
+    const origin = view.firstElementChild;
+    try {
+      await narrativeV2Fields.load();
+      if (origin === view.firstElementChild) startNewEditor('narrative-v2', 'long-menu');
+    } catch {
+      if (origin === view.firstElementChild) tell('창작 자료를 읽을 수 없습니다. 연결을 확인하고 다시 시도하세요.', true);
+    }
   }
 
-  function startArchivedEditor(entry) {
+  function startNewEditor(type, from = 'menu') {
+    const slot = newSlot(type);
+    const pending = readDraft(slot);
+    startEditor(pending?.type === type ? pending : fresh(type), slot, from);
+  }
+
+  async function startArchivedEditor(entry) {
+    if (entry.type === 'narrative-v2') {
+      const origin = archive.firstElementChild;
+      try { await narrativeV2Fields.load(); } catch {
+        if (archive.open && origin === archive.firstElementChild) tell('창작 자료를 읽을 수 없습니다.', true);
+        return;
+      }
+      if (!archive.open || origin !== archive.firstElementChild) return;
+    }
     archive.close();
     const slot = archiveSlot(entry);
     const pending = readDraft(slot);
@@ -395,7 +417,7 @@
   }
 
   function startEditor(entry, slot, from) {
-    if (from === 'menu') suspendedEditors.length = 0;
+    if (from !== 'archive') suspendedEditors.length = 0;
     draft = entry;
     draftSlot = slot;
     activeStep = 0;
@@ -585,7 +607,7 @@
   function renderAllocation(updateProgress) {
     const panel = element('section', undefined, 'blueprint-allocation');
     const inputs = element('div', undefined, 'blueprint-page-inputs');
-    const useStageTint = draft.type === 'short';
+    const useStageTint = draft.type !== 'ultra';
     inputs.classList.toggle('has-stage-tint', useStageTint);
     const controls = allocation(draft).stages.map(({ phase }) => {
       const count = element('input');
@@ -773,6 +795,11 @@
       updateProgress();
     });
     input.setAttribute('aria-describedby', question.id);
+    const formula = item.formula ? narrativeV2Fields.renderFormula(() => draft, item, { element, save() {
+      updateProgress();
+      persistDraft();
+    } }) : null;
+    if (formula) input.setAttribute('aria-label', item.title + ' 추가 작성');
     const skip = button('', () => {
       draft.omitted[item.id] = !draft.omitted[item.id];
       syncOmission();
@@ -784,6 +811,7 @@
       const omitted = !!draft.omitted[item.id];
       input.disabled = omitted;
       input.hidden = omitted;
+      if (formula) formula.panel.hidden = omitted;
       if (!omitted) resizeInput(input);
       skip.setAttribute('aria-pressed', omitted);
       skip.title = omitted ? '생략 해제' : '생략';
@@ -793,17 +821,25 @@
 
     const hints = element('div', undefined, 'blueprint-examples');
     hints.id = 'blueprint-examples-' + item.id;
-    hints.append(
-      renderExampleGroup('발상 후보', 'blueprint-idea-tags', item.ideas.map(idea => element('li', idea))),
-      renderExampleGroup('작품 사례', 'blueprint-work-examples', item.example.split(' / ').map(renderWorkExample))
-    );
-    if (item.note) hints.append(element('p', item.note, 'blueprint-hints'));
-    const related = relatedPrinciples(item.id);
-    if (related) hints.append(related);
+    if (formula) {
+      hints.loadReferences = () => {
+        if (!hints.hasChildNodes()) narrativeV2Fields.renderReferences(hints, item, element);
+      };
+    } else {
+      hints.append(
+        renderExampleGroup('발상 후보', 'blueprint-idea-tags', item.ideas.map(idea => element('li', idea))),
+        renderExampleGroup('작품 사례', 'blueprint-work-examples', item.example.split(' / ').map(renderWorkExample))
+      );
+      if (item.note) hints.append(element('p', item.note, 'blueprint-hints'));
+      const related = relatedPrinciples(item.id);
+      if (related) hints.append(related);
+    }
     hints.hidden = !openExamples.has(expanded ? steps()[activeStep].id : stepId);
+    if (!hints.hidden) hints.loadReferences?.();
     const clear = button('', async () => {
       if (!await confirmAction('이 항목의 작성 내용을 삭제하시겠습니까?', '삭제')) return;
       draft.values[item.id] = '';
+      formula?.reset();
       input.value = '';
       resizeInput(input);
       updateProgress();
@@ -815,7 +851,7 @@
     const controls = element('div', undefined, 'blueprint-item-controls');
     controls.append(skip, clear);
     heading.append(renderArtwork(item.id), title, controls, question);
-    section.append(heading, input, hints);
+    section.append(heading, ...(formula ? [formula.panel] : []), input, hints);
     return section;
   }
 
@@ -863,13 +899,23 @@
       section.append(renderReview(), relatedPrinciples('review'));
       return section;
     }
-    intro.append(element('p', step.purpose, 'blueprint-question'));
+    if (step.purpose) intro.append(element('p', step.purpose, 'blueprint-question'));
+    if (draft.type === 'narrative-v2' && step === phases()[0]) {
+      intro.append(element('p', '', 'blueprint-question blueprint-v2-prelude-count'));
+    }
     if (step.question) intro.append(element('p', step.question, 'blueprint-question'));
     if (step === phases()[0] && template().formulas) {
       section.append(referenceList('재미 유형별 참고 공식', template().formulas),
         referenceList('운용 원칙', template().guidelines));
     }
-    section.append(...visibleItems(step, mode).map(item => renderItem(item, step.id, updateProgress)));
+    if (step.groups) {
+      for (const group of step.groups) {
+        const block = element('section', undefined, 'blueprint-v2-substage');
+        block.append(element('h4', group.number + ' · ' + group.title),
+          ...group.items.map(item => renderItem(item, step.id, updateProgress)));
+        section.append(block);
+      }
+    } else section.append(...visibleItems(step, mode).map(item => renderItem(item, step.id, updateProgress)));
     return section;
   }
 
@@ -976,6 +1022,7 @@
       { label: '전체 설계', selected: mode === 'full', action: () => changeMode('full') }
     ]));
     change.id = 'blueprint-change-mode';
+    if (!custom && draft.type === 'narrative-v2') change.hidden = true;
     if (!custom) change.disabled = !phases().some(phase => phase.items.some(item => !item.core));
     change.setAttribute('aria-haspopup', 'dialog');
     const tabs = element('div', undefined, 'blueprint-status-tabs');
@@ -1211,6 +1258,11 @@
       const distribution = allocation(draft);
       update(progress(draft, mode), distribution.total);
       allocationUI.update(distribution);
+      const setup = view.querySelector('.blueprint-v2-prelude-count');
+      if (setup) {
+        const { completed, total } = progress(draft, mode, [phases()[0]]);
+        setup.textContent = completed + '/' + total + ' 사전 설계 작성';
+      }
     }
 
     steps().forEach((step, index) => {
@@ -1256,7 +1308,10 @@
       else state.delete(activeId);
       examples.setAttribute('aria-expanded', open);
       const hints = view.querySelectorAll('.blueprint-examples');
-      hints.forEach(hint => { hint.hidden = !open; });
+      hints.forEach(hint => {
+        if (open) hint.loadReferences?.();
+        hint.hidden = !open;
+      });
       if (open && reveal && !showAll && hints[0]) revealInBody(hints[0], true);
     });
     examples.setAttribute('aria-expanded', state.has(activeId));
@@ -1507,7 +1562,13 @@
     phases().forEach((phase, index) => {
       const range = ranges.get(phase.id);
       grid.append(element('h3', range ? `${phase.title} · ${range}` : phase.title));
+      let previousNumber;
       phase.items.forEach(item => {
+        if (item.stageNumber && previousNumber !== item.stageNumber) {
+          previousNumber = item.stageNumber;
+          const group = phase.groups.find(group => group.number === previousNumber);
+          grid.append(element('h4', group.number + ' · ' + group.title, 'blueprint-reader-wide'));
+        }
         const card = button('', () => {
           reader.close();
           if (!item.core && mode !== 'full') {
@@ -1517,11 +1578,11 @@
           selectStep(index, { itemId: item.id });
         }, 'blueprint-reader-item');
         card.append(element('strong', item.title + (draft.omitted[item.id] ? ' · 생략' : '')),
-          element('span', text(draft, item.id), 'blueprint-reader-text'));
+          element('span', writtenText(draft, item), 'blueprint-reader-text'));
         grid.append(card);
       });
     });
-    grid.append(element('h3', '최종 검수'));
+    if (template().review.length) grid.append(element('h3', '최종 검수'));
     template().review.forEach((criterion, index) => {
       const item = element('div', undefined, 'blueprint-reader-item');
       item.append(element('strong', criterion), element('span', draft.review[index] ?? '미검토', 'blueprint-reader-text'));
@@ -1547,17 +1608,21 @@
     phases().forEach(phase => {
       const range = ranges.get(phase.id);
       lines.push('', `## ${phase.title}${range ? ' · ' + range : ''}`);
-      phase.items.forEach(item => {
-        lines.push('', `### ${item.title}${draft.omitted[item.id] ? ' · 생략' : ''}`, '', block(text(draft, item.id)));
-      });
+      for (const group of phase.groups ?? [{ items: phase.items }]) {
+        if (group.title) lines.push('', `### ${group.number} · ${group.title}`);
+        for (const item of group.items) {
+          lines.push('', `${group.title ? '####' : '###'} ${item.title}${draft.omitted[item.id] ? ' · 생략' : ''}`, '', block(writtenText(draft, item)));
+        }
+      }
       const previousConnection = draft.connections[phase.id];
       if (typeof previousConnection === 'string' && previousConnection.trim()) {
         lines.push('', '### ' + (template().connection?.title ?? '다음 단계와의 연결'), '', block(previousConnection));
       }
     });
-    lines.push('', '## 최종 검수', '', ...template().review.map((criterion, index) => (
+    if (template().review.length) lines.push('', '## 최종 검수', '', ...template().review.map((criterion, index) => (
       `- ${criterion} — ${draft.review[index] ?? '미검토'}`
-    )), '', '## 메모', '', block(draft.memo), '');
+    )));
+    lines.push('', '## 메모', '', block(draft.memo), '');
     return lines.join('\n');
   }
 
@@ -1577,15 +1642,17 @@
     ];
     for (const phase of phases()) {
       const range = ranges.get(phase.id);
-      const entries = phase.items.map(entry =>
-        item(entry.title + (draft.omitted[entry.id] ? ' · 생략' : ''), text(draft, entry.id)));
+      const entries = (phase.groups ?? [{ items: phase.items }]).flatMap(group => [
+        ...(group.title ? [group.number + ' · ' + group.title] : []),
+        ...group.items.map(entry => item(entry.title + (draft.omitted[entry.id] ? ' · 생략' : ''), writtenText(draft, entry)))
+      ]);
       const connection = draft.connections[phase.id];
       if (typeof connection === 'string' && connection.trim()) {
         entries.push(item(template().connection?.title ?? '다음 단계와의 연결', connection));
       }
       contents.push(section(phase.title + (range ? ' · ' + range : ''), entries.join('\n\n')));
     }
-    contents.push(section('최종 검수', template().review.map((criterion, index) =>
+    if (template().review.length) contents.push(section('최종 검수', template().review.map((criterion, index) =>
       '- ' + criterion + ' · ' + (draft.review[index] ?? '미검토')).join('\n')));
     return contents.join('\n\n') + '\n\n【메모】' + (draft.memo ? '\n\n' + draft.memo : '');
   }
@@ -1712,11 +1779,13 @@
         !validMap(values, isText) || !validMap(omitted, value => typeof value === 'boolean') ||
         !validMap(connections, isText) || !validMap(review, value => settings.reviewStates.includes(value)) ||
         !validMap(pages, validPage) || !requiredPages.every(id => Object.hasOwn(pages, id)) ||
-        (entry.curve !== undefined && !narrativeCurve.isValid(entry.curve, new Set(requiredPages)))) {
+        (entry.curve !== undefined && !narrativeCurve.isValid(entry.curve, new Set(requiredPages))) ||
+        (type === 'narrative-v2' && entry.formulaEntries !== undefined && !narrativeV2Fields.valid(entry.formulaEntries))) {
       throw new Error('설계도 복원에 필요한 정보가 누락되었거나 손상되었습니다.');
     }
     return { id, type, title, version, mode: entry.mode, values, omitted, connections, review, memo, pages, createdAt, updatedAt,
-      ...(entry.curve === undefined ? {} : { curve: entry.curve }) };
+      ...(entry.curve === undefined ? {} : { curve: entry.curve }),
+      ...(type === 'narrative-v2' && entry.formulaEntries !== undefined ? { formulaEntries: entry.formulaEntries } : {}) };
   }
 
   function openImport() {

@@ -1583,3 +1583,24 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   background: #f5f7f8;
   color: #202932;
 }
+
+.blueprint-v2-substage {
+  display: grid;
+  min-width: 0;
+  gap: .6rem;
+}
+#screen-story-blueprint .blueprint-v2-substage > h4 {
+  margin-block: .45rem .1rem;
+  color: #244869;
+}
+.blueprint-v2-formula { min-width: 0; }
+#screen-story-blueprint .blueprint-v2-picker {
+  display: block;
+  max-width: 100%;
+  min-height: 32px;
+  margin: 0 0 .3rem auto;
+  font-size: .75rem;
+}
+#screen-story-blueprint .blueprint-v2-formula .narrative-formula-blank {
+  font-size: 16px;
+}

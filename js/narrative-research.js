@@ -2,6 +2,48 @@
 
 const narrativeFormulaFilters = { query: '', group: '' };
 
+function appendNarrativeMarkdown(parent, text, element) {
+  function inline(node, text) {
+    for (const [index, chunk] of text.split(/\*\*([^*]+)\*\*/).entries()) {
+      if (chunk) node.append(index % 2 ? element('strong', chunk) : chunk);
+    }
+    return node;
+  }
+
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i++].trim();
+    if (!line || line === '---') continue;
+    if (line.startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i] ?? '')) {
+      i++;
+      const table = element('table');
+      const head = table.createTHead().insertRow();
+      const rows = table.createTBody();
+      const cells = row => row.trim().slice(1, -1).split('|').map(value => value.trim());
+      for (const cell of cells(line)) {
+        const heading = inline(element('th'), cell);
+        heading.scope = 'col';
+        head.append(heading);
+      }
+      while (lines[i]?.trim().startsWith('|')) {
+        const row = rows.insertRow();
+        for (const cell of cells(lines[i++])) inline(row.insertCell(), cell);
+      }
+      const scroll = element('div', undefined, 'blueprint-research-table');
+      scroll.append(table);
+      parent.append(scroll);
+    } else if (line.startsWith('- ')) {
+      const list = element('ul');
+      list.append(inline(element('li'), line.slice(2)));
+      while (lines[i]?.trim().startsWith('- ')) list.append(inline(element('li'), lines[i++].trim().slice(2)));
+      parent.append(list);
+    } else {
+      parent.append(inline(element('p'), line));
+    }
+  }
+}
+
+
 function renderNarrativeResearch(view, page, stageNumber, ui) {
   const { element, button, go, openStage, copy } = ui;
   const title = {
@@ -26,46 +68,7 @@ function renderNarrativeResearch(view, page, stageNumber, ui) {
     root.replaceChildren();
     if (page !== 'research-stage') root.append(element('h2', title[page]));
 
-    function inline(node, text) {
-      for (const [index, chunk] of text.split(/\*\*([^*]+)\*\*/).entries()) {
-        if (chunk) node.append(index % 2 ? element('strong', chunk) : chunk);
-      }
-      return node;
-    }
-
-    function appendMarkdown(parent, text) {
-      const lines = text.split('\n');
-      for (let i = 0; i < lines.length;) {
-        const line = lines[i++].trim();
-        if (!line || line === '---') continue;
-        if (line.startsWith('|') && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i] ?? '')) {
-          i++;
-          const table = element('table');
-          const head = table.createTHead().insertRow();
-          const rows = table.createTBody();
-          const cells = row => row.trim().slice(1, -1).split('|').map(value => value.trim());
-          for (const cell of cells(line)) {
-            const heading = inline(element('th'), cell);
-            heading.scope = 'col';
-            head.append(heading);
-          }
-          while (lines[i]?.trim().startsWith('|')) {
-            const row = rows.insertRow();
-            for (const cell of cells(lines[i++])) inline(row.insertCell(), cell);
-          }
-          const scroll = element('div', undefined, 'blueprint-research-table');
-          scroll.append(table);
-          parent.append(scroll);
-        } else if (line.startsWith('- ')) {
-          const list = element('ul');
-          list.append(inline(element('li'), line.slice(2)));
-          while (lines[i]?.trim().startsWith('- ')) list.append(inline(element('li'), lines[i++].trim().slice(2)));
-          parent.append(list);
-        } else {
-          parent.append(inline(element('p'), line));
-        }
-      }
-    }
+    const appendMarkdown = (parent, text) => appendNarrativeMarkdown(parent, text, element);
 
     function disclosure(label, text) {
       const details = element('details', undefined, 'blueprint-principle');
