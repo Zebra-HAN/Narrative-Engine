@@ -8,7 +8,9 @@ const assert=require('node:assert/strict');const {chromium}=require('playwright'
   const open=async()=>{await page.locator('#card-minimap-toggle').click();await page.waitForTimeout(250);};
   const headerPoint=()=>page.locator('.card-minimap-content').evaluate(n=>{const r=n.getBoundingClientRect();return {x:r.left+5,y:r.top+10};});
   const offset=()=>page.locator('#card-minimap-overlay .popup-swipe-frame').evaluate(n=>new DOMMatrixReadOnly(getComputedStyle(n).transform).m41);
+  const dim=()=>page.locator('#card-minimap-overlay').evaluate(n=>Number(getComputedStyle(n).backgroundColor.match(/[\d.]+/g).at(-1)));
   await open();
+  assert.equal(await dim(),.4);
   for(const kind of ['tap','tiny','slow-short','vertical','reverse','slow-close','fast-short']){
    if(!(await panel.isVisible())){await page.waitForTimeout(500);await open();}
    const p=await headerPoint();await send('touchStart',p.x,p.y);
@@ -16,7 +18,7 @@ const assert=require('node:assert/strict');const {chromium}=require('playwright'
    else if(kind==='tiny'){await send('touchMove',p.x+6,p.y);}
    else if(kind==='vertical'){await send('touchMove',p.x+2,p.y+45);}
    else if(kind==='fast-short'){await send('touchMove',p.x+20,p.y);}
-   else if(kind==='reverse'){await send('touchMove',p.x+70,p.y);const right=await offset();await send('touchMove',p.x+8,p.y);assert((await offset())<right,'page follows direction reversal immediately');}
+   else if(kind==='reverse'){await send('touchMove',p.x+70,p.y);const right=await offset(), bright=await dim();await send('touchMove',p.x+8,p.y);assert((await offset())<right,'page follows direction reversal immediately');assert(await dim()>bright,'backdrop follows the reversal');}
    else{for(const dx of (kind==='slow-close'?[10,20,32]:[8,12,18])){await page.waitForTimeout(100);await send('touchMove',p.x+dx,p.y);}await page.waitForTimeout(120);}
    await send('touchEnd');await page.waitForTimeout(300);assert.equal(await panel.isVisible(),!['slow-close','fast-short'].includes(kind),kind);await page.waitForTimeout(500);
   }

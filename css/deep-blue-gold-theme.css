@@ -556,7 +556,6 @@
   justify-content: flex-end;
   padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
   overflow: hidden;
-  background: transparent;
 }
 .card-minimap-overlay .popup-swipe-frame {
   width: 100%;
@@ -646,7 +645,6 @@
 .card-minimap-actions button { color: #493523; }
 
 /* Short outlines sit centrally with bounded native vertical travel on both sides. */
-.card-minimap-overlay { background: transparent; }
 .card-minimap-content::before, .card-minimap-content::after {
   content: ''; display: block; height: var(--outline-scroll-space, 0px);
 }

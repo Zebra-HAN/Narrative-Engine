@@ -1164,8 +1164,6 @@ body::after {
     /* 상세 정보 시트 */
     .detail-overlay {
   position: fixed; inset: 0;
-  /* 콘텐츠는 선명하게 유지하고 팝업의 경계만 느껴질 만큼만 어둡힌다. */
-  background: rgba(0, 0, 0, 0.06);
   z-index: 200;
         
   display: flex;
@@ -1426,7 +1424,6 @@ body::after {
       position: fixed;
       inset: 0;
       z-index: 600;
-      background: rgba(0, 0, 0, 0.06);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1741,9 +1738,6 @@ body::after {
       max-width: var(--app-max-width);
       transform: translateX(-50%);
       z-index: 800;
-      background: rgba(0, 0, 0, 0.55);    /* 블러 쓰면 어두운 정도 살짝 줄여도 돼*/
-  backdrop-filter: blur(2px);           /* 숫자 클수록 더 흐릿*/
-  -webkit-backdrop-filter: blur(2px);   /* Safari용*/
       display: flex;
       align-items: center;
       justify-content: center;
@@ -3463,3 +3457,19 @@ body {
 .detail-sheet[data-card-key^="dramatic_fun__"] .detail-section-title::after { content: '】'; }
 #screen-create .center-page[id^="page-dramatic_fun"] .page-title-media { display: none; }
 #screen-create .center-page[id^="page-dramatic_fun"] .page-title-copy { grid-column: 1 / -1; }
+
+
+/* Modal surfaces share a dimmer. Swipe handlers adjust only its opacity. */
+:root { --popup-dim-alpha: .4; }
+.popup-backdrop,
+dialog::backdrop {
+  background-color: rgb(0 0 0 / calc(var(--popup-dim-alpha, .4) * var(--popup-backdrop-opacity, 1)));
+}
+/* Explicit inheritance also covers engines that isolate backdrop styles. */
+dialog::backdrop {
+  --popup-backdrop-opacity: inherit;
+  --popup-dim-alpha: inherit;
+  transition: background-color var(--popup-backdrop-motion, 0s);
+}
+.popup-backdrop { transition: background-color var(--popup-backdrop-motion, 0s); }
+.app-dialog-overlay.popup-backdrop { transition: opacity .25s ease; }

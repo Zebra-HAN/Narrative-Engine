@@ -65,7 +65,7 @@
     <button class="home-link" id="btn-story-blueprint" data-sound="card"><span class="home-menu-label">서사의 지도</span></button>
     <button class="home-link" id="btn-create" data-sound="card" onclick="goToCreate()"><span class="home-menu-label">창작 여행</span></button>
   </div>
-  <p class="home-version">v26.1209.1820</p>
+  <p class="home-version">v26.1209.1839</p>
 </div>
 
 
@@ -460,7 +460,7 @@
   </div>
 
   
-  <div id="card-minimap-overlay" class="card-minimap-overlay" hidden>
+  <div id="card-minimap-overlay" class="card-minimap-overlay popup-backdrop" hidden>
     <div class="popup-swipe-frame">
       <aside id="card-minimap" class="card-minimap" role="dialog" aria-modal="true" aria-labelledby="card-minimap-title" hidden>
         <div class="card-minimap-header">
@@ -480,7 +480,7 @@
   </div>
 
   <!-- 상태 오버레이 -->
-  <div class="status-overlay" id="status-overlay" onclick="closeStatusOverlay(event)">
+  <div class="status-overlay popup-backdrop" id="status-overlay" onclick="closeStatusOverlay(event)">
     <div class="popup-swipe-frame">
       <div class="status-panel">
         <div class="status-header">
@@ -498,7 +498,7 @@
   </div>
 
   <!-- 상세 정보 시트 -->
-  <div class="detail-overlay" id="detail-overlay" onclick="closeDetailSheet(event)">
+  <div class="detail-overlay popup-backdrop" id="detail-overlay" onclick="closeDetailSheet(event)">
     <div class="popup-swipe-frame">
       <div class="detail-sheet">
         <button type="button" class="detail-state-action" onclick="activateDetailStateAction(event)" hidden disabled>
@@ -523,7 +523,7 @@
 </div>
 
 <!-- 앱 스타일 다이얼로그 -->
-<div class="app-dialog-overlay" id="app-dialog-overlay">
+<div class="app-dialog-overlay popup-backdrop" id="app-dialog-overlay">
   <div class="app-dialog">
     <p class="app-dialog-msg" id="app-dialog-msg"></p>
     <div class="app-dialog-actions" id="app-dialog-actions"></div>

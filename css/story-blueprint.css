@@ -580,7 +580,6 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   overscroll-behavior: contain;
 }
 #blueprint-dialog[open], .blueprint-dialog-options { display: grid; gap: 7px; }
-#blueprint-dialog::backdrop { background: #20313a59; }
 #screen-story-blueprint #blueprint-dialog button { min-height: 42px; }
 body:has(#screen-story-blueprint.active) #app-dialog-overlay { max-width: none; }
 body:has(#screen-story-blueprint.active) #app-dialog-overlay .app-dialog {
@@ -898,7 +897,6 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   pointer-events: none;
 }
 #blueprint-reader-dialog[open] { display: grid; gap: 8px; }
-#blueprint-reader-dialog::backdrop { background: #182b4966; }
 #screen-story-blueprint #blueprint-reader-title {
   font-size: .56rem; /* 50% of the previous 1.12rem. */
   font-weight: 500;
@@ -1069,7 +1067,6 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   touch-action: pan-y;
 }
 #blueprint-archive-dialog[open], .blueprint-archive-list { display: grid; gap: .5rem; }
-#blueprint-archive-dialog::backdrop { background: #182b4966; }
 #blueprint-archive-dialog .blueprint-archive-tools {
   position: sticky;
   top: -13px;

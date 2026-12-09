@@ -12,8 +12,6 @@
   const reader = document.getElementById('blueprint-reader-dialog');
   const archive = document.getElementById('blueprint-archive-dialog');
   const notice = document.getElementById('blueprint-notice');
-  const viewportMeta = document.querySelector('meta[name="viewport"]');
-  const defaultViewport = viewportMeta.content;
   const prefix = 'narrative_blueprint_v1:';
   const draftPrefix = 'narrative_blueprint_draft_v1:';
   const unsavedDrafts = new Map();
@@ -237,19 +235,14 @@
 
   function go(next, { keepPosition = false, keepNotice = false, focusBack = true } = {}) {
     const previousScroll = body.scrollTop;
+    cancelSwipe();
+    view.getAnimations().forEach(animation => animation.cancel());
     inputObserver.disconnect();
     percentObserver.disconnect();
     page = next;
     const editing = page === 'editor' || page === 'research-stage';
     const roomMenu = roomPages.includes(page);
-    // Keep the home and room menu geometry stable during their screen transition.
-    const viewportContent = roomMenu ? defaultViewport : defaultViewport + ', viewport-fit=cover';
-    if (viewportMeta.content !== viewportContent) viewportMeta.content = viewportContent;
-    if (roomMenu) {
-      screen.style.removeProperty('--blueprint-top');
-      screen.style.removeProperty('--blueprint-height');
-      screen.classList.remove('has-keyboard');
-    }
+    if (!editing) clearKeyboardGeometry();
     researchChrome = null;
     screen.dataset.page = page;
     header.hidden = editing || roomMenu;
@@ -316,6 +309,7 @@
     else if (!editing) footer.append(row(back));
     body.scrollTop = keepPosition ? previousScroll : 0;
     fitViewport();
+    if (editing) measureFooter();
     if (focusBack) back.focus({ preventScroll: true });
   }
 
@@ -1096,7 +1090,7 @@
       renderReader();
       reader.showModal();
       attachSwipeToClose(reader, () => reader.close(), {
-        lockDirection: true, suppressSwipeClick: true, nativeVerticalScroll: true, overlayEl: null
+        lockDirection: true, suppressSwipeClick: true, nativeVerticalScroll: true
       });
       reader.querySelector('button').focus({ preventScroll: true });
     });
@@ -1275,12 +1269,13 @@
       }
     }
     fitViewport();
+    measureFooter();
   }
 
   function showResearchPopup(popup) {
     popup.showModal();
     attachSwipeToClose(popup, () => popup.close(), {
-      lockDirection: true, suppressSwipeClick: true, nativeVerticalScroll: true, overlayEl: null
+      lockDirection: true, suppressSwipeClick: true, nativeVerticalScroll: true
     });
     popup.querySelector('button').focus({ preventScroll: true });
   }
@@ -1298,7 +1293,7 @@
     renderArchive();
     archive.showModal();
     attachSwipeToClose(archive, () => archive.close(), {
-      lockDirection: true, suppressSwipeClick: true, nativeVerticalScroll: true, overlayEl: null
+      lockDirection: true, suppressSwipeClick: true, nativeVerticalScroll: true
     });
   }
 
@@ -1845,11 +1840,17 @@
     cancelAnimationFrame(caretFrame);
   }
 
+  function clearKeyboardGeometry() {
+    screen.style.removeProperty('--blueprint-top');
+    screen.style.removeProperty('--blueprint-height');
+    screen.classList.remove('has-keyboard');
+  }
+
   // A keyboard can resize and pan the visual viewport independently of the fixed layout.
   function fitViewport() {
     const viewport = window.visualViewport;
     if (!viewport || !screen.classList.contains('active') ||
-      roomPages.includes(page)) return;
+      (page !== 'editor' && page !== 'research-stage')) return;
     if (viewportWidth !== window.innerWidth) {
       viewportWidth = window.innerWidth;
       normalHeight = window.innerHeight;
@@ -1860,9 +1861,11 @@
       focused.matches('textarea:not([readonly]), input:not([type="checkbox"]), select');
     const wasKeyboard = screen.classList.contains('has-keyboard');
     const keyboard = normalHeight - viewport.height > 90 && (editing || wasKeyboard);
-    screen.style.setProperty('--blueprint-top', viewport.offsetTop + 'px');
-    screen.style.setProperty('--blueprint-height', viewport.height + 'px');
-    screen.classList.toggle('has-keyboard', keyboard);
+    if (keyboard) {
+      screen.style.setProperty('--blueprint-top', viewport.offsetTop + 'px');
+      screen.style.setProperty('--blueprint-height', viewport.height + 'px');
+      screen.classList.add('has-keyboard');
+    } else if (wasKeyboard) clearKeyboardGeometry();
     if (editing) screen.dataset.keyboardFocus = body.contains(focused) ? 'body' : focused.closest('#blueprint-status-memo') ? 'memo' : 'status';
 
     if (keyboard !== wasKeyboard && !keyboard) measureFooter();

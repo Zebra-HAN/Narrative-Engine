@@ -5263,6 +5263,20 @@ document.addEventListener('touchmove', (e) => {
 /* ════════════════════════════════════════════════
    스와이프로 닫기(왼쪽 스와이프로 패널 닫기)
 ════════════════════════════════════════════════ */
+function popupBackdropOpacity(offset, exitDistance) {
+  return 1 - Math.min(1, Math.abs(offset) / Math.max(1, exitDistance));
+}
+
+function setPopupBackdrop(surface, opacity, motion = '0s') {
+  surface.style.setProperty('--popup-backdrop-motion', motion);
+  surface.style.setProperty('--popup-backdrop-opacity', opacity);
+}
+
+function resetPopupBackdrop(surface) {
+  surface.style.removeProperty('--popup-backdrop-motion');
+  surface.style.removeProperty('--popup-backdrop-opacity');
+}
+
 function attachSwipeToClose(panelEl, closeFn, {
   lockDirection = false, suppressSwipeClick = false, nativeVerticalScroll = false,
   overlayEl = panelEl?.parentElement
@@ -5273,7 +5287,6 @@ function attachSwipeToClose(panelEl, closeFn, {
   if (panelEl._swipeCleanup) panelEl._swipeCleanup();
 
   const CLOSE_THRESHOLD = 80;
-  const FADE_DISTANCE = 220;
   const CLOSE_DURATION = 220;
   let startX = null;
   let startY = null;
@@ -5283,21 +5296,31 @@ function attachSwipeToClose(panelEl, closeFn, {
   let suppressClickUntil = 0;
   let closeTimer = null;
   let resetTimer = null;
-
-   function setOverlayDragOpacity(progress) {
-    if (!overlayEl) return;
-    overlayEl.style.transition = 'none';
-    overlayEl.style.opacity = String(Math.max(0, 1 - progress));
-  }
+  let exitDistance = 1;
+  const backdrop = panelEl instanceof HTMLDialogElement ? panelEl : overlayEl;
 
   function resetInlineStyles() {
     panelEl.style.transition = '';
     panelEl.style.transform = '';
     panelEl.style.opacity = '';
-    if (overlayEl) {
-      overlayEl.style.transition = '';
-      overlayEl.style.opacity = '';
-    }
+    if (backdrop) resetPopupBackdrop(backdrop);
+  }
+
+  function settle(offset, duration) {
+    const motion = duration + 'ms ease';
+    const opacity = popupBackdropOpacity(offset, exitDistance);
+    panelEl.style.transition = `transform ${motion}, opacity ${motion}`;
+    panelEl.style.transform = `translateX(${offset}px)`;
+    panelEl.style.opacity = String(opacity);
+    if (backdrop) setPopupBackdrop(backdrop, opacity, motion);
+  }
+
+  function restore() {
+    settle(0, 200);
+    resetTimer = setTimeout(() => {
+      resetTimer = null;
+      resetInlineStyles();
+    }, 200);
   }
 
   function clearPanFeedback() {
@@ -5307,6 +5330,9 @@ function attachSwipeToClose(panelEl, closeFn, {
   }
 
   function onTouchStart(e) {
+    if (e.touches.length !== 1) return onTouchCancel();
+    if (closeTimer !== null || resetTimer !== null) return;
+    exitDistance = Math.max(1, panelEl.getBoundingClientRect().width * 1.1);
     startX = e.touches[0].clientX;
     startY = e.touches[0].clientY;
     isDragging = false;
@@ -5318,12 +5344,12 @@ function attachSwipeToClose(panelEl, closeFn, {
     }
     if (!nativeVerticalScroll) {
       panelEl.style.transition = 'none';
-      if (overlayEl) overlayEl.style.transition = 'none';
     }
   }
 
   function onTouchMove(e) {
     if (startX === null) return;
+    if (e.touches.length !== 1) return onTouchCancel();
     const dx = e.touches[0].clientX - startX;
     const dy = e.touches[0].clientY - startY;
 
@@ -5343,10 +5369,7 @@ function attachSwipeToClose(panelEl, closeFn, {
     // 수평 스와이프 판정 (세로 스크롤과 구분)
     if (!isDragging && Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
       isDragging = true;
-      if (nativeVerticalScroll) {
-        panelEl.style.transition = 'none';
-        if (overlayEl) overlayEl.style.transition = 'none';
-      }
+      if (nativeVerticalScroll) panelEl.style.transition = 'none';
     }
     if (isDragging) {
       if (suppressSwipeClick) {
@@ -5354,15 +5377,16 @@ function attachSwipeToClose(panelEl, closeFn, {
         if (!nativeVerticalScroll && e.cancelable) e.preventDefault();
         panelEl.querySelectorAll('.is-pressing').forEach(node => node.classList.remove('is-pressing'));
       }
-      const distance = Math.abs(dx);
-      const progress = Math.min(1, distance / FADE_DISTANCE);
-      panelEl.style.transform = `translateX(${dx}px)`;
-      panelEl.style.opacity = String(Math.max(0, 1 - progress));
-      setOverlayDragOpacity(progress);
+      const offset = Math.max(-exitDistance, Math.min(exitDistance, dx));
+      const opacity = popupBackdropOpacity(offset, exitDistance);
+      panelEl.style.transform = `translateX(${offset}px)`;
+      panelEl.style.opacity = String(opacity);
+      if (backdrop) setPopupBackdrop(backdrop, opacity);
     }
   }
 
   function onTouchEnd(e) {
+    if (startX === null) return;
     if (nativeVerticalScroll) requestAnimationFrame(() => { if (startX === null) clearPanFeedback(); });
     pressTarget = null;
     if (!isDragging) {
@@ -5370,7 +5394,7 @@ function attachSwipeToClose(panelEl, closeFn, {
       startX = null;
       return;
     }
-     
+
     if (lockDirection || suppressSwipeClick) suppressClickUntil = performance.now() + 500;
     const dx = e.changedTouches[0].clientX - startX;
     const shouldClose = Math.abs(dx) > CLOSE_THRESHOLD;
@@ -5382,38 +5406,25 @@ function attachSwipeToClose(panelEl, closeFn, {
       if (overlayEl?.id === 'detail-overlay' && document.getElementById('screen-create').classList.contains('active')) playRandomSound([WORKSPACE_PAGE_SOUND, 'softPage1']);
       else if (dedicatedClose) playOverlaySwipeSound();
       else UI_SOUND.play(dx > 0 ? 'paper3' : 'page');
-      // 충분히 밀었으면 스와이프 방향 그대로 닫기
-      panelEl.style.transition = `transform ${CLOSE_DURATION}ms ease, opacity ${CLOSE_DURATION}ms ease`;
-      panelEl.style.transform = `translateX(${closeDirection * 110}%)`;
-      panelEl.style.opacity = '0';
-       if (overlayEl) {
-        overlayEl.style.transition = `opacity ${CLOSE_DURATION}ms ease`;
-        overlayEl.style.opacity = '0';
-      }
+      settle(closeDirection * exitDistance, CLOSE_DURATION);
       closeTimer = setTimeout(() => {
+        closeTimer = null;
         closeFn(dx > 0 || dedicatedClose);
-        // 닫힌 상태에서 inline 값을 지워 다음 열림 때 잔상이 되돌아오지 않게 함
-        requestAnimationFrame(resetInlineStyles);
+        resetInlineStyles();
       }, CLOSE_DURATION);
     } else {
-      // 복원
-      panelEl.style.transition = 'transform 0.2s ease, opacity 0.2s ease';
-      panelEl.style.transform = '';
-      panelEl.style.opacity = '';
-       if (overlayEl) {
-        overlayEl.style.transition = 'opacity 0.2s ease';
-        overlayEl.style.opacity = '';
-      }
-      resetTimer = setTimeout(resetInlineStyles, 200);
+      restore();
     }
     startX = null;
     isDragging = false;
   }
 
   function onTouchCancel() {
+    if (startX === null) return;
     if (nativeVerticalScroll) requestAnimationFrame(() => { if (startX === null) clearPanFeedback(); });
     pressTarget = null;
-    if (!nativeVerticalScroll || isDragging) resetInlineStyles();
+    if (isDragging) restore();
+    else if (!nativeVerticalScroll) resetInlineStyles();
     startX = null; isDragging = false;
   }
   function onClick(event) {
@@ -5432,6 +5443,7 @@ function attachSwipeToClose(panelEl, closeFn, {
     clearPanFeedback();
     clearTimeout(closeTimer);
     clearTimeout(resetTimer);
+    closeTimer = resetTimer = null;
     resetInlineStyles();
     panelEl.removeEventListener('click', onClick, true);
     panelEl.removeEventListener('touchcancel', onTouchCancel);
@@ -5649,22 +5661,35 @@ function initCardMinimap() {
   window.addEventListener('resize', cancelSectionScroll, { passive: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) cancelSectionScroll(); });
   let pageMotion = null;
+  let backdropMotion = null;
+  function cancelOutlineMotion() {
+    pageMotion?.cancel();
+    backdropMotion?.cancel();
+    pageMotion = backdropMotion = null;
+  }
   let closing = false;
   let fullyOpen = false;
   const offscreen = () => swipeFrame.getBoundingClientRect().width;
   const offset = () => new DOMMatrixReadOnly(getComputedStyle(swipeFrame).transform).m41;
   function settle(to, finish) {
     const from = offset();
-    pageMotion?.cancel();
+    cancelOutlineMotion();
     swipeFrame.style.transform = `translateX(${to}px)`;
+    const timing = { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220,
+      easing: 'cubic-bezier(.2,.75,.25,1)' };
     const motion = swipeFrame.animate([
       { transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }
-    ], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220,
-      easing: 'cubic-bezier(.2,.75,.25,1)' });
+    ], timing);
+    const backdropFrom = popupBackdropOpacity(from, offscreen());
+    const backdropTo = popupBackdropOpacity(to, offscreen());
+    setPopupBackdrop(overlay, backdropTo);
+    backdropMotion = overlay.animate([backdropFrom, backdropTo].map(opacity => ({
+      backgroundColor: `rgb(0 0 0 / calc(var(--popup-dim-alpha) * ${opacity}))`
+    })), timing);
     pageMotion = motion;
     motion.onfinish = () => {
       if (pageMotion !== motion) return;
-      pageMotion = null;
+      cancelOutlineMotion();
       finish?.();
     };
   }
@@ -5683,8 +5708,8 @@ function initCardMinimap() {
       });
       return;
     }
-    pageMotion?.cancel();
-    pageMotion = null;
+    cancelOutlineMotion();
+    resetPopupBackdrop(overlay);
     closing = false;
     if (fullyOpen && !silent) playPaperSound();
     fullyOpen = false;
@@ -5811,6 +5836,7 @@ function initCardMinimap() {
     measureList(true);
     listObserver.observe(list);
     swipeFrame.style.transform = `translateX(${offscreen()}px)`;
+    setPopupBackdrop(overlay, 0);
     if (!preview) settle(0, opened);
   }
   toggle.addEventListener('click', () => show());
@@ -5854,8 +5880,7 @@ function initCardMinimap() {
       cancelLongPress();
       if (!gesture.inPage) show(true);
       gesture.origin = offset();
-      pageMotion?.cancel();
-      pageMotion = null;
+      cancelOutlineMotion();
       closing = false;
     }
     const now = performance.now();
@@ -5864,6 +5889,7 @@ function initCardMinimap() {
     gesture.lastTime = now;
     gesture.position = Math.max(0, Math.min(offscreen(), gesture.origin + dx));
     swipeFrame.style.transform = `translateX(${gesture.position}px)`;
+    setPopupBackdrop(overlay, popupBackdropOpacity(gesture.position, offscreen()));
     event.preventDefault();
     event.stopImmediatePropagation();
   }, { capture: true, passive: false });
