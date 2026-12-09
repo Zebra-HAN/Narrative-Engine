@@ -23,6 +23,7 @@
   let draft, activeStep, mode, expanded, oneColumn, needsWork, editorFrom;
   let page = 'menu';
   let researchStage;
+  let researchInstance;
   let researchStageParent;
   let statusOpen = true;
   let memoOpen = false;
@@ -245,6 +246,7 @@
     const labels = { menu: '홈', principles: '서사 설계도', research: '서사 설계도',
       'research-stages': '연구 메뉴', 'research-stage': '이전 연구 목록',
       'research-formulas': '연구 메뉴', 'research-compass': '연구 메뉴',
+      'research-plan': '18단계 목록', 'research-overview': '18단계 목록', 'research-saves': '18단계 목록',
       editor: editorFrom === 'archive' ? '보관함' : '서사 설계도' };
     const back = button('', () => navigateBack(), 'blueprint-back');
     back.id = 'blueprint-back';
@@ -266,9 +268,11 @@
     } else if (page === 'principles') {
       view.append(pageHeading('창작 원리'), ...STORY_BLUEPRINT_PRINCIPLES.map(renderPrinciple));
     } else if (page.startsWith('research')) {
-      renderNarrativeResearch(view, page, researchStage, { element, button, go, copy, openStage(number) {
+      renderNarrativeResearch(view, page, researchStage, {
+        element, button, go, copy, tell, confirmAction, instanceId: researchInstance, openStage(number, instanceId) {
         if (page !== 'research-stage') researchStageParent = page;
         researchStage = number;
+        researchInstance = instanceId;
         go('research-stage');
       } });
     } else {
@@ -1521,7 +1525,8 @@
     if (page === 'editor' && editorFrom === 'archive') return returnToSuspendedEditor();
     const parent = { principles: 'menu', editor: editorFrom, research: 'menu',
       'research-stages': 'research', 'research-stage': researchStageParent,
-      'research-formulas': 'research', 'research-compass': 'research' };
+      'research-formulas': 'research', 'research-compass': 'research',
+      'research-plan': 'research-stages', 'research-overview': 'research-stages', 'research-saves': 'research-stages' };
     go(parent[page]);
   }
 

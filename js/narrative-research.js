@@ -2,16 +2,18 @@
 
 const narrativeFormulaFilters = { query: '', group: '' };
 
-function renderNarrativeResearch(view, page, stageNumber, { element, button, go, openStage, copy }) {
+function renderNarrativeResearch(view, page, stageNumber, ui) {
+  const { element, button, go, openStage, copy } = ui;
   const title = {
     research: '18단계 서사 구조', 'research-stages': '18단계 서사 구조',
-    'research-formulas': '창작 설계 공식', 'research-compass': '창작 나침반'
+    'research-formulas': '창작 설계 공식', 'research-compass': '창작 나침반',
+    'research-plan': '사전 설정', 'research-overview': '전체 작성 내용', 'research-saves': '18단계 보관함'
   };
   const root = element('section', undefined, 'blueprint-research');
   view.append(root);
   if (page === 'research') {
     root.append(element('h2', title[page]),
-      element('p', '필요한 단계와 공식을 골라 쓰는 창작 참고 자료입니다. 연구 후보는 실사용 초안입니다.'),
+      element('p', '필요한 단계와 공식을 골라 이야기를 설계하세요.'),
       button(title['research-stages'], () => go('research-stages')),
       button(title['research-formulas'], () => go('research-formulas')),
       button(title['research-compass'], () => go('research-compass')));
@@ -74,30 +76,36 @@ function renderNarrativeResearch(view, page, stageNumber, { element, button, go,
     }
 
     const stageName = stage => stage.number + ' — ' + stage.name;
-    if (page === 'research-stages') {
-      const grid = element('div', undefined, 'blueprint-research-stages');
-      for (const stage of data.stages) grid.append(button(stageName(stage), () => openStage(stage.number)));
-      root.append(grid);
+    if (['research-stages', 'research-plan', 'research-overview', 'research-saves'].includes(page)) {
+      narrativeWorkbench.render(root, page, null, data, { ...ui, disclosure });
     }
 
     if (page === 'research-stage') {
-      const index = data.stages.findIndex(stage => stage.number === stageNumber);
-      const stage = data.stages[index];
-      const heading = element('h2', stageName(stage));
+      const order = narrativeWorkbench.order(data);
+      const selected = order.find(instance => instance.id === ui.instanceId)
+        ?? order.find(instance => instance.number === stageNumber);
+      const index = order.indexOf(selected);
+      const stage = data.stages.find(stage => stage.number === selected.number);
+      const heading = element('h2', stageName(stage) + (selected.repeat ? ' · 반복 ' + selected.repeat : ''));
       const labels = ['창작용 키워드', '극적 재미 공식', '대표 전개 패턴', '창작 유도 질문',
         '빈칸형 창작 설계 공식', '작품 분석 사례', '핵심 연구 발견'];
       const core = disclosure('핵심 기능 및 설명', stage.core);
       core.details.open = true;
-      root.append(heading, core.details);
+      root.append(heading);
+      narrativeWorkbench.render(root, page, selected.id, data, { ...ui, disclosure, stageNumber });
+      const reference = element('section', undefined, 'blueprint-research-results');
+      reference.append(element('h3', '단계별 발상 지원'), core.details);
+      root.append(reference);
       for (const section of stage.sections) {
         const category = /^[A-G]\. /.test(section.title) ? labels[section.title.charCodeAt(0) - 65] : section.title;
-        root.append(disclosure(category, section.text).details);
+        reference.append(disclosure(category, section.text).details);
       }
       const navigation = element('nav', undefined, 'blueprint-row blueprint-research-neighbors');
       navigation.setAttribute('aria-label', '인접 단계');
       for (const [offset, label] of [[-1, '이전 단계'], [1, '다음 단계']]) {
-        const target = data.stages[index + offset];
-        const control = button(target ? label + ' · ' + target.name : label, () => openStage(target.number));
+        const target = order[index + offset];
+        const targetName = target && data.stages.find(stage => stage.number === target.number).name;
+        const control = button(target ? label + ' · ' + targetName : label, () => openStage(target.number, target.id));
         control.disabled = !target;
         navigation.append(control);
       }

@@ -1138,3 +1138,44 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
 .blueprint-research-neighbors button { flex: 1 1 130px; }
 .blueprint-research-filters input { flex: 1 1 150px; width: 0; padding: 8px; }
 .blueprint-research-filters select { flex: 0 1 auto; max-width: 100%; }
+
+.narrative-stage-writing, .narrative-writing-card, .narrative-writing-editor, .narrative-writing-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.narrative-writing-card {
+  padding: 12px;
+  border: 1px solid var(--blueprint-reference-border);
+  border-radius: 10px;
+  background: var(--blueprint-reference-surface);
+}
+.narrative-writing-field :is(input, select, textarea) { width: 100%; min-width: 0; padding: 6px 8px; }
+.narrative-writing-field textarea { min-height: 70px; }
+.narrative-writing-engines { display: flex; flex-wrap: wrap; gap: 10px; border: 1px solid var(--blueprint-border); }
+.narrative-writing-engines label { display: inline-flex; gap: 5px; align-items: center; }
+.narrative-writing-answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+#screen-story-blueprint .narrative-inline-formula {
+  line-height: 2.3;
+  padding: 8px 10px;
+  border: 1px solid var(--blueprint-reference-border);
+  border-radius: 8px;
+  background: #fff;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#screen-story-blueprint .narrative-inline-formula .narrative-formula-blank {
+  display: inline-block;
+  box-sizing: border-box;
+  width: min(var(--blank-size, 10ch), calc(100% - 4px));
+  min-height: 30px;
+  padding: 2px 5px;
+  margin: 2px;
+  vertical-align: baseline;
+  background: #ebf2fc;
+}
+#screen-story-blueprint :is(.narrative-writing-field input, .narrative-writing-field textarea,
+  .narrative-formula-blank, .narrative-writing-answer) {
+  -webkit-user-select: text;
+  user-select: text;
+}

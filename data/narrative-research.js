@@ -2,12 +2,15 @@
 
 const loadNarrativeResearch = (() => {
   let pending;
-  return () => pending ??= fetch('docs/narrative-research/01-creative-data.md')
-    .then(response => {
-      if (!response.ok) throw new Error('연구 자료를 불러올 수 없습니다.');
-      return response.text();
-    })
-    .then(parseNarrativeResearch)
+  async function read(filename) {
+    const response = await fetch('docs/narrative-research/' + filename);
+    if (!response.ok) throw new Error('연구 자료를 불러올 수 없습니다.');
+    return response.text();
+  }
+  return () => pending ??= Promise.all([read('01-creative-data.md'), read('18-stage-blueprint-v1.md')])
+    .then(([research, blueprint]) => ({
+      ...parseNarrativeResearch(research), ...parseNarrativeBlueprint(blueprint)
+    }))
     .catch(error => { pending = undefined; throw error; });
 })();
 
@@ -70,4 +73,27 @@ function parseNarrativeResearch(source) {
       { title: '사건·정보·감정의 설계 관점', text: compass[1].text }
     ]
   };
+}
+
+function parseNarrativeBlueprint(source) {
+  const list = text => [...(text ?? '').matchAll(/^- (.+)$/gm)].map(match => match[1].trim());
+  const parts = source.split(/^## (\d{2})\. .+$/gm).slice(1);
+  const writing = {};
+  for (let index = 0; index < parts.length; index += 2) {
+    const [number, content] = parts.slice(index, index + 2);
+    const [spec, questions, formulas] = content.split(/^### [DE]\. .+$/gm);
+    const items = [...spec.matchAll(/^\| (S\d{2}-\d{2}) \| (.*?) \| (.*?) \| (.*?) \|$/gm)]
+      .map(([, id, title, question, output]) => ({ id, title, question, output }));
+    writing[number] = {
+      items,
+      questions: list(questions),
+      formulas: list(formulas?.split(/^## /m)[0]).map(line => {
+        const separator = line.indexOf(':');
+        return { name: line.slice(0, separator).replaceAll('**', ''),
+          parts: line.slice(separator + 1).replace(/^\*\*/, '').trim().split(/_{3,}/) };
+      }),
+      prior: spec.match(/^\*\*참조할 앞선 답변:\*\* (.*)$/m)?.[1] ?? ''
+    };
+  }
+  return { writing, review: list(source.split(/^## 최종 검토$/m)[1]?.split(/^## /m)[0]) };
 }

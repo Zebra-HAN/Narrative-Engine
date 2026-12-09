@@ -26,11 +26,11 @@ const { chromium } = require('playwright');
       assert.equal(await stages.last().textContent(), '18 — 회복과 결말');
       await stages.first().click();
       assert(await button('이전 단계').isDisabled());
-      const first = await research.locator('summary').allTextContents();
+      const first = await research.locator('.blueprint-research-results summary').allTextContents();
       assert.deepEqual(first, ['핵심 기능 및 설명', '창작용 키워드', '극적 재미 공식', '대표 전개 패턴',
         '창작 유도 질문', '빈칸형 창작 설계 공식', '작품 분석 사례', '핵심 연구 발견', '검수 기록']);
       assert.equal(await research.locator('details[open]').count(), 1);
-      await research.getByText('작품 분석 사례', { exact: true }).click();
+      await research.locator('.blueprint-research-results').getByText('작품 분석 사례', { exact: true }).click();
       assert(await research.getByRole('cell', { name: '원피스 초기 단편', exact: true }).isVisible());
       await button('다음 단계 · 갈등의 씨앗').click();
       await research.getByRole('heading', { name: '02 — 갈등의 씨앗' }).waitFor();
