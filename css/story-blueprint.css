@@ -985,7 +985,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   box-shadow: 0 1px 0 #a58d6780;
 }
 
-#screen-story-blueprint .blueprint-menu-tiles button:nth-child(3) {
+#screen-story-blueprint .blueprint-menu-tiles button:nth-child(n+3) {
   grid-column: 1 / -1;
   flex-direction: row;
   aspect-ratio: auto;
@@ -1118,3 +1118,63 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   background: var(--blueprint-surface);
 }
 .blueprint-archive-tools h2 { margin-inline-end: auto; }
+
+.blueprint-research {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 820px);
+  min-width: 0;
+  margin-inline: auto;
+  color: var(--blueprint-text);
+  overflow-wrap: anywhere;
+}
+#screen-story-blueprint .blueprint-research > h2 { color: #12294a; }
+#screen-story-blueprint[data-page="research"] .blueprint-research {
+  width: min(100%, 460px);
+  align-self: start;
+}
+#screen-story-blueprint[data-page="research"] .blueprint-research button,
+#screen-story-blueprint .blueprint-research-stages button {
+  min-height: 44px;
+  padding: 9px 12px;
+  text-align: start;
+  background: var(--blueprint-reference-surface);
+  border-color: var(--blueprint-reference-border);
+  color: var(--blueprint-reference-ink);
+}
+.blueprint-research-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px;
+}
+.blueprint-research-content, .blueprint-research-results {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.blueprint-research-content { padding: 2px 12px 12px; }
+#screen-story-blueprint .blueprint-research-content,
+#screen-story-blueprint .blueprint-research-content * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.blueprint-research-content ul { margin: 0; padding-inline-start: 1.35rem; }
+.blueprint-research-content li + li { margin-block-start: 4px; }
+.blueprint-research-table { overflow: auto; }
+.blueprint-research-table table { width: 100%; border-collapse: collapse; text-align: start; }
+.blueprint-research-table :is(th, td) {
+  padding: 6px;
+  border: 1px solid var(--blueprint-reference-border);
+  vertical-align: top;
+}
+.blueprint-research-table th { background: #e1ebf5; text-align: start; }
+.blueprint-research-content blockquote {
+  margin: 0;
+  padding: 10px;
+  border-inline-start: 3px solid #aa8348;
+  background: #fff;
+}
+.blueprint-research-neighbors { justify-content: space-between; }
+.blueprint-research-neighbors button { flex: 1 1 130px; }
+.blueprint-research-filters input { flex: 1 1 150px; width: 0; padding: 8px; }
+.blueprint-research-filters select { flex: 0 1 auto; max-width: 100%; }

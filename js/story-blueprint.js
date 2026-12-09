@@ -22,6 +22,8 @@
   const transferDateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'medium' });
   let draft, activeStep, mode, expanded, oneColumn, needsWork, editorFrom;
   let page = 'menu';
+  let researchStage;
+  let researchStageParent;
   let statusOpen = true;
   let memoOpen = false;
   const suspendedEditors = [];
@@ -239,7 +241,9 @@
     status.replaceChildren();
     footer.replaceChildren();
 
-    const labels = { menu: '홈', principles: '서사 설계도',
+    const labels = { menu: '홈', principles: '서사 설계도', research: '서사 설계도',
+      'research-stages': '연구 메뉴', 'research-stage': '이전 연구 목록',
+      'research-formulas': '연구 메뉴', 'research-compass': '연구 메뉴',
       editor: editorFrom === 'archive' ? '보관함' : '서사 설계도' };
     const back = button('', () => navigateBack(), 'blueprint-back');
     back.id = 'blueprint-back';
@@ -250,9 +254,16 @@
       view.append(menu('tiles',
         menuButton('초단편', 'mini', () => startNewEditor('ultra')),
         menuButton('단편 / 장편', 'book', () => startNewEditor('short')),
-        menuButton('창작 원리', 'target', () => go('principles'))));
+        menuButton('창작 원리', 'target', () => go('principles')),
+        menuButton('18단계 서사 구조', 'layout', () => go('research'))));
     } else if (page === 'principles') {
       view.append(pageHeading('창작 원리'), ...STORY_BLUEPRINT_PRINCIPLES.map(renderPrinciple));
+    } else if (page.startsWith('research')) {
+      renderNarrativeResearch(view, page, researchStage, { element, button, go, copy, openStage(number) {
+        if (page !== 'research-stage') researchStageParent = page;
+        researchStage = number;
+        go('research-stage');
+      } });
     } else {
       renderEditor(back);
     }
@@ -1509,7 +1520,9 @@
       return;
     }
     if (page === 'editor' && editorFrom === 'archive') return returnToSuspendedEditor();
-    const parent = { principles: 'menu', editor: editorFrom };
+    const parent = { principles: 'menu', editor: editorFrom, research: 'menu',
+      'research-stages': 'research', 'research-stage': researchStageParent,
+      'research-formulas': 'research', 'research-compass': 'research' };
     go(parent[page]);
   }
 
