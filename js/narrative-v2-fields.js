@@ -17,10 +17,21 @@ const narrativeV2Fields = (() => {
     const group = groups.find(group => group.number === item.stageNumber);
     return [
       { id: 'base', name: '기본 공식', sentence: item.formula },
-      ...group.formulas.map((formula, index) => ({ ...formula, id: 'v2-' + index, label: '단계 공통 공식' })),
+      ...group.formulas.map((formula, index) => ({ ...formula, id: 'v2-' + index })),
       ...(research?.formulas ?? []).flatMap((formula, index) => formula.stages.includes(group.number) && /_{3,}/.test(formula.sentence)
-        ? [{ ...formula, id: 'db-' + index, label: formula.group === 'additional' ? '추가 연구 후보' : '실전 데이터 DB' }] : [])
+        ? [{ ...formula, id: 'db-' + index }] : [])
     ];
+  }
+
+  function pickerOptions(choices) {
+    const unique = new Map();
+    const normalize = text => text.normalize('NFC').trim().replace(/\s+/g, ' ').replace(/_{3,}/g, '___');
+    for (const formula of choices.slice(1)) {
+      const key = JSON.stringify([normalize(formula.name), normalize(formula.sentence)]);
+      if (!unique.has(key)) unique.set(key, []);
+      unique.get(key).push(formula);
+    }
+    return [[choices[0]], ...unique.values()];
   }
 
   function current(entry, item, choices = options(item)) {
@@ -65,30 +76,27 @@ const narrativeV2Fields = (() => {
     const panel = element('div', undefined, 'blueprint-v2-formula');
     const picker = element('select', undefined, 'blueprint-v2-picker');
     picker.setAttribute('aria-label', item.title + ' 공식 선택');
-    const groups = new Map();
-    for (const formula of choices) {
+    const visibleChoices = pickerOptions(choices);
+    const group = element('optgroup');
+    group.label = '창작 설계 공식';
+    visibleChoices.forEach(([formula], index) => {
       const option = element('option', formula.name);
       option.value = formula.id;
       option.title = formula.sentence;
-      if (!formula.label) picker.append(option);
-      else {
-        if (!groups.has(formula.label)) {
-          const group = element('optgroup');
-          group.label = formula.label;
-          groups.set(formula.label, group);
-          picker.append(group);
-        }
-        groups.get(formula.label).append(option);
-      }
-    }
+      (index === 0 ? picker : group).append(option);
+    });
+    if (group.hasChildNodes()) picker.append(group);
+
+    const savedPicker = element('select', undefined, 'blueprint-v2-picker');
+    savedPicker.setAttribute('aria-label', item.title + ' 기존 입력본 선택');
+    savedPicker.hidden = true;
     const sentence = element('div', undefined, 'narrative-inline-formula');
     const controls = element('div', undefined, 'blueprint-v2-formula-controls');
     const arrows = element('div', undefined, 'blueprint-v2-formula-arrows');
     function arrow(direction, label, offset) {
       const control = button('', () => {
-        const index = choices.findIndex(formula => formula.id === picker.value);
-        const target = choices[index + offset];
-        if (target) choose(target.id);
+        const target = visibleChoices[picker.selectedIndex + offset];
+        if (target) chooseGroup(target);
       });
       control.setAttribute('aria-label', item.title + ' ' + label);
       control.append(icon(direction));
@@ -98,7 +106,7 @@ const narrativeV2Fields = (() => {
     const next = arrow('right', '다음 공식', 1);
     arrows.append(previous, next);
     controls.append(picker, arrows);
-    panel.append(controls, sentence);
+    panel.append(controls, savedPicker, sentence);
 
     function slot() {
       const entry = work();
@@ -109,10 +117,11 @@ const narrativeV2Fields = (() => {
     function draw() {
       const entry = work();
       const formula = current(entry, item, choices);
-      picker.value = formula.id;
-      const index = choices.indexOf(formula);
+      const index = visibleChoices.findIndex(group => group.includes(formula));
+      picker.selectedIndex = index;
       previous.disabled = index === 0;
-      next.disabled = index === choices.length - 1;
+      next.disabled = index === visibleChoices.length - 1;
+      drawSavedPicker(visibleChoices[index], formula.id);
       const parts = formula.sentence.split(/_{3,}/);
       sentence.replaceChildren(parts[0]);
       parts.slice(1).forEach((text, index) => {
@@ -128,6 +137,7 @@ const narrativeV2Fields = (() => {
           const values = slot().answers[formula.id] ??= Array(parts.length - 1).fill('');
           values[index] = blank.value;
           size();
+          drawSavedPicker(visibleChoices[index], formula.id);
           save();
         });
         size();
@@ -135,12 +145,41 @@ const narrativeV2Fields = (() => {
       });
     }
 
+    function savedVariants(group) {
+      const answers = work().formulaEntries?.[item.id]?.answers;
+      return group.filter(({ id }) => answers?.[id]?.some(value => value.trim()));
+    }
+
+    // Legacy duplicates can each have answers. Keep the original IDs and let
+    // users recover either input set without duplicating the formula option.
+    function drawSavedPicker(group, active) {
+      const saved = savedVariants(group);
+      savedPicker.hidden = !saved.some(({ id }) => id !== active);
+      if (savedPicker.hidden) return;
+      savedPicker.replaceChildren(...group
+        .filter(formula => formula.id === active || saved.includes(formula))
+        .map(formula => {
+          const option = element('option', '기존 입력본 ' + (group.indexOf(formula) + 1));
+          const { id } = formula;
+          option.value = id;
+          return option;
+        }));
+      savedPicker.value = active;
+    }
+
+    function chooseGroup(group) {
+      const active = work().formulaEntries?.[item.id]?.active;
+      const selected = group.find(({ id }) => id === active) ?? savedVariants(group)[0] ?? group[0];
+      choose(selected.id);
+    }
+
     function choose(id) {
       slot().active = id;
       draw();
       save();
     }
-    picker.addEventListener('change', () => choose(picker.value));
+    picker.addEventListener('change', () => chooseGroup(visibleChoices[picker.selectedIndex]));
+    savedPicker.addEventListener('change', () => choose(savedPicker.value));
     draw();
     return {
       panel,

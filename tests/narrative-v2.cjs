@@ -39,7 +39,7 @@ const { chromium } = require('playwright');
       await stage('도입');
       assert.equal(await body.locator('.blueprint-v2-substage > h4').count(), 2);
       const card = body.locator('#blueprint-item-S01-01');
-      const picker = card.getByRole('combobox');
+      const picker = card.getByRole('combobox', { name: '현재 상태 공식 선택' });
       const blank = () => card.getByRole('textbox', { name: '현재 상태 공식 빈칸 1', exact: true });
       assert.equal(await card.locator('.narrative-inline-formula input').count(), 2);
       const lead = await card.locator('.narrative-inline-formula').evaluate(node => {
@@ -55,7 +55,7 @@ const { chromium } = require('playwright');
       await field('현재 상태 공식 빈칸 2').fill('낡은 지도를 복원');
       await field('현재 상태 추가 작성').fill('해 질 무렵에만 작업한다.');
       assert.equal(await screen.locator('.blueprint-progress-count').textContent(), '1/37');
-      assert((await picker.locator('optgroup').count()) >= 2);
+      assert.deepEqual(await picker.locator('optgroup').evaluateAll(groups => groups.map(group => group.label)), ['창작 설계 공식']);
       const previous = button('현재 상태 이전 공식', card);
       const next = button('현재 상태 다음 공식', card);
       assert(await previous.isDisabled());
@@ -100,6 +100,29 @@ const { chromium } = require('playwright');
       assert.equal(await body.locator('.blueprint-v2-substage > h4').count(), 18);
       assert.equal(await body.locator('.blueprint-v2-formula').count(), 37);
       assert.equal(await body.locator('.blueprint-edit-item').count(), 43);
+      const legacyDbId = await body.evaluate(async node => {
+        const { formulas } = await loadNarrativeResearch();
+        const identity = ({ name, sentence }) => JSON.stringify([name, sentence]
+          .map(text => text.normalize('NFC').trim().replace(/\s+/g, ' ').replace(/_{3,}/g, '___')));
+        for (const group of NARRATIVE_V2_GROUPS.flat()) {
+          const expected = new Set([...group.formulas, ...formulas.filter(formula =>
+            formula.stages.includes(group.number) && /_{3,}/.test(formula.sentence))].map(identity));
+          for (const item of group.items) {
+            const picker = node.querySelector('#blueprint-item-' + item.id + ' .blueprint-v2-formula-controls select');
+            const alternatives = [...picker.querySelectorAll('optgroup option')].map(option =>
+              identity({ name: option.textContent, sentence: option.title }));
+            if (picker.options[0].value !== 'base' || alternatives.length !== expected.size ||
+                alternatives.some(formula => !expected.has(formula)) || new Set(alternatives).size !== expected.size) {
+              throw new Error(item.id + ' formula options do not match the original data');
+            }
+          }
+        }
+        return 'db-' + formulas.findIndex(formula => formula.stages.includes('12') && formula.name === '실패의 창조적 전환형');
+      });
+      const deification = body.locator('#blueprint-item-S12-01 select').first();
+      for (const label of ['실패의 창조적 전환형', '고유 자질 재발견형', '숨겨진 위상 공개형']) {
+        assert.equal(await deification.locator('option').filter({ hasText: new RegExp('^' + label + '$') }).count(), 1);
+      }
       await button('단계 접기').click();
 
       await button('설계도 확인').click();
@@ -157,7 +180,12 @@ const { chromium } = require('playwright');
         await b('저장 메뉴').click();
         await b('보관함').click();
         await b('데이터 불러오기').click();
-        await receiver.getByRole('textbox', { name: '붙여넣을 설계도 데이터' }).fill(exported);
+        const legacy = JSON.parse(exported);
+        legacy.data.formulaEntries['S12-01'] = {
+          active: legacyDbId,
+          answers: { 'v2-0': ['단계 공식 원본', '', '', ''], [legacyDbId]: ['DB 공식 원본', '', '', ''] }
+        };
+        await receiver.getByRole('textbox', { name: '붙여넣을 설계도 데이터' }).fill(JSON.stringify(legacy));
         await b('불러오기').click();
         await b('이어서 작성').click();
         await receiver.getByRole('navigation', { name: '단계별 이동' }).getByRole('button', { name: '도입', exact: true }).click();
@@ -165,6 +193,17 @@ const { chromium } = require('playwright');
         assert.equal(await receiver.getByRole('textbox', { name: '현재 상태 추가 작성' }).inputValue(), '해 질 무렵에만 작업한다.');
         await receiver.getByRole('combobox', { name: '현재 상태 공식 선택' }).selectOption({ value: dbFormula });
         assert.equal(await receiver.getByRole('textbox', { name: '현재 상태 공식 빈칸 1' }).inputValue(), 'DB 공식에 남긴 문장');
+        await receiver.getByRole('navigation', { name: '단계별 이동' }).getByRole('button', { name: '위기', exact: true }).click();
+        const stageTwelve = receiver.locator('#blueprint-item-S12-01');
+        const legacyPicker = stageTwelve.getByRole('combobox', { name: '재발견 공식 선택' });
+        const savedPicker = stageTwelve.getByRole('combobox', { name: '재발견 기존 입력본 선택' });
+        const legacyBlank = stageTwelve.getByRole('textbox', { name: '재발견 공식 빈칸 1' });
+        assert.equal(await legacyPicker.inputValue(), 'v2-0');
+        assert.equal(await legacyBlank.inputValue(), 'DB 공식 원본');
+        await savedPicker.selectOption('v2-0');
+        assert.equal(await legacyBlank.inputValue(), '단계 공식 원본');
+        await savedPicker.selectOption(legacyDbId);
+        assert.equal(await legacyBlank.inputValue(), 'DB 공식 원본');
         await importContext.close();
       }
       await context.close();
