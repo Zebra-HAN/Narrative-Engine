@@ -110,7 +110,7 @@ const { chromium } = require('playwright');
     await archive();
     await screen.locator('.blueprint-archive-item').filter({ hasText: editedTitle })
       .getByRole('button', { name: '삭제', exact: true }).tap();
-    await screen.locator('#blueprint-dialog').getByRole('button', { name: '삭제', exact: true }).tap();
+    await screen.locator('#blueprint-delete-dialog').getByRole('button', { name: '삭제', exact: true }).tap();
     await tap('닫기');
     assert.equal(await field('작품 제목').inputValue(), '보관본 삭제 후에도 남을 초안');
     assert.equal(await field('핵심 발상').inputValue(), '저장하지 않은 내용');

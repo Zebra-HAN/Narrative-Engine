@@ -11,6 +11,7 @@
   const footer = document.getElementById('blueprint-footer');
   const dialog = document.getElementById('blueprint-dialog');
   const reader = document.getElementById('blueprint-reader-dialog');
+  const deleteDialog = document.getElementById('blueprint-delete-dialog');
   const archive = document.getElementById('blueprint-archive-dialog');
   const notice = document.getElementById('blueprint-notice');
   const prefix = 'narrative_blueprint_v1:';
@@ -36,6 +37,7 @@
   const suspendedEditors = [];
   let archiveType;
   let suppressPanelClick = false;
+  let suppressStatusSwipeUntil = 0;
   const openExamples = new Set();
 
   const template = () => templates[draft.type];
@@ -800,7 +802,7 @@
     if (related) hints.append(related);
     hints.hidden = !openExamples.has(expanded ? steps()[activeStep].id : stepId);
     const clear = button('', async () => {
-      if (!await confirmAction('이 항목의 작성 내용을 삭제하시겠습니까?')) return;
+      if (!await confirmAction('이 항목의 작성 내용을 삭제하시겠습니까?', '삭제')) return;
       draft.values[item.id] = '';
       input.value = '';
       resizeInput(input);
@@ -923,7 +925,10 @@
     const persist = custom?.persist ?? persistDraft;
     const stages = custom?.curveStages ?? (() => allocation(owner).stages.map(({ phase }) =>
       ({ id: phase.id, title: phase.title })));
-    const minimap = button('', openCurve, 'blueprint-curve-minimap');
+    const minimap = button('', () => {
+      if (performance.now() < suppressStatusSwipeUntil || main.classList.contains('is-sliding')) return;
+      openCurve();
+    }, 'blueprint-curve-minimap');
     minimap.setAttribute('aria-label', '서사 곡선 상세 열기');
     minimap.setAttribute('aria-haspopup', 'dialog');
     main.append(inner, minimap);
@@ -935,13 +940,11 @@
     function openCurve() {
       reader.classList.add('is-narrative-curve');
       narrativeCurve.open(reader, owner, stages(), {
-        element, button, icon, row, dialog, close: button('닫기', () => reader.close()),
-        confirm: confirmAction, persist, updateMini: updateMinimap
+        element, button, icon, row, dialog, confirm: confirmAction, persist, updateMini: updateMinimap
       });
       const heading = pageHeading('서사 곡선');
       heading.id = 'blueprint-reader-title';
-      heading.hidden = true;
-      reader.prepend(heading);
+      reader.prepend(row(heading, button('닫기', () => reader.close())), renderReaderWorkTitle(nameOf(owner)));
       reader.scrollTop = 0;
       showEditorPopup(reader);
     }
@@ -1009,6 +1012,7 @@
     }
 
     function syncPanels() {
+      status.classList.toggle('is-status-folded', !statusOpen);
       main.inert = !statusOpen;
       memoPanel.inert = !memoOpen;
       main.classList.toggle('is-folded', !statusOpen);
@@ -1057,6 +1061,7 @@
       if (drag?.id !== event.pointerId) return;
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
+      if (drag.canSlide && Math.hypot(dx, dy) >= 10) suppressStatusSwipeUntil = performance.now() + 400;
       if (!drag.axis) {
         if (Math.hypot(dx, dy) < 10) return;
         if (Math.abs(dy) >= Math.abs(dx) * 1.25) {
@@ -1087,6 +1092,7 @@
       if (!gesture.axis) return;
       suppressPanelClick = true;
       if (gesture.axis === 'horizontal') {
+        suppressStatusSwipeUntil = performance.now() + 400;
         const dx = event.clientX - gesture.x;
         const next = !cancelled && Math.abs(dx) >= Math.min(60, gesture.width * .2) ? Number(dx < 0) : statusPage;
         // Commit the drag position before reinstating the transition to its resting page.
@@ -1265,6 +1271,12 @@
     navigation.shell.tabIndex = 0;
     navigation.shell.setAttribute('role', 'group');
     navigation.shell.setAttribute('aria-label', '하단 기능 패널');
+    navigation.shell.addEventListener('click', event => {
+      if (footerOpen) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setFooterOpen(true);
+    }, true);
     navigation.shell.addEventListener('keydown', event => {
       if (event.target !== navigation.shell || !['Enter', ' '].includes(event.key)) return;
       event.preventDefault();
@@ -1471,6 +1483,13 @@
     const heading = pageHeading('전체 설계서 확인');
     heading.id = 'blueprint-reader-title';
     const close = button('닫기', () => reader.close());
+    reader.replaceChildren(row(heading, columns, close), renderReaderWorkTitle(title), grid);
+    reader.scrollTop = 0;
+
+    return grid;
+  }
+
+  function renderReaderWorkTitle(title) {
     const workHeading = element('div', undefined, 'blueprint-reader-heading');
     const ornament = element('img', undefined, 'detail-title-divider');
     ornament.src = 'images/core/sub-nav/title_divider.webp';
@@ -1479,10 +1498,7 @@
     ornament.width = 2099;
     ornament.height = 180;
     workHeading.append(element('p', title, 'blueprint-reader-title'), ornament);
-    reader.replaceChildren(row(heading, columns, close), workHeading, grid);
-    reader.scrollTop = 0;
-
-    return grid;
+    return workHeading;
   }
 
   function renderReader() {
@@ -1602,7 +1618,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  for (const popup of [dialog, reader, archive]) {
+  for (const popup of [dialog, reader, archive, deleteDialog]) {
     let startedOutside = false;
     function outside(event) {
       const bounds = popup.getBoundingClientRect();
@@ -1807,6 +1823,15 @@
   }
 
   async function confirmAction(message, destructiveLabel) {
+    if (destructiveLabel === '삭제') {
+      if (deleteDialog.open) return false;
+      deleteDialog.querySelector('.app-dialog-msg').textContent = message;
+      deleteDialog.returnValue = '';
+      return new Promise(resolve => {
+        deleteDialog.addEventListener('close', () => resolve(deleteDialog.returnValue === 'delete'), { once: true });
+        deleteDialog.showModal();
+      });
+    }
     if (archive.open || reader.open) {
       return new Promise(resolve => {
         let accepted = false;
@@ -1890,14 +1915,14 @@
 
   function canDragFooter() {
     return (page === 'editor' || page === 'research-stage') && footer.offsetHeight > 0 &&
-      !screen.inert && !dialog.open && !archive.open && !reader.open;
+      !screen.inert && !dialog.open && !archive.open && !reader.open && !deleteDialog.open;
   }
 
   function footerReach(target, x, y) {
     if (!canDragFooter()) return false;
     const bounds = body.getBoundingClientRect();
-    if (y < bounds.bottom - Math.min(165, bounds.height * .18) ||
-        x < bounds.left + 14 || x > bounds.right - 14) return false;
+    const reach = footerOpen ? Math.min(165, bounds.height * .18) : Math.min(232, bounds.height * .28);
+    if (y < bounds.bottom - reach || x < bounds.left + 14 || x > bounds.right - 14) return false;
     // The expanded hit area uses empty space around writing cards, never their controls.
     return window.getSelection()?.isCollapsed !== false &&
       !target.closest('.blueprint-item, .blueprint-review-item, .narrative-writing-card, .blueprint-examples, button, input, textarea, select, summary, label, a, h2, h3, h4, p, [contenteditable]');

@@ -165,7 +165,7 @@ const { chromium } = require('playwright');
     const copy = records.filter({ hasText: '초단편 독립 저장 (복제)' });
     assert.equal(await records.count(), 2);
     await copy.getByRole('button', { name: '삭제', exact: true }).tap();
-    await screen.locator('#blueprint-dialog').getByRole('button', { name: '삭제', exact: true }).tap();
+    await screen.locator('#blueprint-delete-dialog').getByRole('button', { name: '삭제', exact: true }).tap();
     await copy.waitFor({ state: 'detached' });
     assert.equal(await records.count(), 1);
     await tap('이어서 작성');

@@ -17,12 +17,13 @@ const { chromium } = require('playwright');
       const main = screen.locator('#blueprint-status-main');
       const mini = main.locator('.blueprint-curve-minimap');
       const popup = screen.locator('#blueprint-reader-dialog');
-      const drag = async (target, dx, dy, during) => {
+      const drag = async (target, dx, dy, during, started) => {
         const { x, y, width: targetWidth, height } = await target.boundingBox();
         const point = { x: Math.round(x + targetWidth / 2), y: Math.round(y + height / 2) };
         if (width < 500) {
           const cdp = await context.newCDPSession(page);
           await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+          await started?.();
           await cdp.send('Input.dispatchTouchEvent', {
             type: 'touchMove', touchPoints: [{ x: point.x + dx, y: point.y + dy }]
           });
@@ -32,6 +33,7 @@ const { chromium } = require('playwright');
         } else {
           await page.mouse.move(point.x, point.y);
           await page.mouse.down();
+          await started?.();
           await page.mouse.move(point.x + dx, point.y + dy, { steps: 6 });
           await during?.();
           await page.mouse.up();
@@ -57,7 +59,12 @@ const { chromium } = require('playwright');
       const ratio = async () => mini.locator('.narrative-curve-stage').evaluateAll(nodes =>
         nodes[0].getBoundingClientRect().width / nodes[1].getBoundingClientRect().width);
       assert(Math.abs(await ratio() - 1) < .02);
+      await drag(mini, 24, 0);
+      await mini.evaluate(node => node.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })));
+      assert.equal(await popup.isVisible(), false);
+      assert.equal(await control('서사 곡선 미니맵').getAttribute('aria-pressed'), 'true');
       await drag(mini, 120, 0);
+      await mini.evaluate(node => node.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })));
       assert.equal(await control('작품 상태창').getAttribute('aria-pressed'), 'true');
       assert.equal(await popup.isVisible(), false);
       assert.equal(await tools.locator('.blueprint-curve-expand').isVisible(), false);
@@ -83,11 +90,22 @@ const { chromium } = require('playwright');
 
       await tools.getByRole('button', { name: '서사 곡선 상세 열기' }).click();
       assert(await popup.isVisible());
-      assert(!(await popup.locator('#blueprint-reader-title').isVisible()));
+      assert(await popup.getByRole('heading', { name: '서사 곡선' }).isVisible());
+      const popupBounds = await popup.boundingBox();
+      assert(Math.abs(popupBounds.y - (width < 500 ? 204.84 : 183.84)) < 2);
+      assert(Math.abs(popupBounds.y + popupBounds.height - 852 * .95) < 2);
+      assert.equal(await popup.locator('.curve-toolbar').first().locator('button').count(), 4);
+      assert.equal(await popup.locator('.curve-toolbar').getByRole('button', { name: '닫기' }).count(), 0);
+      assert.equal(await popup.locator('.narrative-curve-anchor').count(), 35);
+      assert.equal(await mini.locator('.narrative-curve-anchor').count(), 0);
+      const colors = await popup.locator('.narrative-curve-plot svg rect').evaluateAll(cells =>
+        Array.from(new Set(cells.map(cell => getComputedStyle(cell).fill))));
+      assert.equal(colors.length, 4);
       assert.deepEqual(await popup.locator('.narrative-curve-level').allTextContents(), ['긍정 / 희망', '중립 / 평온', '부정 / 절망']);
       assert(await control('실행 취소', popup).isDisabled());
       const slider = popup.getByRole('slider', { name: '도입 높낮이' });
       const note = popup.getByRole('textbox', { name: '도입 사건·메모' });
+      assert.equal(await note.getAttribute('placeholder'), '입력');
       await note.fill('벽 너머 첫 발견');
       if (width < 500) {
         await page.evaluate(() => {
@@ -107,12 +125,22 @@ const { chromium } = require('playwright');
       const previous = await drawing.getAttribute('d');
       const plot = popup.locator('.narrative-curve-plot');
       const interval = (await plot.boundingBox()).height * (233 - 58) / 260 / 4;
+      const verifyAlignment = () => slider.evaluate(dot => {
+        const box = dot.getBoundingClientRect();
+        const point = dot.parentElement.getBoundingClientRect();
+        const note = dot.previousElementSibling.getBoundingClientRect();
+        return Math.abs(box.x + box.width / 2 - point.x) < 1 &&
+          Math.abs(box.y + box.height / 2 - point.y) < 1 &&
+          Math.abs(note.x + note.width / 2 - point.x) < 1;
+      });
       await drag(slider, 0, -Math.round(interval * .53), async () => {
         assert.equal(await slider.getAttribute('aria-valuenow'), '0');
         assert.equal(await drawing.getAttribute('d'), previous);
-      });
+        assert(await verifyAlignment());
+      }, async () => assert(await verifyAlignment()));
       await drag(slider, 0, -Math.round(interval * 2), async () => {
         assert.equal(await slider.getAttribute('aria-valuenow'), '2');
+        assert(await verifyAlignment());
       });
       assert.equal(await slider.getAttribute('aria-valuenow'), '2');
       assert.notEqual(await drawing.getAttribute('d'), previous);
@@ -121,7 +149,9 @@ const { chromium } = require('playwright');
       await curveButton('실행 취소').click();
       assert.equal(await slider.getAttribute('aria-valuenow'), '0');
       assert.equal(await note.inputValue(), '벽 너머 첫 발견');
-      await drag(slider, 0, -Math.round(interval * 2));
+      await popup.getByRole('button', { name: '도입 · 긍정 / 희망 안착', exact: true }).click();
+      assert.equal(await slider.getAttribute('aria-valuenow'), '2');
+      const deletion = screen.locator('#blueprint-delete-dialog');
       const formButton = name => control(name, choices);
       await curveButton('저장').click();
       await choices.getByRole('textbox', { name: '그래프 이름' }).fill('첫 그래프');
@@ -138,13 +168,18 @@ const { chromium } = require('playwright');
       await curveButton('점 추가').click();
       await plot.click({ position: { x: 2, y: 140 } });
       assert.equal(await popup.getByRole('slider').count(), 8);
+      assert(await page.evaluate(() => !document.activeElement?.matches('input, textarea')));
       assert.equal(await popup.locator('.narrative-curve-stage').first().inputValue(), '');
       await curveButton('실행 취소').click();
       assert.equal(await popup.getByRole('slider').count(), 7);
 
       await slider.focus();
       await curveButton('점 삭제').click();
-      await formButton('삭제').click();
+      assert.deepEqual(await deletion.locator('button').allTextContents(), ['삭제', '취소']);
+      await control('취소', deletion).click();
+      assert.equal(await popup.getByRole('slider').count(), 7);
+      await curveButton('점 삭제').click();
+      await control('삭제', deletion).click();
       await slider.waitFor({ state: 'detached' });
       assert.equal(await popup.getByRole('slider').count(), 6);
       await curveButton('실행 취소').click();
@@ -175,7 +210,8 @@ const { chromium } = require('playwright');
       await entry.getByRole('button', { name: '복제' }).click();
       assert.equal((await stored()).length, 2);
       await entry.last().getByRole('button', { name: '삭제' }).click();
-      await formButton('저장본 삭제').click();
+      await control('삭제', deletion).click();
+      await entry.last().getByText('수정한 그래프', { exact: true }).waitFor();
       assert.equal((await stored()).length, 1);
       await entry.getByRole('button', { name: '불러오기' }).click();
       await formButton('불러오기 계속').click();

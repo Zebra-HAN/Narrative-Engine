@@ -54,8 +54,14 @@ const narrativeCurve = (() => {
     const line = svgNode('path', { class: 'narrative-curve-line', 'vector-effect': 'non-scaling-stroke' });
     const labels = element('div', undefined, 'narrative-curve-labels');
     labels.style.gridTemplateColumns = `repeat(${Math.max(1, points.length)}, minmax(0, 1fr))`;
-    svg.append(svgNode('rect', { x: 0, y: 0, width: size, height: yAt(0), class: 'is-positive' }));
-    svg.append(svgNode('rect', { x: 0, y: yAt(0), width: size, height: height - yAt(0), class: 'is-negative' }));
+    for (let index = 0; index < Math.max(points.length, 1); index++) {
+      const cell = { x: index * width, width };
+      const stripe = index % 2 ? ' is-alternate' : '';
+      svg.append(
+        svgNode('rect', { ...cell, y: 0, height: yAt(0), class: 'is-positive' + stripe }),
+        svgNode('rect', { ...cell, y: yAt(0), height: height - yAt(0), class: 'is-negative' + stripe })
+      );
+    }
     for (let level = 2; level >= -2; level--) {
       const y = yAt(level);
       svg.append(svgNode('line', { x1: 0, x2: size, y1: y, y2: y, class: 'narrative-curve-guide' }));
@@ -70,6 +76,8 @@ const narrativeCurve = (() => {
     target.replaceChildren(graph);
     if (!mini) {
       plot.addEventListener('click', event => {
+        if (!target.classList.contains('is-placing')) return;
+        event.stopImmediatePropagation();
         const rect = plot.getBoundingClientRect();
         place(Math.max(0, Math.min(points.length, Math.round((event.clientX - rect.left) / rect.width * points.length))));
       }, true);
@@ -113,7 +121,12 @@ const narrativeCurve = (() => {
       dot.setAttribute('aria-valuemin', '-2');
       dot.setAttribute('aria-valuemax', '2');
       const pointLabel = () => point.title || (index + 1) + '번째 점';
+      const targets = [];
       const announce = () => {
+        for (const { control, level } of targets) {
+          control.setAttribute('aria-label', pointLabel() + ' · ' + levels[2 - level] + ' 안착');
+          control.hidden = point.level === level;
+        }
         dot.setAttribute('aria-label', pointLabel() + ' 높낮이');
         dot.setAttribute('aria-valuenow', point.level);
         dot.setAttribute('aria-valuetext', levels[2 - point.level]);
@@ -137,8 +150,25 @@ const narrativeCurve = (() => {
       }
       field(note, 'note', pointLabel() + ' 사건·메모');
       field(stageLabel, 'title', (index + 1) + '번째 단계 명칭');
-      note.placeholder = '사건·메모';
+      note.placeholder = '입력';
       mark.classList.toggle('is-selected', selected === point.id);
+      for (let level = 2; level >= -2; level--) {
+        const control = element('button', undefined, 'narrative-curve-anchor');
+        control.type = 'button';
+        control.style.left = mark.style.left;
+        control.style.top = yAt(level) / height * 100 + '%';
+        control.addEventListener('click', () => {
+          if (target.classList.contains('is-placing')) return;
+          select(point.id);
+          if (level === point.level) return;
+          remember();
+          updateLevel(level);
+          edit();
+          dot.focus({ preventScroll: true });
+        });
+        targets.push({ control, level });
+        plot.append(control);
+      }
       announce();
       dot.addEventListener('focus', () => select(point.id));
       let gesture;
@@ -204,7 +234,7 @@ const narrativeCurve = (() => {
   }
 
   function open(target, owner, stages, ui) {
-    const { element, button, icon, row, dialog, close, confirm, persist, updateMini } = ui;
+    const { element, button, icon, row, dialog, confirm, persist, updateMini } = ui;
     let points = pointsFor(owner.curve, stages);
     let selected = null;
     let placing = false;
@@ -257,7 +287,6 @@ const narrativeCurve = (() => {
       setPlacing(false);
       redraw();
       edit();
-      graph.querySelector('.is-selected input')?.focus({ preventScroll: true });
     }
 
     function redraw() {
@@ -395,10 +424,10 @@ const narrativeCurve = (() => {
             return [...current, { ...structuredClone(current.find(entry => entry.id === record.id)),
               id: id(), name: record.name + ' (복제)', createdAt: now, updatedAt: now }];
           })),
-          button('삭제', () => libraryModal('이 서사 곡선 저장본을 삭제할까요?', [
-            row(button('취소', library), button('저장본 삭제', () => changeRecord(record,
-              current => current.filter(entry => entry.id !== record.id)))), feedback
-          ]))
+          button('삭제', async () => {
+            if (!await confirm('이 서사 곡선 저장본을 삭제할까요?', '삭제')) return;
+            changeRecord(record, current => current.filter(entry => entry.id !== record.id));
+          })
         ));
         list.append(item);
       }
@@ -436,7 +465,7 @@ const narrativeCurve = (() => {
     });
     const top = row(action('초기화', 'reset', () => reset(false)),
       action('저장', 'save', saveDialog), action('불러오기', 'archive', library),
-      action('기본값', 'layout', () => reset(true)), close);
+      action('기본값', 'layout', () => reset(true)));
     const bottom = row(add, remove, undo);
     top.classList.add('curve-toolbar');
     bottom.classList.add('curve-toolbar', 'curve-toolbar-bottom');

@@ -350,7 +350,7 @@ const narrativeWorkbench = (() => {
       const answer = element('p', '', 'narrative-writing-answer');
       const refStatus = element('p', '', 'blueprint-muted');
       const remove = button('등록 내용 지우기', async () => {
-        if (!await ui.confirmAction('등록 내용을 지우시겠습니까? 작성 초안과 공식 입력은 유지됩니다.')) return;
+        if (!await ui.confirmAction('등록 내용을 지우시겠습니까? 작성 초안과 공식 입력은 유지됩니다.', '삭제')) return;
         item.answer = '';
         autosave();
         updateStatus();
