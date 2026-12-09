@@ -11,6 +11,7 @@ const { chromium } = require('playwright');
     omitted: { pressure: true }, review: { 0: '완료', 2: '보완' },
     memo: '메모\n日本語 — ©', connections: { introduction: '이전 연결 내용' },
     pages: { introduction: 4, incident: 5, development: 10, turn: 5, crisis: 0, climax: 7, ending: 5 },
+    curve: { introduction: { position: .5, level: -1, note: '곡선 메모 🎨' } },
     createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-02T00:00:00.000Z'
   };
 
@@ -65,7 +66,7 @@ const { chromium } = require('playwright');
     const packet = JSON.parse(clipboard);
     assert.equal(packet.data.values.concept, latest);
     assert.deepEqual(packet.data.values, { ...original.values, concept: latest });
-    for (const key of ['id', 'type', 'title', 'version', 'omitted', 'review', 'memo', 'connections', 'pages', 'createdAt']) {
+    for (const key of ['id', 'type', 'title', 'version', 'omitted', 'review', 'memo', 'connections', 'pages', 'curve', 'createdAt']) {
       assert.deepEqual(packet.data[key], original[key], key);
     }
     assert.equal(packet.data.mode, 'core');
@@ -89,7 +90,8 @@ const { chromium } = require('playwright');
     await b.tap('클립보드에서 붙여넣기');
     await message.getByText(/직접 붙여넣어/).waitFor();
     for (const invalid of ['', '# 작품 제목', clipboard.slice(0, 60),
-      JSON.stringify({ ...packet, version: 999 }), JSON.stringify({ ...packet, data: { ...packet.data, memo: null } })]) {
+      JSON.stringify({ ...packet, version: 999 }), JSON.stringify({ ...packet, data: { ...packet.data, memo: null } }),
+      JSON.stringify({ ...packet, data: { ...packet.data, curve: { introduction: { position: .5, level: 3, note: '' } } } })]) {
       await input.fill(invalid);
       await b.tap('불러오기');
       assert((await message.textContent()).length);
@@ -117,6 +119,7 @@ const { chromium } = require('playwright');
     const saved = () => target.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
     await b.back();
     const older = { ...packet, data: { ...packet.data, updatedAt: original.updatedAt, title: '이전 버전' } };
+    delete older.data.curve;
     const paste = async value => {
       await b.tap('데이터 불러오기');
       await input.fill(JSON.stringify(value));

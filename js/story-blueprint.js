@@ -29,6 +29,7 @@
   const researchExamples = new Set();
   let researchStageParent;
   let statusOpen = true;
+  let statusPage = 0;
   let memoOpen = false;
   const suspendedEditors = [];
   let archiveType;
@@ -341,6 +342,7 @@
       right: 'm9 5 7 7-7 7',
       reset: 'M20 7v5h-5m5 0a8 8 0 1 0-2 6',
       layout: 'M4 5h16v14H4zm7 0v14m3-9h3m-3 4h3',
+      diagonal: 'M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7',
       expand: 'm7 9 5-5 5 5m-10 6 5 5 5-5',
       collapse: 'm7 5 5 5 5-5m-10 14 5-5 5 5',
       save: 'M4 4h13l3 3v13H4zm4 0v6h8V4M8 20v-6h8v6'
@@ -373,7 +375,7 @@
     const slot = archiveSlot(entry);
     const pending = readDraft(slot);
     if (entry.id === draft.id && (pending || JSON.stringify(entry) === JSON.stringify(draft))) return;
-    suspendedEditors.push({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, memoOpen,
+    suspendedEditors.push({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, statusPage, memoOpen,
       editorFrom, archiveType, scroll: body.scrollTop, examples: [...openExamples] });
     startEditor(pending?.id === entry.id && pending.type === entry.type ? pending : entry, slot, 'archive');
   }
@@ -388,6 +390,7 @@
     oneColumn = false;
     needsWork = false;
     statusOpen = true;
+    statusPage = 0;
     memoOpen = false;
     openExamples.clear();
     editorFrom = from;
@@ -898,7 +901,43 @@
     const meterRow = element('div', undefined, 'blueprint-meter-row');
     meterRow.append(count, meter, totalLabel);
     inner.append(meterRow, allocationUI.panel);
-    main.append(inner);
+    const owner = custom?.project ?? draft;
+    const persist = custom?.persist ?? persistDraft;
+    const stages = custom?.curveStages ?? (() => allocation(owner).stages.map(({ phase, count }) =>
+      ({ id: phase.id, title: phase.title, count })));
+    const minimap = button('', openCurve, 'blueprint-curve-minimap');
+    minimap.setAttribute('aria-label', '서사 곡선 상세 열기');
+    minimap.setAttribute('aria-haspopup', 'dialog');
+    main.append(inner, minimap);
+
+    let miniLayout;
+    function updateMinimap(preview, distribution = stages()) {
+      miniLayout = JSON.stringify(distribution);
+      narrativeCurve.render(minimap, distribution, preview ?? owner.curve ?? {}, { element, mini: true });
+    }
+
+    function openCurve() {
+      const grid = renderReaderShell(nameOf(owner), false, '서사 곡선');
+      const scroller = element('div', undefined, 'blueprint-reader-wide narrative-curve-scroll');
+      scroller.dataset.popupSwipeIgnore = '';
+      grid.append(scroller);
+      narrativeCurve.render(scroller, stages(), owner.curve ?? {}, {
+        element,
+        save(id, point) {
+          owner.curve ??= {};
+          owner.curve[id] = point;
+          persist();
+        },
+        updateMini: updateMinimap
+      });
+      showEditorPopup(reader);
+    }
+
+    const refreshMinimap = () => {
+      if (!minimap.firstElementChild) return;
+      const distribution = stages();
+      if (miniLayout !== JSON.stringify(distribution)) updateMinimap(undefined, distribution);
+    };
 
     const memoPanel = element('div', undefined, 'blueprint-status-panel');
     memoPanel.id = 'blueprint-status-memo';
@@ -912,11 +951,12 @@
     memoButton.setAttribute('aria-controls', memoPanel.id);
     memoButton.setAttribute('aria-label', '메모');
     memoButton.replaceChildren(icon('memo'));
-    const grip = button('', () => {
+    function toggleStatus() {
       statusOpen = !statusOpen;
       if (!statusOpen) memoOpen = false;
       syncPanels();
-    }, 'blueprint-status-grip');
+    }
+    const grip = button('', toggleStatus, 'blueprint-status-grip');
     grip.setAttribute('aria-label', '상태 정보 접기 또는 펼치기');
     grip.setAttribute('aria-controls', main.id);
     const tools = element('div', undefined, 'blueprint-status-tools');
@@ -927,13 +967,51 @@
     change.id = 'blueprint-change-mode';
     if (!custom) change.disabled = !phases().some(phase => phase.items.some(item => !item.core));
     change.setAttribute('aria-haspopup', 'dialog');
-    tools.append(change, grip, memoButton);
+    const tabs = element('div', undefined, 'blueprint-status-tabs');
+    tabs.setAttribute('role', 'group');
+    tabs.setAttribute('aria-label', '상단 패널 화면');
+    const dots = ['작품 상태창', '서사 곡선 미니맵'].map((label, index) => {
+      const dot = button('', () => selectStatusPage(index), 'blueprint-status-dot');
+      dot.setAttribute('aria-label', label);
+      tabs.append(dot);
+      return dot;
+    });
+    const switcher = element('div', undefined, 'blueprint-status-switcher');
+    switcher.append(grip, tabs);
+    const expandCurve = iconButton('서사 곡선 상세 열기', 'diagonal', openCurve, 'blueprint-curve-expand');
+    expandCurve.setAttribute('aria-haspopup', 'dialog');
+    const actions = row(expandCurve, memoButton);
+    tools.append(change, switcher, actions);
+    tools.tabIndex = 0;
+    tools.setAttribute('role', 'group');
+    tools.setAttribute('aria-label', '상태 정보 접기 또는 펼치기');
+    tools.addEventListener('click', event => {
+      if (!event.target.closest('button')) toggleStatus();
+    });
+    tools.addEventListener('keydown', event => {
+      if (event.target !== tools || !['Enter', ' '].includes(event.key)) return;
+      event.preventDefault();
+      toggleStatus();
+    });
+
+    function selectStatusPage(index) {
+      statusPage = index;
+      if (index === 1 && !minimap.firstElementChild) updateMinimap();
+      syncPanels();
+    }
 
     function syncPanels() {
       main.inert = !statusOpen;
       memoPanel.inert = !memoOpen;
       main.classList.toggle('is-folded', !statusOpen);
       memoPanel.classList.toggle('is-folded', !memoOpen);
+      switcher.classList.toggle('has-tabs', statusOpen);
+      tabs.hidden = !statusOpen;
+      expandCurve.hidden = !statusOpen || statusPage !== 1;
+      main.classList.toggle('is-curve', statusPage === 1);
+      inner.inert = statusPage === 1;
+      minimap.inert = statusPage !== 1;
+      dots.forEach((dot, index) => dot.setAttribute('aria-pressed', index === statusPage));
       grip.setAttribute('aria-expanded', statusOpen);
       memoButton.setAttribute('aria-expanded', memoOpen);
     }
@@ -949,11 +1027,15 @@
     titleRow.append(titleField, reset);
     inner.prepend(titleRow);
     status.append(main, tools, memoPanel);
+    if (statusPage === 1) updateMinimap();
     syncPanels();
-    enablePanelDrag(main, inner, syncPanels);
+    enablePanelDrag(main, inner, syncPanels, selectStatusPage, () => {
+      if (!minimap.firstElementChild) updateMinimap();
+    });
+    return refreshMinimap;
   }
 
-  function enablePanelDrag(panel, content, syncPanels) {
+  function enablePanelDrag(panel, content, syncPanels, selectStatusPage, prepareMinimap) {
     let drag;
     status.onpointerdown = event => {
       if (!event.isPrimary || event.button !== 0) return;
@@ -961,30 +1043,52 @@
       if (screen.classList.contains('has-keyboard')) return;
       const input = event.target.closest('input, textarea, select');
       if (input && document.activeElement === input) return;
-      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, live: false };
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
+        canSlide: statusOpen && panel.contains(event.target), axis: '' };
     };
     status.onpointermove = event => {
       if (drag?.id !== event.pointerId) return;
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
-      if (!drag.live) {
+      if (!drag.axis) {
         if (Math.hypot(dx, dy) < 10) return;
-        if (Math.abs(dy) < Math.abs(dx) * 1.25) { drag = null; return; }
-        drag.live = true;
-        panel.getAnimations().forEach(animation => animation.cancel());
-        drag.height = panel.getBoundingClientRect().height;
-        drag.max = content.scrollHeight;
+        if (Math.abs(dy) >= Math.abs(dx) * 1.25) {
+          drag.axis = 'vertical';
+          panel.getAnimations().forEach(animation => animation.cancel());
+          drag.height = panel.getBoundingClientRect().height;
+          drag.max = content.scrollHeight;
+          panel.classList.add('is-dragging');
+        } else if (drag.canSlide && Math.abs(dx) >= Math.abs(dy) * 1.25) {
+          drag.axis = 'horizontal';
+          drag.width = panel.clientWidth;
+          prepareMinimap();
+          panel.classList.add('is-sliding');
+        } else return;
         status.setPointerCapture(event.pointerId);
-        panel.classList.add('is-dragging');
       }
-      panel.style.height = Math.max(0, Math.min(drag.max, drag.height + dy)) + 'px';
+      if (drag.axis === 'horizontal') {
+        const start = statusPage ? -drag.width : 0;
+        panel.style.setProperty('--status-slide', Math.max(-drag.width, Math.min(0, start + dx)) + 'px');
+      } else {
+        panel.style.height = Math.max(0, Math.min(drag.max, drag.height + dy)) + 'px';
+      }
     };
     function finish(event, cancelled) {
       if (drag?.id !== event.pointerId) return;
       const gesture = drag;
       drag = null;
-      if (!gesture.live) return;
+      if (!gesture.axis) return;
       suppressPanelClick = true;
+      if (gesture.axis === 'horizontal') {
+        const dx = event.clientX - gesture.x;
+        const next = !cancelled && Math.abs(dx) >= Math.min(60, gesture.width * .2) ? Number(dx < 0) : statusPage;
+        // Commit the drag position before reinstating the transition to its resting page.
+        panel.getBoundingClientRect();
+        panel.classList.remove('is-sliding');
+        panel.style.removeProperty('--status-slide');
+        selectStatusPage(next);
+        return;
+      }
       const from = panel.getBoundingClientRect().height;
       const dy = event.clientY - gesture.y;
       if (!cancelled && Math.abs(dy) >= Math.min(36, gesture.max * .3)) {
@@ -1071,13 +1175,14 @@
     });
     const { totalLabel, count, meter, update } = createEditorMeter();
     const allocationUI = renderAllocation(updateProgress);
+    const refreshMinimap = renderStatus(title, count, meter, totalLabel, allocationUI);
     function updateProgress() {
       const distribution = allocation(draft);
       update(progress(draft, mode), distribution.total);
       allocationUI.update(distribution);
+      refreshMinimap();
     }
 
-    renderStatus(title, count, meter, totalLabel, allocationUI);
     steps().forEach((step, index) => {
       if (expanded || index === activeStep) view.append(renderStep(step, updateProgress));
     });
@@ -1197,6 +1302,7 @@
         total += pages;
       });
       update(model.progress(), total);
+      refreshMinimap();
     };
     const reset = iconButton('초기화 및 기본값', 'reset', () => openChoices('초기화 및 기본값', [
       { label: '작성 초기화', image: 'reset', action: model.resetAnswers },
@@ -1208,7 +1314,12 @@
         model.persist();
       } }
     ]), 'blueprint-top-reset');
-    renderStatus(title, count, meter, totalLabel, { panel }, { memo, mode: modeButton, reset });
+    const refreshMinimap = renderStatus(title, count, meter, totalLabel, { panel }, {
+      memo, mode: modeButton, reset, project, persist: model.persist,
+      curveStages: () => entries.filter((_, i) => !project.order[i].omitted).map(stage => ({
+        id: stage.id, title: stage.title.slice(5), count: project.pages[stage.id] ?? 0
+      }))
+    });
     model.updateChrome();
     panel.scrollLeft = pageControls[index].label.offsetLeft - panel.clientWidth / 2;
     const expand = iconButton(researchExpanded ? '단계 접기' : '전체 펼치기', researchExpanded ? 'collapse' : 'expand', () => {
@@ -1226,7 +1337,7 @@
       const message = element('p', undefined, 'blueprint-reader-notice blueprint-toast');
       message.setAttribute('role', 'status');
       reader.append(message);
-      showResearchPopup(reader);
+      showEditorPopup(reader);
     });
     const saveMenu = iconButton('저장 메뉴', 'share', () => openChoices('저장 메뉴', [
       { label: '보관함', image: 'archive', action() {
@@ -1235,7 +1346,7 @@
         archive.replaceChildren(row(pageHeading('18단계 보관함'), button('닫기', () => archive.close())), announcement);
         archive.firstElementChild.firstElementChild.id = 'blueprint-archive-title';
         model.archive(archive, () => archive.close());
-        showResearchPopup(archive);
+        showEditorPopup(archive);
       } },
       { label: '저장', image: 'save', action: () => openChoices('저장 및 내보내기', [
         { label: '마크다운 복사', image: 'document', action: () => copy(model.overview(element('div'))) },
@@ -1272,7 +1383,7 @@
     measureFooter();
   }
 
-  function showResearchPopup(popup) {
+  function showEditorPopup(popup) {
     popup.showModal();
     attachSwipeToClose(popup, () => popup.close(), {
       lockDirection: true, suppressSwipeClick: true, nativeVerticalScroll: true
@@ -1299,7 +1410,7 @@
 
   function returnToSuspendedEditor() {
     const origin = suspendedEditors.pop();
-    ({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, memoOpen, editorFrom } = origin);
+    ({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, statusPage, memoOpen, editorFrom } = origin);
     openExamples.clear();
     origin.examples.forEach(id => openExamples.add(id));
     go('editor');
@@ -1315,7 +1426,7 @@
     document.getElementById('blueprint-change-mode').focus({ preventScroll: true });
   }
 
-  function renderReaderShell(title, research = false) {
+  function renderReaderShell(title, research = false, label = '전체 설계서 확인') {
     const grid = element('div', undefined, 'blueprint-reader');
     let single = research ? researchReaderColumns : oneColumn;
     grid.classList.toggle('is-single-column', single);
@@ -1326,7 +1437,9 @@
       grid.classList.toggle('is-single-column', single);
       columns.textContent = single ? '2열 보기' : '1열 보기';
     });
-    const heading = pageHeading('전체 설계서 확인');
+    const isCurve = label === '서사 곡선';
+    reader.classList.toggle('is-narrative-curve', isCurve);
+    const heading = pageHeading(label);
     heading.id = 'blueprint-reader-title';
     const close = button('닫기', () => reader.close());
     const workHeading = element('div', undefined, 'blueprint-reader-heading');
@@ -1337,7 +1450,7 @@
     ornament.width = 2099;
     ornament.height = 180;
     workHeading.append(element('p', title, 'blueprint-reader-title'), ornament);
-    reader.replaceChildren(row(heading, columns, close), workHeading, grid);
+    reader.replaceChildren(row(heading, ...(isCurve ? [] : [columns]), close), workHeading, grid);
     reader.scrollTop = 0;
 
     return grid;
@@ -1553,10 +1666,12 @@
         (entry.mode === 'core' && type !== 'short') ||
         !validMap(values, isText) || !validMap(omitted, value => typeof value === 'boolean') ||
         !validMap(connections, isText) || !validMap(review, value => settings.reviewStates.includes(value)) ||
-        !validMap(pages, validPage) || !requiredPages.every(id => Object.hasOwn(pages, id))) {
+        !validMap(pages, validPage) || !requiredPages.every(id => Object.hasOwn(pages, id)) ||
+        (entry.curve !== undefined && !narrativeCurve.isValid(entry.curve, new Set(requiredPages)))) {
       throw new Error('설계도 복원에 필요한 정보가 누락되었거나 손상되었습니다.');
     }
-    return { id, type, title, version, mode: entry.mode, values, omitted, connections, review, memo, pages, createdAt, updatedAt };
+    return { id, type, title, version, mode: entry.mode, values, omitted, connections, review, memo, pages, createdAt, updatedAt,
+      ...(entry.curve === undefined ? {} : { curve: entry.curve }) };
   }
 
   function openImport() {

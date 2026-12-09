@@ -200,6 +200,7 @@ const narrativeWorkbench = (() => {
       if (!data.stages.every(stage => incoming.order.some(item => item.id === stage.number && item.number === stage.number)) ||
         (incoming.pages !== undefined && (!record(incoming.pages) || !Object.entries(incoming.pages).every(([key, pages]) =>
           seen.has(key) && Number.isSafeInteger(pages) && pages >= 0 && pages <= 99999)))) throw new Error('invalid');
+      if (incoming.curve !== undefined && !narrativeCurve.isValid(incoming.curve, seen)) throw new Error('invalid');
       return incoming;
     }
 
@@ -528,6 +529,7 @@ const narrativeWorkbench = (() => {
         project.setup = {};
         project.engines = [];
         project.memo = '';
+        delete project.curve;
         persistAndRedraw();
       }
     };

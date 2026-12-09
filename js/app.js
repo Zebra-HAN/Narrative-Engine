@@ -5330,6 +5330,7 @@ function attachSwipeToClose(panelEl, closeFn, {
   }
 
   function onTouchStart(e) {
+    if (e.target.closest('[data-popup-swipe-ignore]')) return;
     if (e.touches.length !== 1) return onTouchCancel();
     if (closeTimer !== null || resetTimer !== null) return;
     exitDistance = Math.max(1, panelEl.getBoundingClientRect().width * 1.1);

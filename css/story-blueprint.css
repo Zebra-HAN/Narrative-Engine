@@ -841,7 +841,6 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   background: #7ba8d326;
 }
 #blueprint-status .blueprint-status-tools > button:first-child { justify-self: start; min-width: 38px; }
-#blueprint-status .blueprint-status-tools > button:last-child { justify-self: end; min-width: 38px; }
 #screen-story-blueprint #blueprint-change-mode { font-size: 68%; }
 
 #screen-story-blueprint .blueprint-edit-item { gap: 5px; }
@@ -1202,4 +1201,211 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
 }
 .blueprint-research-cases tbody td:last-child {
   border-radius: 0 .65rem .65rem 0;
+}
+
+/* The status page remains the intrinsic sizing source for both pages. */
+#blueprint-status-main {
+  --status-rest: 0%;
+  position: relative;
+  clip-path: inset(-4px 0);
+}
+#blueprint-status-main.is-curve { --status-rest: -100%; }
+#blueprint-status-main > :is(.blueprint-status-inner, .blueprint-curve-minimap) {
+  transform: translateX(calc(var(--status-slide, var(--status-rest)) + var(--status-page-start, 0%)));
+  transition: transform .22s ease-out;
+}
+#blueprint-status-main.is-sliding > * { transition: none; }
+#screen-story-blueprint #blueprint-status-main .blueprint-curve-minimap {
+  --status-page-start: 100%;
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #edf3f9;
+}
+#blueprint-status-main.is-folded:not(.is-dragging) .blueprint-curve-minimap { visibility: hidden; }
+
+.blueprint-status-switcher {
+  grid-column: 2;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+#blueprint-status .has-tabs .blueprint-status-grip::before { visibility: hidden; }
+.blueprint-status-tabs {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: 8px;
+  pointer-events: none;
+}
+#screen-story-blueprint .blueprint-status-tabs .blueprint-status-dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+}
+.blueprint-status-dot::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8ea4be;
+}
+.blueprint-status-dot[aria-pressed="true"]::before { background: #efd18a; }
+#blueprint-status .blueprint-status-tools > .blueprint-row {
+  grid-column: 3;
+  justify-self: end;
+  min-width: 0;
+}
+#screen-story-blueprint .blueprint-status-tools > .blueprint-row > button:not([hidden]) {
+  width: 38px;
+  min-height: 29px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #f4f8ff;
+  background: #7ba8d326;
+  border: 1px solid var(--blueprint-chrome-outline);
+}
+#screen-story-blueprint .blueprint-status-tools .blueprint-curve-expand svg { width: 16px; height: 16px; }
+
+#blueprint-reader-dialog.is-narrative-curve {
+  width: min(100% - 24px, 880px);
+}
+#blueprint-reader-dialog.is-narrative-curve #blueprint-reader-title { font-size: 1rem; }
+.narrative-curve-scroll {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+  background: #132d4a;
+  border-radius: 9px;
+}
+.narrative-curve-chart {
+  position: relative;
+  box-sizing: border-box;
+  height: 260px;
+  padding: 0 12px 0 60px;
+  color: #eef4ff;
+  font-size: 12px;
+}
+.narrative-curve-chart.is-mini {
+  height: 100%;
+  padding: 0;
+}
+.narrative-curve-plot {
+  position: relative;
+  height: 100%;
+  container-type: inline-size;
+}
+#screen-story-blueprint .narrative-curve-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: none;
+}
+.narrative-curve-plot .is-band { fill: #dce8ff08; }
+.narrative-curve-plot .is-stripe { fill: #dce8ff15; }
+.narrative-curve-plot :is(.narrative-curve-band, .narrative-curve-guide) {
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.narrative-curve-plot .narrative-curve-band { stroke: #a2b4cc45; }
+.narrative-curve-plot .narrative-curve-guide { stroke: #cbd9ec60; }
+.narrative-curve-plot .narrative-curve-line { stroke: #ebc574; }
+.narrative-curve-stage {
+  position: absolute;
+  bottom: 6px;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.is-mini .narrative-curve-stage { font-size: 9px; bottom: 0; color: #d9e5f5; }
+.narrative-curve-level {
+  position: absolute;
+  left: 4px;
+  width: 50px;
+  display: grid;
+  text-align: center;
+  line-height: 1.12;
+  transform: translateY(-50%);
+}
+.narrative-curve-level small { font-size: 9px; color: #c8d8ee; }
+.narrative-curve-mark {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+#screen-story-blueprint .narrative-curve-point {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.narrative-curve-point::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #efd18a;
+  box-shadow: 0 0 0 1px #765a2d;
+}
+#screen-story-blueprint .is-mini .narrative-curve-point {
+  width: 8px;
+  height: 8px;
+  cursor: inherit;
+}
+.is-mini .narrative-curve-point::before { width: 6px; height: 6px; }
+#screen-story-blueprint .narrative-curve-mark .narrative-curve-note {
+  position: absolute;
+  bottom: 13px;
+  left: 0;
+  width: min(144px, calc(var(--curve-note-width) - 4px));
+  transform: translateX(-50%);
+  padding: 4px;
+  border: 1px solid #c3d1e3;
+  border-radius: 6px;
+  background: #f8fbff;
+  color: #172e49;
+  font-size: 16px;
+  text-align: center;
+}
+#screen-story-blueprint .is-mini .narrative-curve-note {
+  bottom: 5px;
+  max-height: 26px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #f8edcf;
+  font-size: 9px;
+  line-height: 1.12;
+}
+@media (prefers-reduced-motion: reduce) {
+  #blueprint-status-main > :is(.blueprint-status-inner, .blueprint-curve-minimap) { transition: none; }
 }
