@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
     const field = name => screen.getByRole('textbox', { name, exact: true });
     const back = () => screen.locator('#blueprint-back').tap();
     const confirm = name => page.locator('#app-dialog-overlay').getByRole('button', { name, exact: true }).tap();
-    const enter = async () => { await page.locator('#btn-story-blueprint').tap(); await tap('단편 / 장편'); };
+    const enter = async () => { await page.locator('#btn-story-blueprint').tap(); await tap('단편 7단계'); };
     const archive = async () => { await tap('저장 메뉴'); await tap('보관함'); };
     const saveOptions = async () => { await tap('저장 메뉴'); await tap('저장'); };
     const snapshot = () => page.evaluate(() => Object.entries(localStorage)

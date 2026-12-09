@@ -110,7 +110,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   scroll-padding-block: 8px;
 }
 #blueprint-view { display: grid; gap: .5rem; padding: .65rem var(--blueprint-gutter) 1rem; }
-#screen-story-blueprint[data-page="menu"] #blueprint-view {
+#screen-story-blueprint:is([data-page="menu"], [data-page="long-menu"], [data-page="future-menu"]) #blueprint-view {
   display: flex;
   min-height: 100%;
   padding: var(--room-menu-padding);

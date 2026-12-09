@@ -1138,7 +1138,7 @@
 #screen-home .home-container { gap: clamp(14px, 2.4dvh, 22px); }
 
 #screen-secret-room,
-#screen-story-blueprint[data-page="menu"] {
+#screen-story-blueprint:is([data-page="menu"], [data-page="long-menu"], [data-page="future-menu"]) {
   --room-menu-padding: max(16px, env(safe-area-inset-top)) 16px calc(82px + env(safe-area-inset-bottom));
   background: linear-gradient(#101d3226, #101d3240), var(--room-backdrop) center / cover no-repeat, var(--hotel-deep);
 }
@@ -1149,7 +1149,7 @@
   overflow: hidden;
   color: var(--hotel-title);
 }
-#screen-story-blueprint[data-page="menu"] {
+#screen-story-blueprint:is([data-page="menu"], [data-page="long-menu"], [data-page="future-menu"]) {
   --room-backdrop: url('../images/core/home/group_character-1.jpg');
 }
 #screen-secret-room:not(:is(.active, .transition-source, .transition-target)) { visibility: hidden; }
@@ -1176,14 +1176,14 @@
   box-shadow: var(--hotel-edge);
   font-size: 1rem;
 }
-:is(#screen-secret-room, #screen-story-blueprint[data-page="menu"]) .room-menu-title {
+:is(#screen-secret-room, #screen-story-blueprint:is([data-page="menu"], [data-page="long-menu"], [data-page="future-menu"])) .room-menu-title {
   margin: 0 0 20px;
   text-align: center;
   color: var(--hotel-title);
   font: 600 clamp(1.55rem, 5vw, 2rem)/1.4 'Noto Serif KR', serif;
 }
 .room-menu-links { display: grid; gap: 10px; }
-:is(#screen-secret-room, #screen-story-blueprint[data-page="menu"]) .room-menu-link {
+:is(#screen-secret-room, #screen-story-blueprint:is([data-page="menu"], [data-page="long-menu"], [data-page="future-menu"])) .room-menu-link {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) 18px;
   align-items: center;
@@ -1199,7 +1199,7 @@
   box-shadow: var(--hotel-small-edge);
   cursor: pointer;
 }
-:is(#screen-secret-room, #screen-story-blueprint[data-page="menu"]) .room-menu-link svg {
+:is(#screen-secret-room, #screen-story-blueprint:is([data-page="menu"], [data-page="long-menu"], [data-page="future-menu"])) .room-menu-link svg {
   width: 100%;
   height: auto;
   fill: none;
@@ -1208,14 +1208,14 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-:is(#screen-secret-room, #screen-story-blueprint[data-page="menu"]) button:focus-visible {
+:is(#screen-secret-room, #screen-story-blueprint:is([data-page="menu"], [data-page="long-menu"], [data-page="future-menu"])) button:focus-visible {
   outline: 2px solid var(--hotel-glint);
   outline-offset: 2px;
 }
-:is(#screen-secret-room, #screen-story-blueprint[data-page="menu"]) .room-menu-link:is(:active, .is-pressing) {
+:is(#screen-secret-room, #screen-story-blueprint:is([data-page="menu"], [data-page="long-menu"], [data-page="future-menu"])) .room-menu-link:is(:active, .is-pressing) {
   border-color: var(--hotel-glint);
 }
-:is(#screen-secret-room, #screen-story-blueprint[data-page="menu"]) .room-menu-footer {
+:is(#screen-secret-room, #screen-story-blueprint:is([data-page="menu"], [data-page="long-menu"], [data-page="future-menu"])) .room-menu-footer {
   position: absolute;
   inset: auto 0 0;
   height: 0;
@@ -1225,7 +1225,7 @@
   background: transparent;
   pointer-events: none;
 }
-:is(#screen-secret-room, #screen-story-blueprint[data-page="menu"]) .room-menu-back {
+:is(#screen-secret-room, #screen-story-blueprint:is([data-page="menu"], [data-page="long-menu"], [data-page="future-menu"])) .room-menu-back {
   box-sizing: border-box;
   position: absolute;
   bottom: calc(16px + env(safe-area-inset-bottom));
@@ -1243,7 +1243,7 @@
   cursor: pointer;
   transition: transform .12s ease, border-color .12s ease;
 }
-:is(#screen-secret-room, #screen-story-blueprint[data-page="menu"]) .room-menu-back svg {
+:is(#screen-secret-room, #screen-story-blueprint:is([data-page="menu"], [data-page="long-menu"], [data-page="future-menu"])) .room-menu-back svg {
   width: 25px;
   height: 25px;
   fill: none;
@@ -1252,7 +1252,34 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-:is(#screen-secret-room, #screen-story-blueprint[data-page="menu"]) .room-menu-back:is(:active, .is-pressing) {
+:is(#screen-secret-room, #screen-story-blueprint:is([data-page="menu"], [data-page="long-menu"], [data-page="future-menu"])) .room-menu-back:is(:active, .is-pressing) {
   transform: scale(.94);
   border-color: var(--hotel-glint);
+}
+
+.room-menu-panel .room-menu-links {
+  width: 85%;
+  margin-inline: auto;
+}
+#screen-story-blueprint[data-page="menu"] .blueprint-tile-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#screen-story-blueprint[data-page="menu"] .blueprint-tile-grid .room-menu-link {
+  aspect-ratio: 1;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: 8px;
+  text-align: center;
+  word-break: keep-all;
+}
+#screen-story-blueprint[data-page="menu"] .blueprint-tile-grid svg {
+  width: clamp(25px, 8vw, 40px);
+  height: auto;
+}
+#screen-story-blueprint[data-page="future-menu"] .room-menu-placeholder {
+  text-align: center;
+  color: var(--hotel-title);
 }

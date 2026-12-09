@@ -2180,7 +2180,7 @@ function switchScreen(targetId, callback, options = {}) {
 /* ════════════════════════════════════════════════
    내비게이션
 ════════════════════════════════════════════════ */
-function goHome({ instant = false, playSound = true } = {}) {
+function goHome({ instant = false, playSound = true, focusId } = {}) {
   if (playSound && !document.getElementById('screen-home').classList.contains('active')) playReturnSound();
   closeCardInfo();
   closeDetailSheet(null, true);
@@ -2192,8 +2192,9 @@ function goHome({ instant = false, playSound = true } = {}) {
   resetCreativeBackgroundActivation();
 
   const fromSecretRoom = document.getElementById('screen-secret-room').classList.contains('active');
-  switchScreen('screen-home', fromSecretRoom ? () => {
-    document.getElementById('btn-secret-room').focus({ preventScroll: true });
+  const focusTarget = focusId ?? (fromSecretRoom ? 'btn-secret-room' : null);
+  switchScreen('screen-home', focusTarget ? () => {
+    document.getElementById(focusTarget).focus({ preventScroll: true });
   } : null, {
     type: instant ? 'instant' : 'dissolve',
     skipHomeIntro: instant,

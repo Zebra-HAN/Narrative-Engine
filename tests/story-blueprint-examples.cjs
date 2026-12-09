@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
     const field = name => screen.getByRole('textbox', { name, exact: true });
 
     await page.locator('#btn-story-blueprint').tap();
-    await tap('단편 / 장편');
+    await tap('단편 7단계');
     await field('핵심 발상').fill('작성 중');
     await page.keyboard.press('End');
     assert.equal(await field('핵심 발상').evaluate(node => getComputedStyle(node).outlineStyle), 'solid');
@@ -113,6 +113,7 @@ const { chromium } = require('playwright');
       'Partly Cloudy — 위험한 아기 동물들을 만드는 구름과 그것들을 배달하는 황새.'
     ]);
     await screen.locator('#blueprint-back').tap();
+    await tap('장편 18단계');
     await tap('창작 원리');
     const standalone = screen.locator('.blueprint-principle-card').first();
     await standalone.locator('summary').tap();

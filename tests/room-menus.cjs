@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
       const active = id => page.locator('#' + id + '.active').waitFor();
       const tap = id => page.locator('#' + id).tap();
 
-      async function inspect(screen, asset, names) {
+      async function inspect(screen, asset, names, tiles = false) {
         const background = await screen.evaluate(node => {
           const css = getComputedStyle(node);
           return [css.backgroundImage, css.backgroundSize];
@@ -22,7 +22,22 @@ const { chromium } = require('playwright');
         assert(background[0].includes(asset));
         assert(background[1].includes('cover'));
         assert.deepEqual(await screen.locator('.room-menu-link span').allTextContents(), names);
-        assert.equal(await screen.locator('.room-menu-link svg').count(), names.length * 2);
+        assert.equal(await screen.locator('.room-menu-link svg').count(), names.length * (tiles ? 1 : 2));
+        const links = screen.locator('.room-menu-links');
+        assert(await links.evaluate(node => {
+          const panel = getComputedStyle(node.parentElement);
+          const content = node.parentElement.clientWidth - parseFloat(panel.paddingLeft) - parseFloat(panel.paddingRight);
+          return Math.abs(node.clientWidth / content - .85) < .01;
+        }));
+        if (tiles) {
+          const boxes = await links.locator('button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()));
+          assert(boxes.every(box => Math.abs(box.width - box.height) < 1));
+          assert.equal(boxes[0].top, boxes[1].top);
+          assert.equal(boxes[2].top, boxes[3].top);
+          assert.equal(boxes[0].left, boxes[2].left);
+          assert.equal(boxes[1].left, boxes[3].left);
+          assert(boxes[0].left < boxes[1].left && boxes[0].top < boxes[2].top);
+        }
         const panel = screen.locator('.room-menu-panel');
         assert(!(await panel.evaluate(node => getComputedStyle(node).backgroundImage)).includes(asset));
         assert.equal(await panel.locator('.room-menu-title').evaluate(node => getComputedStyle(node).textAlign), 'center');
@@ -44,13 +59,24 @@ const { chromium } = require('playwright');
       await tap('btn-secret-room');
       const roomBack = await inspect(secret, 'group_world-1.jpg', ['현자의 서고', '아이디어 광산', '인물 조각실']);
       await secret.getByRole('button', { name: '홈 돌아가기', exact: true }).tap();
+      const viewport = page.locator('meta[name="viewport"]');
+      const homeViewport = await viewport.getAttribute('content');
       await home.locator('#btn-story-blueprint').tap();
+      assert.equal(await viewport.getAttribute('content'), homeViewport);
       const mapBack = await inspect(blueprint, 'group_character-1.jpg',
-        ['초단편', '단편 / 장편', '창작 원리', '18단계 서사 구조']);
+        ['장편 18단계', '단편 7단계', '초단편', '단편 / 장편'], true);
       assert.deepEqual(mapBack, roomBack);
+      await blueprint.getByRole('button', { name: '단편 / 장편', exact: true }).tap();
+      assert.equal(await blueprint.getAttribute('data-page'), 'future-menu');
+      assert(await blueprint.getByText('준비 중', { exact: true }).isVisible());
+      await tap('blueprint-back');
+      await blueprint.getByRole('button', { name: '장편 18단계', exact: true }).tap();
+      assert.deepEqual(await blueprint.locator('.room-menu-link span').allTextContents(), ['창작 원리', '18단계 서사 구조']);
       await blueprint.getByRole('button', { name: '18단계 서사 구조', exact: true }).tap();
       assert.equal(await blueprint.getAttribute('data-page'), 'research');
       assert(!(await blueprint.evaluate(node => getComputedStyle(node).backgroundImage)).includes('group_character-1.jpg'));
+      await tap('blueprint-back');
+      assert.equal(await blueprint.getAttribute('data-page'), 'long-menu');
       await tap('blueprint-back');
       await blueprint.getByRole('button', { name: '초단편', exact: true }).tap();
       assert.equal(await blueprint.getAttribute('data-page'), 'editor');
@@ -59,6 +85,8 @@ const { chromium } = require('playwright');
       await tap('blueprint-back');
       await blueprint.getByRole('button', { name: '홈 돌아가기', exact: true }).tap();
       await active('screen-home');
+      assert.equal(await viewport.getAttribute('content'), homeViewport);
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'btn-story-blueprint');
       if (width === 393) {
         await page.waitForFunction(() => !!navigator.serviceWorker.controller);
         for (const asset of ['group_world-1.jpg', 'group_character-1.jpg']) {

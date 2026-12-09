@@ -45,7 +45,7 @@ const { chromium } = require('playwright');
     await source.evaluate(({ prefix, original }) => localStorage.setItem(prefix + original.id, JSON.stringify(original)),
       { prefix, original });
     const a = await workspace(source);
-    await a.tap('단편 / 장편');
+    await a.tap('단편 7단계');
     await a.archive();
     await a.tap('이어서 작성');
     await a.tap('전체 설계');
@@ -160,7 +160,7 @@ const { chromium } = require('playwright');
 
     await target.reload();
     const reopened = await workspace(target);
-    await reopened.tap('단편 / 장편');
+    await reopened.tap('단편 7단계');
     await reopened.archive();
     assert.equal(await reopened.list.count(), 2);
     assert.deepEqual(await saved(), older.data);

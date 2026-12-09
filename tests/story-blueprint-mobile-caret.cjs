@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
     const body = screen.locator('#blueprint-body');
     const footer = screen.locator('#blueprint-footer');
     const stages = [
-      ['단편 / 장편', ['사전 설계', '도입', '계기', '전개', '전환', '위기', '클라이맥스', '결말']],
+      ['단편 7단계', ['사전 설계', '도입', '계기', '전개', '전환', '위기', '클라이맥스', '결말']],
       ['초단편', ['사전 설계', '제시', '전개', '고조', '귀결']]
     ];
 

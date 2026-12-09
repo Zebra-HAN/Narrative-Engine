@@ -16,7 +16,8 @@ const { chromium } = require('playwright');
       const back = () => screen.locator('#blueprint-back').click();
       await page.locator('#btn-story-blueprint').click();
       assert.deepEqual(await screen.locator('.blueprint-menu button').allTextContents(),
-        ['초단편', '단편 / 장편', '창작 원리', '18단계 서사 구조']);
+        ['장편 18단계', '단편 7단계', '초단편', '단편 / 장편']);
+      await button('장편 18단계').click();
       await button('18단계 서사 구조').click();
       await button('18단계 서사 구조').click();
       const stages = research.locator('.blueprint-research-stages button');
@@ -72,6 +73,7 @@ const { chromium } = require('playwright');
       assert(await screen.locator('#blueprint-body').evaluate(node => node.scrollWidth === node.clientWidth));
       await back();
       await back();
+      await back();
       await button('초단편').click();
       assert(await screen.getByRole('textbox', { name: '작품 제목' }).isVisible());
       assert.equal(await page.evaluate(() => Object.keys(localStorage)
@@ -81,6 +83,7 @@ const { chromium } = require('playwright');
         await context.setOffline(true);
         await page.reload();
         await page.locator('#btn-story-blueprint').click();
+        await button('장편 18단계').click();
         await button('18단계 서사 구조').click();
         await button('18단계 서사 구조').click();
         await stages.last().waitFor();

@@ -23,6 +23,7 @@ const { chromium } = require('playwright');
 
     await page.locator('#screen-home.active').waitFor();
     await page.locator('#btn-story-blueprint').tap();
+    await tap('장편 18단계');
     await tap('창작 원리');
     assert.equal(await screen.locator('details.blueprint-principle').count(), 18);
     const desire = screen.locator('details').filter({ hasText: 'R01 · 욕망의 두 층위' });
@@ -30,8 +31,9 @@ const { chromium } = require('playwright');
     assert((await desire.innerText()).includes('이루카의 인정과 졸업'));
     const desireContent = await desire.locator('.blueprint-principle-content').innerText();
     await back();
+    await back();
 
-    await tap('단편 / 장편');
+    await tap('단편 7단계');
     assert.deepEqual(await chapter(), ['0%', '0/32']);
     const labels = screen.locator('.blueprint-page-inputs label');
     assert.deepEqual(await labels.evaluateAll(nodes => nodes.map(node => node.style.getPropertyValue('--stage-color'))),
@@ -170,7 +172,7 @@ const { chromium } = require('playwright');
     assert.equal(await field('핵심 발상').inputValue(), authored);
     await back();
 
-    await tap('단편 / 장편');
+    await tap('단편 7단계');
     await archive();
     assert.equal(await records.count(), 1);
     assert((await records.innerText()).includes('45P 보존 확인'));

@@ -16,6 +16,7 @@ const { chromium } = require('playwright');
       const back = () => root.locator('#blueprint-back').click();
       const enter = async () => {
         await page.locator('#btn-story-blueprint').click();
+        await button('장편 18단계').click();
         await button('18단계 서사 구조').click();
         await button('18단계 서사 구조').click();
         await button('01 — 일상 속 욕구').waitFor();

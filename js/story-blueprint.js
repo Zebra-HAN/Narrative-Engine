@@ -233,23 +233,35 @@
     return element('h2', title);
   }
 
+  const roomPages = ['menu', 'long-menu', 'future-menu'];
+
   function go(next, { keepPosition = false, keepNotice = false, focusBack = true } = {}) {
     const previousScroll = body.scrollTop;
     inputObserver.disconnect();
     percentObserver.disconnect();
     page = next;
     const editing = page === 'editor' || page === 'research-stage';
+    const roomMenu = roomPages.includes(page);
+    // Keep the home and room menu geometry stable during their screen transition.
+    const viewportContent = roomMenu ? defaultViewport : defaultViewport + ', viewport-fit=cover';
+    if (viewportMeta.content !== viewportContent) viewportMeta.content = viewportContent;
+    if (roomMenu) {
+      screen.style.removeProperty('--blueprint-top');
+      screen.style.removeProperty('--blueprint-height');
+      screen.classList.remove('has-keyboard');
+    }
     researchChrome = null;
     screen.dataset.page = page;
-    header.hidden = editing || page === 'menu';
-    footer.classList.toggle('room-menu-footer', page === 'menu');
+    header.hidden = editing || roomMenu;
+    footer.classList.toggle('room-menu-footer', roomMenu);
     status.hidden = !editing;
     if (!keepNotice) tell();
     view.replaceChildren();
     status.replaceChildren();
     footer.replaceChildren();
 
-    const labels = { menu: '홈', principles: '서사 설계도', research: '서사 설계도',
+    const labels = { menu: '홈', 'long-menu': '서사 설계도', 'future-menu': '서사 설계도',
+      principles: '장편 18단계', research: '장편 18단계',
       'research-stages': '연구 메뉴', 'research-stage': '이전 연구 목록',
       'research-formulas': '연구 메뉴', 'research-compass': '연구 메뉴',
       'research-plan': '18단계 목록', 'research-overview': '18단계 목록', 'research-saves': '18단계 목록',
@@ -257,19 +269,32 @@
     const back = button('', () => navigateBack(), 'blueprint-back');
     back.id = 'blueprint-back';
     back.setAttribute('aria-label', labels[page] + ' 돌아가기');
-    back.append(icon(page === 'menu' ? 'left' : 'back'));
+    back.append(icon(roomMenu ? 'left' : 'back'));
 
-    if (page === 'menu') {
+    if (roomMenu) {
       back.classList.add('room-menu-back', 'pressable');
       const panel = element('div', undefined, 'room-menu-panel');
-      const nav = element('nav', undefined, 'blueprint-menu room-menu-links');
-      nav.setAttribute('aria-label', '서사 설계도 메뉴');
-      nav.append(
-        menuButton('초단편', 'mini', () => startNewEditor('ultra')),
-        menuButton('단편 / 장편', 'book', () => startNewEditor('short')),
-        menuButton('창작 원리', 'target', () => go('principles')),
-        menuButton('18단계 서사 구조', 'layout', () => go('research')));
-      panel.append(element('h2', '서사 설계도', 'room-menu-title'), nav);
+      const title = { menu: '서사 설계도', 'long-menu': '장편 18단계', 'future-menu': '단편 / 장편' }[page];
+      panel.append(element('h2', title, 'room-menu-title'));
+      if (page === 'future-menu') {
+        panel.append(element('p', '준비 중', 'room-menu-placeholder'));
+      } else {
+        const nav = element('nav', undefined, 'blueprint-menu room-menu-links');
+        nav.setAttribute('aria-label', title + ' 메뉴');
+        if (page === 'menu') {
+          nav.classList.add('blueprint-tile-grid');
+          nav.append(
+            menuButton('장편 18단계', 'milestones', () => go('long-menu'), true),
+            menuButton('단편 7단계', 'book', () => startNewEditor('short'), true),
+            menuButton('초단편', 'mini', () => startNewEditor('ultra'), true),
+            menuButton('단편 / 장편', 'books', () => go('future-menu'), true));
+        } else {
+          nav.append(
+            menuButton('창작 원리', 'target', () => go('principles')),
+            menuButton('18단계 서사 구조', 'layout', () => go('research')));
+        }
+        panel.append(nav);
+      }
       view.append(panel);
     } else if (page === 'principles') {
       view.append(pageHeading('창작 원리'), ...STORY_BLUEPRINT_PRINCIPLES.map(renderPrinciple));
@@ -287,7 +312,7 @@
     } else {
       renderEditor(back);
     }
-    if (page === 'menu') footer.append(back);
+    if (roomMenu) footer.append(back);
     else if (!editing) footer.append(row(back));
     body.scrollTop = keepPosition ? previousScroll : 0;
     fitViewport();
@@ -297,6 +322,8 @@
   function icon(name) {
     const paths = {
       back: 'M19 12H5m6-6-6 6 6 6',
+      milestones: 'M4 20h5v-5h5v-5h6M16 6l4 4-4 4M4 15v5',
+      books: 'M3 4h5v16H3zm5 2h5v14H8zm6 0 4-2 4 14-4 2z',
       mini: 'M7 3h8l4 4v14H5V3zm7 0v5h5M8 12h8m-8 4h5',
       book: 'M12 5C8 2 5 3 3 4v15c4-1 7-1 9 2 2-3 5-3 9-2V4c-2-1-5-2-9 1zm0 0v16',
       archive: 'M3 4h18v5H3zm2 5v11h14V9m-9 4h4',
@@ -334,9 +361,10 @@
     return image;
   }
 
-  function menuButton(label, image, action) {
+  function menuButton(label, image, action, tile = false) {
     const control = button('', action, 'room-menu-link pressable');
-    control.append(icon(image), element('span', label), icon('right'));
+    control.append(icon(image), element('span', label));
+    if (!tile) control.append(icon('right'));
     return control;
   }
 
@@ -1694,13 +1722,12 @@
   function navigateBack() {
     UI_SOUND.play(WORKSPACE_BACK_SOUND);
     if (page === 'menu') {
-      viewportMeta.content = defaultViewport;
-      goHome({ playSound: false });
-      document.getElementById('btn-story-blueprint').focus({ preventScroll: true });
+      goHome({ playSound: false, focusId: 'btn-story-blueprint' });
       return;
     }
     if (page === 'editor' && editorFrom === 'archive') return returnToSuspendedEditor();
-    const parent = { principles: 'menu', editor: editorFrom, research: 'menu',
+    const parent = { 'long-menu': 'menu', 'future-menu': 'menu', principles: 'long-menu',
+      editor: editorFrom, research: 'long-menu',
       'research-stages': 'research', 'research-stage': researchStageParent,
       'research-formulas': 'research', 'research-compass': 'research',
       'research-plan': 'research-stages', 'research-overview': 'research-stages', 'research-saves': 'research-stages' };
@@ -1821,7 +1848,8 @@
   // A keyboard can resize and pan the visual viewport independently of the fixed layout.
   function fitViewport() {
     const viewport = window.visualViewport;
-    if (!viewport || !screen.classList.contains('active')) return;
+    if (!viewport || !screen.classList.contains('active') ||
+      roomPages.includes(page)) return;
     if (viewportWidth !== window.innerWidth) {
       viewportWidth = window.innerWidth;
       normalHeight = window.innerHeight;
@@ -1877,8 +1905,9 @@
   body.addEventListener('wheel', stopCaretSettle, { passive: true });
 
   document.getElementById('btn-story-blueprint').addEventListener('click', () => {
-    viewportMeta.content = defaultViewport + ', viewport-fit=cover';
-    switchScreen(screen.id, null, { type: 'instant' });
-    go('menu');
+    go('menu', { focusBack: false });
+    switchScreen(screen.id, () => {
+      document.getElementById('blueprint-back').focus({ preventScroll: true });
+    }, { type: 'instant' });
   });
 })();
