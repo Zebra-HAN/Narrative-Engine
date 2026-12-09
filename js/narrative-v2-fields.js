@@ -60,7 +60,7 @@ const narrativeV2Fields = (() => {
     });
   }
 
-  function renderFormula(work, item, { element, save }) {
+  function renderFormula(work, item, { element, button, icon, save }) {
     const choices = options(item);
     const panel = element('div', undefined, 'blueprint-v2-formula');
     const picker = element('select', undefined, 'blueprint-v2-picker');
@@ -82,7 +82,23 @@ const narrativeV2Fields = (() => {
       }
     }
     const sentence = element('div', undefined, 'narrative-inline-formula');
-    panel.append(picker, sentence);
+    const controls = element('div', undefined, 'blueprint-v2-formula-controls');
+    const arrows = element('div', undefined, 'blueprint-v2-formula-arrows');
+    function arrow(direction, label, offset) {
+      const control = button('', () => {
+        const index = choices.findIndex(formula => formula.id === picker.value);
+        const target = choices[index + offset];
+        if (target) choose(target.id);
+      });
+      control.setAttribute('aria-label', item.title + ' ' + label);
+      control.append(icon(direction));
+      return control;
+    }
+    const previous = arrow('left', '이전 공식', -1);
+    const next = arrow('right', '다음 공식', 1);
+    arrows.append(previous, next);
+    controls.append(picker, arrows);
+    panel.append(controls, sentence);
 
     function slot() {
       const entry = work();
@@ -94,6 +110,9 @@ const narrativeV2Fields = (() => {
       const entry = work();
       const formula = current(entry, item, choices);
       picker.value = formula.id;
+      const index = choices.indexOf(formula);
+      previous.disabled = index === 0;
+      next.disabled = index === choices.length - 1;
       const parts = formula.sentence.split(/_{3,}/);
       sentence.replaceChildren(parts[0]);
       parts.slice(1).forEach((text, index) => {
@@ -116,11 +135,12 @@ const narrativeV2Fields = (() => {
       });
     }
 
-    picker.addEventListener('change', () => {
-      slot().active = picker.value;
+    function choose(id) {
+      slot().active = id;
       draw();
       save();
-    });
+    }
+    picker.addEventListener('change', () => choose(picker.value));
     draw();
     return {
       panel,
@@ -142,9 +162,8 @@ const narrativeV2Fields = (() => {
       const label = section.title[0] === 'G' ? title + ' · 핵심 연구 발견' : title;
       const content = element('div', undefined, 'blueprint-research-content');
       appendNarrativeMarkdown(content, section.text, element);
-      details.open = /^[AF]\./.test(section.title);
       details.append(element('summary', label), content);
-      target.append(details);
+      target.append(enableBlueprintReferenceCard(details));
     }
   }
   return { load, valid, hasAnswer, writtenText, renderFormula, renderReferences };

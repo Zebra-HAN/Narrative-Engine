@@ -2,6 +2,30 @@
 
 const narrativeFormulaFilters = { query: '', group: '' };
 
+function enableBlueprintReferenceCard(card) {
+  card.classList.add('blueprint-reference-card');
+  let press;
+  let dragged = false;
+  function hasSelection() {
+    const selection = window.getSelection();
+    return selection && !selection.isCollapsed && selection.getRangeAt(0).intersectsNode(card);
+  }
+  card.addEventListener('pointerdown', event => {
+    press = { id: event.pointerId, x: event.clientX, y: event.clientY, selecting: hasSelection() };
+    dragged = false;
+  });
+  card.addEventListener('pointermove', event => {
+    if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) dragged = true;
+  });
+  card.addEventListener('pointercancel', () => { dragged = true; });
+  card.addEventListener('click', event => {
+    if (event.target.closest('details') !== card || dragged || press?.selecting || event.defaultPrevented || hasSelection() ||
+      event.target.closest('summary, a, button, input, textarea, select, [contenteditable], [role="button"]')) return;
+    card.open = !card.open;
+  });
+  return card;
+}
+
 function appendNarrativeMarkdown(parent, text, element) {
   function inline(node, text) {
     for (const [index, chunk] of text.split(/\*\*([^*]+)\*\*/).entries()) {
@@ -123,7 +147,7 @@ function renderNarrativeResearch(view, page, stageNumber, ui) {
               else appendMarkdown(help.content, line);
             }
           }
-          reference.append(help.details);
+          reference.append(enableBlueprintReferenceCard(help.details));
         }
         section.append(reference);
         root.append(section);

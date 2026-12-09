@@ -53,6 +53,11 @@ const { chromium } = require('playwright');
     assert.equal(await examples.locator('.blueprint-work-examples li').textContent(),
       '라따뚜이 — 레미는 링귀니의 머리카락을 조종해 함께 요리한다.');
     assert.equal(await examples.getByText('관련 창작 원리', { exact: true }).count(), 0);
+    const caseExample = examples.locator('.blueprint-work-examples li');
+    await examples.getByText('작품 사례', { exact: true }).tap();
+    assert(await caseExample.isVisible());
+    await caseExample.tap();
+    assert(await caseExample.isHidden());
     const principle = examples.locator('.blueprint-principle-card').first();
     const summary = principle.locator('summary');
     const explanation = principle.locator('.blueprint-principle-content p').first();
@@ -92,7 +97,7 @@ const { chromium } = require('playwright');
         above: input.getBoundingClientRect().top - graphic.getBoundingClientRect().bottom,
         tagGap: getComputedStyle(tags[0].parentElement).gap,
         overflow: node.scrollWidth > node.clientWidth,
-        colors: [node, tags[0], node.querySelector('details')].map(el => getComputedStyle(el).backgroundColor),
+        colors: [node, tags[0], node.querySelector('.blueprint-principle-card')].map(el => getComputedStyle(el).backgroundColor),
         weights: [...node.querySelectorAll('.blueprint-example-label, .blueprint-work-examples li, .blueprint-work-examples strong')]
           .map(el => getComputedStyle(el).fontWeight)
       };

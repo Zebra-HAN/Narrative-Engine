@@ -517,6 +517,13 @@ body:has(#screen-story-blueprint.active.uses-keyboard-navigation) #app-dialog-ac
   border-radius: 999px;
   font-size: .70rem;
 }
+.blueprint-example-group.blueprint-reference-card {
+  display: block;
+  padding: 4px 7px;
+  border: 1px solid var(--blueprint-reference-border);
+  border-radius: 8px;
+}
+.blueprint-example-group[open] > summary { margin-bottom: 5px; }
 .blueprint-example-group + .blueprint-example-group { margin-block-start: 4px; }
 .blueprint-question { color: var(--blueprint-muted); font-size: .8rem; }
 
@@ -544,9 +551,12 @@ body:has(#screen-story-blueprint.active.uses-keyboard-navigation) #app-dialog-ac
   padding-block: .5rem .1rem;
   border-top: 1px solid #a58d6770;
   color: var(--hotel-muted);
-  text-align: end;
   font-size: .49rem; /* 50% of the previous .98rem. */
-  font-weight: 500;
+}
+#screen-story-blueprint #blueprint-reader-dialog .blueprint-reader > :is(h3, h4.blueprint-reader-wide) {
+  text-align: center;
+  font-family: 'Noto Serif KR', serif;
+  font-weight: 400;
 }
 #screen-story-blueprint #blueprint-reader-dialog .blueprint-reader-item {
   display: grid;
@@ -560,7 +570,8 @@ body:has(#screen-story-blueprint.active.uses-keyboard-navigation) #app-dialog-ac
   margin-inline: 3px;
   color: #fff;
   font-size: .532rem; /* 70% of the previous .76rem. */
-  font-weight: 600;
+  font-weight: 400;
+  text-align: end;
   line-height: 1.45;
 }
 #blueprint-reader-dialog .blueprint-reader-text {
@@ -984,9 +995,13 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   line-height: 1.5;
 }
 
-.blueprint-principle-card, .blueprint-principle-card * { -webkit-tap-highlight-color: transparent; }
+.blueprint-reference-card, .blueprint-reference-card * { -webkit-tap-highlight-color: transparent; }
+.blueprint-reference-card { cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  .blueprint-reference-card { transition: transform 120ms ease; }
+  .blueprint-reference-card:active { transform: scale(.99); }
+}
 .blueprint-principle-card > summary { color: #8b652a; }
-.blueprint-principle-card[open] { cursor: pointer; }
 .blueprint-principle-card .blueprint-principle-content {
   cursor: text;
   -webkit-user-select: text;
@@ -1617,11 +1632,29 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   color: #244869;
 }
 .blueprint-v2-formula { min-width: 0; }
+.blueprint-v2-formula-controls,
+.blueprint-v2-formula-arrows {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+}
+.blueprint-v2-formula-controls {
+  justify-content: space-between;
+  margin-bottom: .3rem;
+}
+#screen-story-blueprint .blueprint-v2-formula-arrows button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.blueprint-v2-formula-arrows svg { width: 17px; height: 17px; }
 #screen-story-blueprint .blueprint-v2-picker {
   display: block;
   max-width: 100%;
   min-height: 32px;
-  margin: 0 0 .3rem auto;
+  min-width: 0;
   font-size: .75rem;
 }
 #screen-story-blueprint .blueprint-v2-formula .narrative-formula-blank {

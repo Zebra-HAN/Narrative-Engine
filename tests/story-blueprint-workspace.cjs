@@ -209,7 +209,11 @@ const { chromium } = require('playwright');
     assert.equal(appearance.ink, 'rgb(0, 0, 0)');
     assert.equal(appearance.emptyBody, '');
     assert.equal(appearance.title, 'center');
-    assert.equal(appearance.category, 'end');
+    assert.equal(appearance.category, 'center');
+    assert.deepEqual(await reader.locator('.blueprint-reader-item strong').first().evaluate(node => {
+      const style = getComputedStyle(node);
+      return [style.textAlign, style.fontWeight];
+    }), ['end', '400']);
     assert.equal(appearance.ornament, 'images/core/sub-nav/title_divider.webp');
     assert.equal(appearance.columns, 2);
     assert(appearance.noOverflow);

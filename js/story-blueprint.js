@@ -733,26 +733,7 @@
       content.append(line);
     }
     card.append(content);
-    let press;
-    let dragged = false;
-    function hasSelection() {
-      const selection = window.getSelection();
-      return selection && !selection.isCollapsed && selection.getRangeAt(0).intersectsNode(card);
-    }
-    card.addEventListener('pointerdown', event => {
-      press = { id: event.pointerId, x: event.clientX, y: event.clientY, selecting: hasSelection() };
-      dragged = false;
-    });
-    card.addEventListener('pointermove', event => {
-      if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) dragged = true;
-    });
-    card.addEventListener('pointercancel', () => { dragged = true; });
-    card.addEventListener('click', event => {
-      if (!card.open || dragged || press?.selecting || event.defaultPrevented || hasSelection() ||
-        event.target.closest('summary, a, button, input, textarea, select, [contenteditable], [role="button"]')) return;
-      card.open = false;
-    });
-    return card;
+    return enableBlueprintReferenceCard(card);
   }
 
   function relatedPrinciples(itemId) {
@@ -769,16 +750,16 @@
     const list = element('ul', undefined, 'blueprint-principle-content');
     list.append(...lines.map(line => element('li', line)));
     details.append(element('summary', title), list);
-    return details;
+    return enableBlueprintReferenceCard(details);
   }
 
-  function renderExampleGroup(title, className, entries) {
-    const group = element('div', undefined, 'blueprint-example-group');
+  function renderExampleGroup(title, className, entries, collapsible = false) {
+    const group = element(collapsible ? 'details' : 'div', undefined, 'blueprint-example-group');
     const list = element('ul', undefined, className);
     list.setAttribute('role', 'list');
     list.append(...entries);
-    group.append(element('p', title, 'blueprint-example-label'), list);
-    return group;
+    group.append(element(collapsible ? 'summary' : 'p', title, 'blueprint-example-label'), list);
+    return collapsible ? enableBlueprintReferenceCard(group) : group;
   }
 
   function renderWorkExample(example) {
@@ -801,7 +782,7 @@
       updateProgress();
     });
     input.setAttribute('aria-describedby', question.id);
-    const formula = item.formula ? narrativeV2Fields.renderFormula(() => draft, item, { element, save() {
+    const formula = item.formula ? narrativeV2Fields.renderFormula(() => draft, item, { element, button, icon, save() {
       updateProgress();
       persistDraft();
     } }) : null;
@@ -833,8 +814,8 @@
       };
     } else {
       hints.append(
-        renderExampleGroup('발상 후보', 'blueprint-idea-tags', item.ideas.map(idea => element('li', idea))),
-        renderExampleGroup('작품 사례', 'blueprint-work-examples', item.example.split(' / ').map(renderWorkExample))
+        renderExampleGroup('발상 후보', 'blueprint-idea-tags', item.ideas.map(idea => element('li', idea)), true),
+        renderExampleGroup('작품 사례', 'blueprint-work-examples', item.example.split(' / ').map(renderWorkExample), true)
       );
       if (item.note) hints.append(element('p', item.note, 'blueprint-hints'));
       const related = relatedPrinciples(item.id);
@@ -1315,7 +1296,10 @@
       examples.setAttribute('aria-expanded', open);
       const hints = view.querySelectorAll('.blueprint-examples');
       hints.forEach(hint => {
-        if (open) hint.loadReferences?.();
+        if (open) {
+          hint.loadReferences?.();
+          hint.querySelectorAll('.blueprint-reference-card[open]').forEach(card => { card.open = false; });
+        }
         hint.hidden = !open;
       });
       if (open && reveal && !showAll && hints[0]) revealInBody(hints[0], true);
