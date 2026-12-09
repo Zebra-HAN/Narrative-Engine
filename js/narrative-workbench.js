@@ -119,10 +119,16 @@ const narrativeWorkbench = (() => {
       root.append(form);
     }
 
-    function stageList() {
-      const slots = project.order.filter(instance => !instance.omitted)
+    function progressFor(instances) {
+      const slots = instances.filter(instance => !instance.omitted)
         .flatMap(instance => config(instance).items.map(field => instance.items[field.id]).filter(item => !item?.omitted));
-      root.append(element('p', nameOf(project) + ' · 등록 ' + slots.filter(item => item?.answer).length + '/' + slots.length,
+      const completed = slots.filter(item => item?.answer?.trim()).length;
+      return { completed, total: slots.length, percent: slots.length ? Math.round(completed / slots.length * 100) : 0 };
+    }
+
+    function stageList() {
+      const { completed, total } = progressFor(project.order);
+      root.append(element('p', nameOf(project) + ' · 등록 ' + completed + '/' + total,
         'blueprint-muted'), controls(button('사전 설정', () => go('research-plan')),
         button('전체 작성 내용', () => go('research-overview')), button('18단계 보관함', () => go('research-saves')),
         button('보관함에 저장', saveProject)));
@@ -157,14 +163,82 @@ const narrativeWorkbench = (() => {
       root.append(settings.details);
     }
 
-    function archive() {
-      root.append(button('새 설계도 만들기', () => {
+    function readTransfer(raw) {
+      const envelope = JSON.parse(raw);
+      const incoming = envelope?.project;
+      const record = value => value && typeof value === 'object' && !Array.isArray(value);
+      const texts = value => record(value) && Object.values(value).every(text => typeof text === 'string');
+      if (envelope?.format !== 'narrative-workbench' || envelope.version !== 1 || !record(incoming) ||
+        typeof incoming.title !== 'string' || !texts(incoming.setup) ||
+        !Array.isArray(incoming.engines) || !incoming.engines.every(engine => engines.includes(engine)) ||
+        (incoming.memo !== undefined && typeof incoming.memo !== 'string') ||
+        (incoming.defaultMode !== undefined && !['free', 'formula'].includes(incoming.defaultMode)) ||
+        !Array.isArray(incoming.order)) throw new Error('invalid');
+
+      const seen = new Set();
+      for (const stage of incoming.order) {
+        if (!stage || typeof stage.id !== 'string' || !/^[a-z0-9-]+$/i.test(stage.id) ||
+          typeof stage.number !== 'string' || !Object.hasOwn(data.writing, stage.number) ||
+          seen.has(stage.id) || !record(stage.items) ||
+          (stage.repeat !== undefined && (!Number.isSafeInteger(stage.repeat) || stage.repeat < 2)) ||
+          (stage.omitted !== undefined && typeof stage.omitted !== 'boolean')) throw new Error('invalid');
+        seen.add(stage.id);
+        const spec = config(stage);
+        for (const [fieldId, item] of Object.entries(stage.items)) {
+          if (!spec.items.some(field => field.id === fieldId) || !record(item) ||
+            !['free', 'formula'].includes(item.mode) || !Number.isSafeInteger(item.formula) ||
+            !spec.formulas[item.formula] || typeof item.draft !== 'string' || typeof item.answer !== 'string' ||
+            !texts(item.refs) || !record(item.blanks) ||
+            (item.omitted !== undefined && typeof item.omitted !== 'boolean')) throw new Error('invalid');
+          for (const [index, blanks] of Object.entries(item.blanks)) {
+            const formula = /^\d+$/.test(index) ? spec.formulas[Number(index)] : undefined;
+            if (!formula || !Array.isArray(blanks) || blanks.length !== formula.parts.length - 1 ||
+              !blanks.every(blank => typeof blank === 'string')) throw new Error('invalid');
+          }
+        }
+      }
+      if (!data.stages.every(stage => incoming.order.some(item => item.id === stage.number && item.number === stage.number)) ||
+        (incoming.pages !== undefined && (!record(incoming.pages) || !Object.entries(incoming.pages).every(([key, pages]) =>
+          seen.has(key) && Number.isSafeInteger(pages) && pages >= 0 && pages <= 99999)))) throw new Error('invalid');
+      return incoming;
+    }
+
+    function archive(target = root, close = () => {}) {
+      target.append(button('새 설계도 만들기', () => {
         const next = newProject(data);
         state.active = next.id;
         state.drafts[next.id] = next;
         autosave();
+        close();
         go('research-stages');
       }));
+      const transfer = disclosure('다른 기기 데이터 불러오기');
+      const input = element('textarea');
+      input.rows = 4;
+      const message = element('p', '', 'blueprint-muted');
+      message.setAttribute('role', 'status');
+      transfer.content.append(answerField('복사한 설계도 데이터', input, '', () => {}),
+        button('새 설계도로 불러오기', () => {
+          let incoming;
+          try { incoming = readTransfer(input.value); } catch {
+            message.textContent = '18단계 설계도 데이터를 확인해 주세요.';
+            return;
+          }
+          const previous = state.active;
+          incoming.id = id();
+          state.active = incoming.id;
+          state.drafts[incoming.id] = incoming;
+          state.saved[incoming.id] = { project: structuredClone(incoming), savedAt: new Date().toISOString() };
+          if (!persist(tell)) {
+            delete state.saved[incoming.id];
+            delete state.drafts[incoming.id];
+            state.active = previous;
+            return;
+          }
+          close();
+          go('research-stages');
+        }), message);
+      target.append(transfer.details);
       for (const draft of list(state.drafts)) {
         const saved = state.saved[draft.id];
         const card = element('section', undefined, 'narrative-writing-card');
@@ -173,7 +247,8 @@ const narrativeWorkbench = (() => {
         const resume = button('이어서 작성', () => {
           state.active = draft.id;
           autosave();
-          go('research-stages');
+          close();
+        go('research-stages');
         });
         card.append(controls(resume));
         if (saved) card.lastElementChild.append(button('저장본 불러오기', async () => {
@@ -182,50 +257,65 @@ const narrativeWorkbench = (() => {
           const active = state.active;
           state.active = draft.id;
           state.drafts[draft.id] = structuredClone(saved.project);
-          if (persist(tell)) go('research-stages');
+          if (persist(tell)) { close(); go('research-stages'); }
           else {
             state.active = active;
             state.drafts[draft.id] = draft;
           }
         }));
-        root.append(card);
+        target.append(card);
       }
     }
 
-    function overview() {
-      root.append(element('p', '생략하지 않은 항목의 등록 답변을 단계 순서대로 표시합니다.', 'blueprint-muted'));
+    function overview(target = root, openItem) {
+      const popup = !!openItem;
+      target.append(element('p', '생략하지 않은 항목의 등록 답변을 단계 순서대로 표시합니다.', 'blueprint-muted'));
       const lines = ['# ' + nameOf(project).replace(/\r?\n/g, ' '), '', '## 사전 설정'];
       const setup = snapshot();
       for (const [key, label] of [...setupFields, ['engines', '전개 동력']]) {
         const value = setup.get('setup:' + key).text;
         if (!value) continue;
-        root.append(element('h3', label), element('p', value, 'narrative-writing-answer'));
+        target.append(element('h3', label), element('p', value, popup ? 'blueprint-reader-text blueprint-reader-wide' : 'narrative-writing-answer'));
         lines.push('', '### ' + label, '', value);
       }
       for (const instance of project.order) {
         if (instance.omitted) continue;
         const entries = config(instance).items.filter(field => setup.get(instance.id + ':' + field.id).text);
         if (!entries.length) continue;
-        root.append(element('h3', stageLabel(instance)));
+        target.append(element('h3', stageLabel(instance)));
         lines.push('', '## ' + stageLabel(instance));
         for (const field of entries) {
           const value = setup.get(instance.id + ':' + field.id).text;
-          const card = element('section', undefined, 'narrative-writing-card');
-          card.append(element('h4', field.title), element('p', value, 'narrative-writing-answer'));
-          root.append(card);
+          const card = popup ? button('', () => openItem(instance, field), 'blueprint-reader-item')
+            : element('div', undefined, 'narrative-writing-card');
+          card.append(element(popup ? 'strong' : 'h4', field.title), element(popup ? 'span' : 'p', value, popup ? 'blueprint-reader-text' : 'narrative-writing-answer'));
+          target.append(card);
           lines.push('', '### ' + field.title, '', value);
         }
       }
+      if (project.memo?.trim()) {
+        target.append(element('h3', '메모'), element('p', project.memo, popup ? 'blueprint-reader-text blueprint-reader-wide' : 'narrative-writing-answer'));
+        lines.push('', '## 메모', '', project.memo);
+      }
       const review = disclosure('최종 검토', data.review.map(question => '- ' + question).join('\n'));
-      root.prepend(controls(button('마크다운 복사', () => copy(lines.join('\n') + '\n')), button('MD 다운로드', () => {
+      const actions = controls(button('마크다운 복사', () => copy(lines.join('\n') + '\n')), button('MD 다운로드', () => {
         const url = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/markdown;charset=utf-8' }));
         const link = element('a');
         link.href = url;
         link.download = nameOf(project).replace(/[\\/:*?"<>|]/g, '_') + '.md';
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-      })));
-      root.append(review.details);
+      }));
+      if (popup) {
+        for (const node of target.children) {
+          if (!node.classList.contains('blueprint-reader-item')) node.classList.add('blueprint-reader-wide');
+        }
+        actions.classList.add('blueprint-reader-wide');
+        review.details.classList.add('blueprint-reader-wide');
+        target.append(actions);
+      } else target.prepend(actions);
+      target.append(review.details);
+      return lines.join('\n') + '\n';
     }
 
     if (page === 'research-stages') stageList();
@@ -248,9 +338,12 @@ const narrativeWorkbench = (() => {
     }
 
     function renderItem(instance, field) {
-      const item = instance.items[field.id] ??= { mode: 'free', formula: 0, blanks: {}, refs: {}, draft: '', answer: '' };
-      const card = element('section', undefined, 'narrative-writing-card');
-      const heading = element('h3', field.title);
+      const item = instance.items[field.id] ??= { mode: project.defaultMode ?? 'free', formula: 0, blanks: {}, refs: {}, draft: '', answer: '' };
+      const card = element('section', undefined, 'blueprint-item blueprint-edit-item narrative-writing-card');
+      card.id = 'blueprint-item-' + instance.id + '-' + field.id;
+      const heading = element('div', undefined, 'blueprint-item-heading');
+      const title = element('h4', field.title);
+      card.classList.toggle('is-omitted', !!item.omitted);
       const modeBar = controls();
       const editor = element('div', undefined, 'narrative-writing-editor');
       const answer = element('p', '', 'narrative-writing-answer');
@@ -261,21 +354,30 @@ const narrativeWorkbench = (() => {
         autosave();
         updateStatus();
       });
-      const label = element('p', field.question, 'blueprint-muted');
-      card.append(heading, label, controls(button(item.omitted ? '항목 복원' : '항목 생략', () => {
+      const label = element('p', field.question, 'blueprint-question');
+      const skip = ui.iconButton(item.omitted ? '항목 복원' : '항목 생략', item.omitted ? 'eye' : 'eyeOff', () => {
         item.omitted = !item.omitted;
         autosave();
         card.replaceWith(renderItem(instance, field));
-      })));
+        ui.onProgress();
+      }, 'blueprint-skip');
+      skip.setAttribute('aria-pressed', !!item.omitted);
+      const clear = ui.iconButton('등록 내용 지우기', 'trash', () => remove.click(), 'blueprint-item-clear');
+      const tools = element('div', undefined, 'blueprint-item-controls');
+      tools.append(skip, clear);
+      heading.append(ui.renderArtwork(field.id), title, tools, label);
+      card.append(heading);
       if (item.omitted) return card;
-      card.append(modeBar, editor, refStatus, answer, controls(remove));
+      card.append(modeBar, editor, refStatus, answer);
       const free = button('자유 작성형', () => switchMode('free'));
       const formulaButton = button('공식 완성형', () => switchMode('formula'));
       modeBar.append(free, formulaButton);
 
       function updateStatus() {
         answer.textContent = item.answer ? '등록 내용 · ' + item.answer : '';
-        answer.hidden = remove.parentElement.hidden = !item.answer;
+        answer.hidden = !item.answer;
+        clear.disabled = !item.answer;
+        ui.onProgress();
         const prior = snapshot();
         const changed = Object.entries(item.refs).some(([key, text]) => prior.get(key)?.text !== text);
         refStatus.hidden = !changed;
@@ -300,12 +402,9 @@ const narrativeWorkbench = (() => {
         formulaButton.setAttribute('aria-pressed', item.mode === 'formula');
         editor.replaceChildren();
         if (item.mode === 'free') {
-          const text = element('textarea');
+          const text = ui.textarea(field.title + ' 자유 작성', item.draft, '', value => { item.draft = value; }, autosave);
           text.rows = 4;
-          editor.append(answerField(field.title + ' 자유 작성', text, item.draft, value => {
-            item.draft = value;
-            autosave();
-          }), button('작성 내용 등록', () => register(item.draft)));
+          editor.append(text, button('작성 내용 등록', () => register(item.draft)));
           return;
         }
         const formulas = config(instance).formulas;
@@ -406,6 +505,33 @@ const narrativeWorkbench = (() => {
       updateStatus();
       return card;
     }
+    return {
+      project, index: project.order.indexOf(instance), saveProject, archive, overview,
+      progress: () => progressFor(project.order), progressFor,
+      steps: project.order.map(stage => ({ id: stage.id, number: stage.number, title: stageLabel(stage) })),
+      choose(index) {
+        const stage = project.order[index];
+        if (stage) openStage(stage.number, stage.id);
+      },
+      updateChrome: () => {},
+      persist: autosave,
+      resetModes(mode) {
+        for (const stage of project.order) {
+          for (const entry of list(stage.items)) entry.mode = mode;
+        }
+        project.defaultMode = mode;
+        persistAndRedraw();
+      },
+      async resetAnswers() {
+        if (!await ui.confirmAction('현재 18단계 작성 내용을 초기화하시겠습니까? 보관함 저장본은 유지됩니다.')) return;
+        for (const stage of project.order) stage.items = {};
+        project.setup = {};
+        project.engines = [];
+        project.memo = '';
+        persistAndRedraw();
+      }
+    };
+
   }
 
   return { render, order: data => open(data).order };

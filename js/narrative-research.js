@@ -85,21 +85,48 @@ function renderNarrativeResearch(view, page, stageNumber, ui) {
       const selected = order.find(instance => instance.id === ui.instanceId)
         ?? order.find(instance => instance.number === stageNumber);
       const index = order.indexOf(selected);
-      const stage = data.stages.find(stage => stage.number === selected.number);
-      const heading = element('h2', stageName(stage) + (selected.repeat ? ' · 반복 ' + selected.repeat : ''));
-      const labels = ['창작용 키워드', '극적 재미 공식', '대표 전개 패턴', '창작 유도 질문',
-        '빈칸형 창작 설계 공식', '작품 분석 사례', '핵심 연구 발견'];
-      const core = disclosure('핵심 기능 및 설명', stage.core);
-      core.details.open = true;
-      root.append(heading);
-      narrativeWorkbench.render(root, page, selected.id, data, { ...ui, disclosure, stageNumber });
-      const reference = element('section', undefined, 'blueprint-research-results');
-      reference.append(element('h3', '단계별 발상 지원'), core.details);
-      root.append(reference);
-      for (const section of stage.sections) {
-        const category = /^[A-G]\. /.test(section.title) ? labels[section.title.charCodeAt(0) - 65] : section.title;
-        reference.append(disclosure(category, section.text).details);
+      let model;
+      function renderStage(instance) {
+        const stage = data.stages.find(stage => stage.number === instance.number);
+        const section = element('section', undefined, 'blueprint-step');
+        section.id = 'blueprint-step-' + instance.id;
+        const heading = element('h3', stageName(stage) + (instance.repeat ? ' · 반복 ' + instance.repeat : ''));
+        heading.tabIndex = -1;
+        const intro = element('header', undefined, 'blueprint-step-intro');
+        const description = element('div', undefined, 'blueprint-question');
+        appendMarkdown(description, stage.core);
+        intro.append(heading, element('span', '', 'blueprint-range blueprint-muted'), description);
+        section.append(intro);
+        const current = narrativeWorkbench.render(section, page, instance.id, data, {
+          ...ui, disclosure, onProgress: () => model?.updateChrome()
+        });
+        if (instance.id === selected.id) model = current;
+        const labels = ['창작용 키워드', '극적 재미 공식', '대표 전개 패턴', '창작 유도 질문',
+          '빈칸형 창작 설계 공식', '작품 분석 사례', '핵심 연구 발견'];
+        const reference = element('section', undefined, 'blueprint-examples blueprint-research-results');
+        reference.dataset.researchExamples = instance.id;
+        reference.hidden = !ui.examples.has(instance.id);
+        reference.append(element('h4', '단계별 발상 지원'));
+        for (const source of stage.sections) {
+          const category = /^[A-G]\. /.test(source.title) ? labels[source.title.charCodeAt(0) - 65] : source.title;
+          const help = disclosure(category, category === '창작용 키워드' ? '' : source.text);
+          if (category === '작품 분석 사례') help.content.classList.add('blueprint-research-cases');
+          if (category === '창작용 키워드') {
+            for (const line of source.text.split('\n')) {
+              if (!line.trim()) continue;
+              const item = line.match(/^- ([^:]+):\s*(.*)$/);
+              if (item) help.content.append(ui.renderExampleGroup(item[1], 'blueprint-idea-tags',
+                item[2].split(' · ').map(tag => element('li', tag))));
+              else appendMarkdown(help.content, line);
+            }
+          }
+          reference.append(help.details);
+        }
+        section.append(reference);
+        root.append(section);
       }
+      (ui.expanded ? order : [selected]).forEach(renderStage);
+      ui.mountResearchEditor(model);
       const navigation = element('nav', undefined, 'blueprint-row blueprint-research-neighbors');
       navigation.setAttribute('aria-label', '인접 단계');
       for (const [offset, label] of [[-1, '이전 단계'], [1, '다음 단계']]) {

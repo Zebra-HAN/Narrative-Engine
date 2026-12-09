@@ -606,7 +606,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 }
 
 /* Editor chrome shares one navy surface, with light cards in the scroll area. */
-#screen-story-blueprint[data-page="editor"] {
+#screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) {
   --blueprint-accent: #286fba;
   --blueprint-chrome: linear-gradient(135deg, #243f68 0%, #112846 44%, #10213b 100%);
   --blueprint-action: linear-gradient(160deg, #2d76bc, #17457c);
@@ -656,7 +656,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 #blueprint-status .blueprint-status-grip::before { background: #eef4fc; }
 #screen-story-blueprint #blueprint-status-memo textarea { color: #172b45; }
 
-#screen-story-blueprint[data-page="editor"] #blueprint-body { background: #f9fbff; }
+#screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) #blueprint-body { background: #f9fbff; }
 .blueprint-step { gap: 8px; }
 #screen-story-blueprint .blueprint-step-intro { color: #12294a; }
 #screen-story-blueprint .blueprint-step-intro h3 {
@@ -748,7 +748,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 }
 
 /* The editor content continues underneath the two floating footer surfaces. */
-#screen-story-blueprint[data-page="editor"] #blueprint-footer {
+#screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) #blueprint-footer {
   position: absolute;
   inset: auto 8px 0;
   z-index: 4;
@@ -757,11 +757,11 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   background: transparent;
   pointer-events: none;
 }
-#screen-story-blueprint[data-page="editor"] #blueprint-footer > * { pointer-events: auto; }
-#screen-story-blueprint[data-page="editor"] #blueprint-view {
+#screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) #blueprint-footer > * { pointer-events: auto; }
+#screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) #blueprint-view {
   padding-bottom: calc(1rem + var(--blueprint-footer-space));
 }
-#screen-story-blueprint[data-page="editor"] #blueprint-body {
+#screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) #blueprint-body {
   scroll-padding-bottom: calc(8px + var(--blueprint-footer-space));
 }
 #blueprint-footer .blueprint-step-strip {
@@ -930,12 +930,12 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 }
 #screen-story-blueprint #blueprint-dialog .blueprint-choice-tiles svg { width: 30px; height: 30px; }
 
-#screen-story-blueprint[data-page="editor"]::before,
-#screen-story-blueprint[data-page="editor"]::after {
+#screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"])::before,
+#screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"])::after {
   background-image: var(--blueprint-chevron), linear-gradient(155deg, #316faa, #142f54);
   border-color: #8ab4df;
 }
-#screen-story-blueprint[data-page="editor"] #blueprint-notice {
+#screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) #blueprint-notice {
   position: absolute;
   inset: auto 12px calc(5px + var(--blueprint-footer-space));
   z-index: 5;
@@ -1139,12 +1139,12 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
 .blueprint-research-filters input { flex: 1 1 150px; width: 0; padding: 8px; }
 .blueprint-research-filters select { flex: 0 1 auto; max-width: 100%; }
 
-.narrative-stage-writing, .narrative-writing-card, .narrative-writing-editor, .narrative-writing-field {
+.narrative-stage-writing, .narrative-writing-card:not(.blueprint-edit-item), .narrative-writing-editor, .narrative-writing-field {
   display: grid;
   gap: 8px;
   min-width: 0;
 }
-.narrative-writing-card {
+.narrative-writing-card:not(.blueprint-edit-item) {
   padding: 12px;
   border: 1px solid var(--blueprint-reference-border);
   border-radius: 10px;
@@ -1178,4 +1178,28 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   .narrative-formula-blank, .narrative-writing-answer) {
   -webkit-user-select: text;
   user-select: text;
+}
+
+
+.blueprint-research-allocation { overflow-x: auto; padding: 3px; }
+.blueprint-research-allocation .blueprint-page-inputs { min-width: max-content; }
+#screen-story-blueprint[data-page="research-stage"] .blueprint-research-allocation { touch-action: pan-x; }
+#screen-story-blueprint[data-page="research-stage"] .blueprint-edit-item .narrative-writing-field textarea { resize: none; }
+#screen-story-blueprint[data-page="research-stage"] .narrative-writing-editor { gap: 5px; }
+
+/* Keep source columns available while distinguishing each research example. */
+.blueprint-research-cases table {
+  border-collapse: separate;
+  border-spacing: 0 .4rem;
+}
+.blueprint-research-cases tbody td {
+  background: var(--blueprint-reference-surface);
+  color: var(--blueprint-reference-ink);
+}
+.blueprint-research-cases tbody td:first-child {
+  border-radius: .65rem 0 0 .65rem;
+  font-weight: 700;
+}
+.blueprint-research-cases tbody td:last-child {
+  border-radius: 0 .65rem .65rem 0;
 }

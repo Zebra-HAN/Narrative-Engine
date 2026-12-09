@@ -24,6 +24,11 @@
   let page = 'menu';
   let researchStage;
   let researchInstance;
+  let researchChrome;
+  let researchExpanded = false;
+  let researchReaderColumns = false;
+  let researchReaderTarget;
+  const researchExamples = new Set();
   let researchStageParent;
   let statusOpen = true;
   let memoOpen = false;
@@ -233,7 +238,8 @@
     inputObserver.disconnect();
     percentObserver.disconnect();
     page = next;
-    const editing = page === 'editor';
+    const editing = page === 'editor' || page === 'research-stage';
+    researchChrome = null;
     screen.dataset.page = page;
     header.hidden = editing || page === 'menu';
     footer.classList.toggle('room-menu-footer', page === 'menu');
@@ -269,8 +275,11 @@
       view.append(pageHeading('창작 원리'), ...STORY_BLUEPRINT_PRINCIPLES.map(renderPrinciple));
     } else if (page.startsWith('research')) {
       renderNarrativeResearch(view, page, researchStage, {
-        element, button, go, copy, tell, confirmAction, instanceId: researchInstance, openStage(number, instanceId) {
+        element, button, go, copy, tell, confirmAction, field, iconButton, textarea, renderArtwork,
+        renderExampleGroup, renderWorkExample, mountResearchEditor: model => mountResearchEditor(model, back),
+        expanded: researchExpanded, examples: researchExamples, instanceId: researchInstance, openStage(number, instanceId) {
         if (page !== 'research-stage') researchStageParent = page;
+        researchExpanded = false;
         researchStage = number;
         researchInstance = instanceId;
         go('research-stage');
@@ -475,7 +484,7 @@
     }
   });
 
-  function textarea(label, value, placeholder, onInput) {
+  function textarea(label, value, placeholder, onInput, persist = persistDraft) {
     const input = element('textarea');
     input.rows = 2;
     input.value = value;
@@ -489,7 +498,7 @@
         resizeInput(input);
       }
       onInput(input.value);
-      persistDraft();
+      persist();
     });
     inputObserver.observe(input);
     return input;
@@ -819,7 +828,7 @@
     return section;
   }
 
-  function renderStepNavigation() {
+  function renderStepNavigation(entries = steps(), current = activeStep, choose = selectStep) {
     const shell = element('div', undefined, 'blueprint-step-strip');
     const nav = element('nav', undefined, 'blueprint-steps-nav');
     nav.setAttribute('aria-label', '단계별 이동');
@@ -835,11 +844,11 @@
       return control;
     });
     let selected;
-    steps().forEach((step, index) => {
-      const control = button(step.title, () => selectStep(index, { focusId: control.id }));
+    entries.forEach((step, index) => {
+      const control = button(step.title, () => choose(index, { focusId: control.id }));
       control.dataset.sound = CATEGORY_SELECT_SOUND;
       control.id = 'blueprint-nav-' + step.id;
-      if (index === activeStep) {
+      if (index === current) {
         control.setAttribute('aria-current', 'step');
         selected = control;
       }
@@ -860,7 +869,7 @@
     };
   }
 
-  function renderStatus(title, count, meter, totalLabel, allocationUI) {
+  function renderStatus(title, count, meter, totalLabel, allocationUI, custom) {
     const main = element('div', undefined, 'blueprint-status-panel');
     main.id = 'blueprint-status-main';
     const inner = element('div', undefined, 'blueprint-status-inner');
@@ -871,7 +880,7 @@
 
     const memoPanel = element('div', undefined, 'blueprint-status-panel');
     memoPanel.id = 'blueprint-status-memo';
-    const memo = textarea('메모', draft.memo, '', value => { draft.memo = value; });
+    const memo = custom?.memo ?? textarea('메모', draft.memo, '', value => { draft.memo = value; });
     memoPanel.append(field('메모', memo, 'blueprint-status-inner blueprint-field'));
 
     const memoButton = button('메모', () => {
@@ -889,12 +898,12 @@
     grip.setAttribute('aria-label', '상태 정보 접기 또는 펼치기');
     grip.setAttribute('aria-controls', main.id);
     const tools = element('div', undefined, 'blueprint-status-tools');
-    const change = button(mode === 'full' ? '전체 설계' : '핵심 설계', () => openChoices('설계도 변경', [
+    const change = custom?.mode ?? button(mode === 'full' ? '전체 설계' : '핵심 설계', () => openChoices('설계도 변경', [
       { label: '핵심 설계', selected: mode === 'core', action: () => changeMode('core') },
       { label: '전체 설계', selected: mode === 'full', action: () => changeMode('full') }
     ]));
     change.id = 'blueprint-change-mode';
-    change.disabled = !phases().some(phase => phase.items.some(item => !item.core));
+    if (!custom) change.disabled = !phases().some(phase => phase.items.some(item => !item.core));
     change.setAttribute('aria-haspopup', 'dialog');
     tools.append(change, grip, memoButton);
 
@@ -909,7 +918,7 @@
 
     const titleField = element('div', undefined, 'blueprint-title-field');
     titleField.append(title, icon('pencil'));
-    const reset = iconButton('초기화 및 기본값', 'reset', () => openChoices('초기화 및 기본값', [
+    const reset = custom?.reset ?? iconButton('초기화 및 기본값', 'reset', () => openChoices('초기화 및 기본값', [
       { label: '초기화', image: 'reset', action: resetDraft },
       { label: '기본값', image: 'layout', action: allocationUI.restore }
     ]), 'blueprint-top-reset');
@@ -999,6 +1008,34 @@
     for (const { target } of entries) measurePercent(target);
   });
 
+  function createEditorMeter() {
+    const totalLabel = element('p', undefined, 'blueprint-total');
+    const totalPages = element('span');
+    totalLabel.append(element('span', '총 ', 'blueprint-total-prefix'), totalPages);
+    const count = element('p', undefined, 'blueprint-progress-count');
+    const meter = element('div', undefined, 'blueprint-meter');
+    const percent = element('span', undefined, 'blueprint-percent');
+    percent.setAttribute('aria-hidden', 'true');
+    meter.append(element('span', undefined, 'blueprint-meter-track'), percent);
+    meter.setAttribute('role', 'progressbar');
+    meter.setAttribute('aria-label', '진행률');
+    function update(result, total) {
+      totalPages.textContent = total + 'p';
+      count.textContent = `${result.completed}/${result.total}`;
+      const previous = meter.getAttribute('aria-valuenow');
+      if (previous !== String(result.percent)) {
+        // Rebuilt meters start at the stored value. Animate only updates to an existing meter.
+        meter.classList.toggle('is-progress-animated', previous !== null);
+        percent.textContent = result.percent + '%';
+        meter.setAttribute('aria-valuenow', result.percent);
+        measurePercent(percent);
+        meter.style.setProperty('--blueprint-meter-position', percent.textContent);
+      }
+    }
+    percentObserver.observe(percent);
+    return { totalLabel, count, meter, update };
+  }
+
   function renderEditor(back) {
     const title = element('input');
     title.id = 'blueprint-work-title';
@@ -1010,36 +1047,15 @@
       draft.title = title.value;
       persistDraft();
     });
-    const totalLabel = element('p', undefined, 'blueprint-total');
-    const totalPages = element('span');
-    totalLabel.append(element('span', '총 ', 'blueprint-total-prefix'), totalPages);
-    const count = element('p', undefined, 'blueprint-progress-count');
-    const meter = element('div', undefined, 'blueprint-meter');
-    const percent = element('span', undefined, 'blueprint-percent');
-    percent.setAttribute('aria-hidden', 'true');
-    meter.append(element('span', undefined, 'blueprint-meter-track'), percent);
-    meter.setAttribute('role', 'progressbar');
-    meter.setAttribute('aria-label', '진행률');
+    const { totalLabel, count, meter, update } = createEditorMeter();
     const allocationUI = renderAllocation(updateProgress);
     function updateProgress() {
-      const result = progress(draft, mode);
       const distribution = allocation(draft);
-      totalPages.textContent = distribution.total + 'p';
-      count.textContent = `${result.completed}/${result.total}`;
-      const previous = meter.getAttribute('aria-valuenow');
-      if (previous !== String(result.percent)) {
-        // Rebuilt meters start at the stored value. Animate only updates to an existing meter.
-        meter.classList.toggle('is-progress-animated', previous !== null);
-        percent.textContent = result.percent + '%';
-        meter.setAttribute('aria-valuenow', result.percent);
-        measurePercent(percent);
-        meter.style.setProperty('--blueprint-meter-position', percent.textContent);
-      }
+      update(progress(draft, mode), distribution.total);
       allocationUI.update(distribution);
     }
 
     renderStatus(title, count, meter, totalLabel, allocationUI);
-    percentObserver.observe(percent);
     steps().forEach((step, index) => {
       if (expanded || index === activeStep) view.append(renderStep(step, updateProgress));
     });
@@ -1080,12 +1096,165 @@
     });
     examples.disabled = !step.items;
     examples.setAttribute('aria-expanded', openExamples.has(step.id));
+    mountEditorFooter(back, expand, read, saveMenu, examples, renderStepNavigation());
+  }
+
+  function mountEditorFooter(back, expand, read, saveMenu, examples, navigation) {
     back.replaceChildren(icon('left'));
-    const navigation = renderStepNavigation();
     const management = row(back, expand, read, saveMenu, examples);
     management.classList.add('blueprint-management');
     footer.append(navigation.shell, management);
     navigation.revealSelected();
+  }
+
+  function mountResearchEditor(model, back) {
+    researchChrome = model;
+    const { project, steps: entries, index } = model;
+    const current = entries[index];
+    const { totalLabel, count, meter, update } = createEditorMeter();
+    const title = element('input');
+    title.id = 'blueprint-work-title';
+    title.placeholder = '제목 없음';
+    title.setAttribute('aria-label', '작품 제목');
+    title.value = project.title;
+    title.addEventListener('input', () => { project.title = title.value; model.persist(); });
+    const memo = textarea('메모', project.memo ?? '', '', value => { project.memo = value; }, model.persist);
+    const modeButton = button(project.defaultMode === 'formula' ? '공식 완성형' : '자유 작성형', () => {
+      openChoices('설계도 변경', [
+        { label: '자유 작성형', selected: project.defaultMode !== 'formula', action: () => model.resetModes('free') },
+        { label: '공식 완성형', selected: project.defaultMode === 'formula', action: () => model.resetModes('formula') }
+      ]);
+    });
+    modeButton.id = 'blueprint-change-mode';
+
+    const panel = element('section', undefined, 'blueprint-allocation blueprint-research-allocation');
+    const allocations = element('div', undefined, 'blueprint-page-inputs has-stage-tint');
+    allocations.style.gridTemplateColumns = `repeat(${entries.length}, 52px)`;
+    const colors = SHORT_STORY_BLUEPRINT.phases.filter(phase => phase.pages);
+    project.pages ??= {};
+    const pageControls = entries.map((entry, entryIndex) => {
+      const input = element('input');
+      input.type = 'number';
+      input.min = '0';
+      input.inputMode = 'numeric';
+      input.value = project.pages[entry.id] ?? '';
+      input.setAttribute('aria-label', entry.title + ' 페이지 수');
+      const range = element('small');
+      const label = field(entry.title.slice(5), input);
+      const palette = colors[(Number(entry.number) - 1) % colors.length];
+      label.dataset.stage = palette.id;
+      label.style.setProperty('--stage-color', palette.color);
+      label.classList.toggle('is-current-stage', entryIndex === index);
+      label.append(range);
+      allocations.append(label);
+      input.addEventListener('input', () => {
+        const value = input.valueAsNumber;
+        if (input.validity.badInput || (input.value && (!Number.isSafeInteger(value) || value < 0 || value > 99999))) return;
+        if (input.value) project.pages[entry.id] = value;
+        else delete project.pages[entry.id];
+        model.updateChrome();
+        model.persist();
+      });
+      input.addEventListener('blur', () => { input.value = project.pages[entry.id] ?? ''; });
+      return { input, label, range };
+    });
+    panel.append(allocations);
+    model.updateChrome = () => {
+      let total = 0;
+      project.order.forEach((stage, i) => {
+        const { label, range } = pageControls[i];
+        const pages = stage.omitted ? 0 : project.pages[stage.id] ?? 0;
+        const result = model.progressFor([stage]);
+        const fill = result.total ? 100 * result.completed / result.total : 0;
+        label.style.setProperty('--fill', fill + '%');
+        label.style.setProperty('--stage-tint', stageTint(fill) + '%');
+        label.classList.toggle('is-excluded', !result.total);
+        range.textContent = pages ? (pages === 1 ? (total + 1) + 'p' : (total + 1) + '~' + (total + pages) + 'p') : '—';
+        const headingRange = document.getElementById('blueprint-step-' + stage.id)?.querySelector('.blueprint-range');
+        if (headingRange) headingRange.textContent = pages ? range.textContent : '';
+        total += pages;
+      });
+      update(model.progress(), total);
+    };
+    const reset = iconButton('초기화 및 기본값', 'reset', () => openChoices('초기화 및 기본값', [
+      { label: '작성 초기화', image: 'reset', action: model.resetAnswers },
+      { label: '페이지 배분 초기화', image: 'layout', async action() {
+        if (!await confirmAction('18단계 페이지 배분을 초기화하시겠습니까?')) return;
+        project.pages = {};
+        pageControls.forEach(({ input }) => { input.value = ''; });
+        model.updateChrome();
+        model.persist();
+      } }
+    ]), 'blueprint-top-reset');
+    renderStatus(title, count, meter, totalLabel, { panel }, { memo, mode: modeButton, reset });
+    model.updateChrome();
+    panel.scrollLeft = pageControls[index].label.offsetLeft - panel.clientWidth / 2;
+    const expand = iconButton(researchExpanded ? '단계 접기' : '전체 펼치기', researchExpanded ? 'collapse' : 'expand', () => {
+      researchExpanded = !researchExpanded;
+      go('research-stage');
+    });
+    expand.setAttribute('aria-expanded', researchExpanded);
+    const read = iconButton('설계도 확인', 'document', () => {
+      const grid = renderReaderShell(project.title.trim() || '제목 없는 설계도', true);
+      model.overview(grid, (instance, field) => {
+        reader.close();
+        researchReaderTarget = 'blueprint-item-' + instance.id + '-' + field.id;
+        model.choose(entries.findIndex(stage => stage.id === instance.id));
+      });
+      const message = element('p', undefined, 'blueprint-reader-notice blueprint-toast');
+      message.setAttribute('role', 'status');
+      reader.append(message);
+      showResearchPopup(reader);
+    });
+    const saveMenu = iconButton('저장 메뉴', 'share', () => openChoices('저장 메뉴', [
+      { label: '보관함', image: 'archive', action() {
+        const announcement = element('p', undefined, 'blueprint-archive-notice blueprint-toast');
+        announcement.setAttribute('role', 'status');
+        archive.replaceChildren(row(pageHeading('18단계 보관함'), button('닫기', () => archive.close())), announcement);
+        archive.firstElementChild.firstElementChild.id = 'blueprint-archive-title';
+        model.archive(archive, () => archive.close());
+        showResearchPopup(archive);
+      } },
+      { label: '저장', image: 'save', action: () => openChoices('저장 및 내보내기', [
+        { label: '마크다운 복사', image: 'document', action: () => copy(model.overview(element('div'))) },
+        { label: '다른 기기에 저장', image: 'devices', action: () => copy(
+          JSON.stringify({ format: 'narrative-workbench', version: 1, project }),
+          '복사되었습니다. 다른 기기에서 불러올 수 있습니다.', '복사할 설계도 데이터') },
+        { label: '보관함 저장', image: 'archive', action: model.saveProject }
+      ], { saveTiles: true }) }
+    ]));
+    for (const control of [read, saveMenu, reset, modeButton]) control.setAttribute('aria-haspopup', 'dialog');
+    const examples = iconButton('예시', 'sparkle', () => {
+      const open = !researchExamples.has(current.id);
+      if (open) researchExamples.add(current.id);
+      else researchExamples.delete(current.id);
+      examples.setAttribute('aria-expanded', open);
+      const reference = view.querySelector('[data-research-examples="' + current.id + '"]');
+      reference.hidden = !open;
+      if (open) revealInBody(reference, true);
+    });
+    examples.setAttribute('aria-expanded', researchExamples.has(current.id));
+    const navigate = renderStepNavigation(entries, index, model.choose);
+    mountEditorFooter(back, expand, read, saveMenu, examples, navigate);
+    const activeHeading = document.getElementById('blueprint-step-' + current.id)?.querySelector('h3');
+    if (researchExpanded && activeHeading) revealInBody(activeHeading, true);
+    if (researchReaderTarget) {
+      const card = document.getElementById(researchReaderTarget);
+      researchReaderTarget = undefined;
+      if (card) {
+        card.querySelector('button')?.focus({ preventScroll: true });
+        revealInBody(card, true);
+      }
+    }
+    fitViewport();
+  }
+
+  function showResearchPopup(popup) {
+    popup.showModal();
+    attachSwipeToClose(popup, () => popup.close(), {
+      lockDirection: true, suppressSwipeClick: true, nativeVerticalScroll: true, overlayEl: null
+    });
+    popup.querySelector('button').focus({ preventScroll: true });
   }
 
   function iconButton(label, image, action, className) {
@@ -1123,14 +1292,16 @@
     document.getElementById('blueprint-change-mode').focus({ preventScroll: true });
   }
 
-  function renderReader() {
+  function renderReaderShell(title, research = false) {
     const grid = element('div', undefined, 'blueprint-reader');
-    grid.classList.toggle('is-single-column', oneColumn);
-    const ranges = new Map(allocation(draft).stages.map(({ phase, range }) => [phase.id, range]));
-    const columns = button(oneColumn ? '2열 보기' : '1열 보기', () => {
-      oneColumn = !oneColumn;
-      grid.classList.toggle('is-single-column', oneColumn);
-      columns.textContent = oneColumn ? '2열 보기' : '1열 보기';
+    let single = research ? researchReaderColumns : oneColumn;
+    grid.classList.toggle('is-single-column', single);
+    const columns = button(single ? '2열 보기' : '1열 보기', () => {
+      single = !single;
+      if (research) researchReaderColumns = single;
+      else oneColumn = single;
+      grid.classList.toggle('is-single-column', single);
+      columns.textContent = single ? '2열 보기' : '1열 보기';
     });
     const heading = pageHeading('전체 설계서 확인');
     heading.id = 'blueprint-reader-title';
@@ -1142,10 +1313,16 @@
     ornament.draggable = false;
     ornament.width = 2099;
     ornament.height = 180;
-    workHeading.append(element('p', nameOf(draft), 'blueprint-reader-title'), ornament);
+    workHeading.append(element('p', title, 'blueprint-reader-title'), ornament);
     reader.replaceChildren(row(heading, columns, close), workHeading, grid);
     reader.scrollTop = 0;
 
+    return grid;
+  }
+
+  function renderReader() {
+    const grid = renderReaderShell(nameOf(draft));
+    const ranges = new Map(allocation(draft).stages.map(({ phase, range }) => [phase.id, range]));
     phases().forEach((phase, index) => {
       const range = ranges.get(phase.id);
       grid.append(element('h3', range ? `${phase.title} · ${range}` : phase.title));
@@ -1537,6 +1714,10 @@
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   function swipeAction(direction) {
+    if (page === 'research-stage' && researchChrome) {
+      const { index, steps: entries } = researchChrome;
+      return direction > 0 ? (index === 0 ? 'back' : index - 1) : (index < entries.length - 1 ? index + 1 : null);
+    }
     if (page !== 'editor') return direction > 0 ? 'back' : null;
     if (direction > 0) return activeStep === 0 ? 'back' : activeStep - 1;
     return activeStep < steps().length - 1 ? activeStep + 1 : null;
@@ -1555,7 +1736,7 @@
     if (!reviewControl && event.target.closest('input, select, label, [contenteditable]')) return;
     const field = event.target.closest('textarea');
     if (field && document.activeElement === field && field.selectionStart !== field.selectionEnd) return;
-    if (page === 'editor' && event.target.closest('button')) return;
+    if ((page === 'editor' || page === 'research-stage') && event.target.closest('button')) return;
     view.getAnimations().forEach(animation => animation.cancel());
     const touch = event.touches[0];
     swipe = { x: touch.clientX, y: touch.clientY, direction: 0, field, started: performance.now(),
@@ -1577,7 +1758,7 @@
       screen.classList.add(dx > 0 ? 'is-back-swiping' : 'is-forward-swiping');
     }
     if (event.cancelable) event.preventDefault();
-    if (!reduceMotion.matches && page === 'editor') {
+    if (!reduceMotion.matches && (page === 'editor' || page === 'research-stage')) {
       const offset = Math.max(0, dx * swipe.direction);
       view.style.transform = 'translateX(' + (swipe.direction * Math.min(offset * .55, body.clientWidth * .35)) + 'px)';
     }
@@ -1597,7 +1778,8 @@
       navigateBack();
     } else if (action !== null) {
       UI_SOUND.play(gesture.direction > 0 ? WORKSPACE_BACK_SOUND : WORKSPACE_PAGE_SOUND);
-      selectStep(action);
+      if (page === 'research-stage') researchChrome.choose(action);
+      else selectStep(action);
       if (!reduceMotion.matches) {
         view.animate([
           { transform: 'translateX(' + (-gesture.direction * body.clientWidth * .45) + 'px)', opacity: .55 },
