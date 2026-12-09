@@ -234,7 +234,8 @@
     page = next;
     const editing = page === 'editor';
     screen.dataset.page = page;
-    header.hidden = editing;
+    header.hidden = editing || page === 'menu';
+    footer.classList.toggle('room-menu-footer', page === 'menu');
     status.hidden = !editing;
     if (!keepNotice) tell();
     view.replaceChildren();
@@ -248,14 +249,20 @@
     const back = button('', () => navigateBack(), 'blueprint-back');
     back.id = 'blueprint-back';
     back.setAttribute('aria-label', labels[page] + ' 돌아가기');
-    back.append(icon('back'));
+    back.append(icon(page === 'menu' ? 'left' : 'back'));
 
     if (page === 'menu') {
-      view.append(menu('tiles',
+      back.classList.add('room-menu-back', 'pressable');
+      const panel = element('div', undefined, 'room-menu-panel');
+      const nav = element('nav', undefined, 'blueprint-menu room-menu-links');
+      nav.setAttribute('aria-label', '서사 설계도 메뉴');
+      nav.append(
         menuButton('초단편', 'mini', () => startNewEditor('ultra')),
         menuButton('단편 / 장편', 'book', () => startNewEditor('short')),
         menuButton('창작 원리', 'target', () => go('principles')),
-        menuButton('18단계 서사 구조', 'layout', () => go('research'))));
+        menuButton('18단계 서사 구조', 'layout', () => go('research')));
+      panel.append(element('h2', '서사 설계도', 'room-menu-title'), nav);
+      view.append(panel);
     } else if (page === 'principles') {
       view.append(pageHeading('창작 원리'), ...STORY_BLUEPRINT_PRINCIPLES.map(renderPrinciple));
     } else if (page.startsWith('research')) {
@@ -267,7 +274,8 @@
     } else {
       renderEditor(back);
     }
-    if (!editing) footer.append(row(back));
+    if (page === 'menu') footer.append(back);
+    else if (!editing) footer.append(row(back));
     body.scrollTop = keepPosition ? previousScroll : 0;
     fitViewport();
     if (focusBack) back.focus({ preventScroll: true });
@@ -314,18 +322,9 @@
   }
 
   function menuButton(label, image, action) {
-    const control = button('', action);
-    const badge = element('span', undefined, 'blueprint-icon blueprint-icon-' + image);
-    badge.append(icon(image));
-    control.append(badge, element('span', label));
+    const control = button('', action, 'room-menu-link pressable');
+    control.append(icon(image), element('span', label), icon('right'));
     return control;
-  }
-
-  function menu(layout, ...buttons) {
-    const nav = element('nav', undefined, 'blueprint-menu blueprint-menu-' + layout);
-    nav.setAttribute('aria-label', '서사 설계도 메뉴');
-    nav.append(...buttons);
-    return nav;
   }
 
   function startNewEditor(type) {

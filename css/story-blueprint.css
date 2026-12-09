@@ -111,8 +111,9 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
 }
 #blueprint-view { display: grid; gap: .5rem; padding: .65rem var(--blueprint-gutter) 1rem; }
 #screen-story-blueprint[data-page="menu"] #blueprint-view {
+  display: flex;
   min-height: 100%;
-  place-items: center;
+  padding: var(--room-menu-padding);
 }
 .blueprint-toast:empty { display: none; }
 #screen-story-blueprint .blueprint-toast:not(:empty) {
@@ -143,39 +144,6 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   align-items: center;
   gap: .25rem .4rem;
 }
-
-.blueprint-menu { display: grid; gap: 12px; width: min(100%, 350px); }
-.blueprint-menu-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-#screen-story-blueprint .blueprint-menu button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  border-radius: 16px;
-  font-size: .94rem;
-  font-weight: 700;
-  box-shadow: 0 3px 12px #2433410d;
-}
-#screen-story-blueprint .blueprint-menu-tiles button {
-  flex-direction: column;
-  justify-content: center;
-  aspect-ratio: 1;
-}
-#screen-story-blueprint .blueprint-menu-list button { min-height: 66px; padding-inline: 16px; }
-.blueprint-icon {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  flex: none;
-  place-items: center;
-  border-radius: 13px;
-  color: #2477aa;
-  background: #e4f3fc;
-}
-.blueprint-icon-book { color: #147d70; background: #e0f7ef; }
-.blueprint-icon-archive { color: #ac6714; background: #fff0dc; }
-.blueprint-icon-edit { color: #6955b1; background: #eee9ff; }
-#screen-story-blueprint .blueprint-icon svg { width: 24px; height: 24px; }
 
 #blueprint-status {
   max-height: 55%;
@@ -983,14 +951,6 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   padding-block: 4px;
   background: #224257;
   box-shadow: 0 1px 0 #a58d6780;
-}
-
-#screen-story-blueprint .blueprint-menu-tiles button:nth-child(n+3) {
-  grid-column: 1 / -1;
-  flex-direction: row;
-  aspect-ratio: auto;
-  min-height: 50px;
-  padding: 5px;
 }
 
 .blueprint-related-principles,
