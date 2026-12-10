@@ -1589,7 +1589,7 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   background: #b3c1ce;
 }
 #screen-story-blueprint .is-mini .narrative-curve-stage:empty { visibility: hidden; }
-#screen-story-blueprint #blueprint-status.is-status-folded { padding-bottom: 19px; }
+#screen-story-blueprint:not([data-item-tools]) #blueprint-status.is-status-folded { padding-bottom: 19px; }
 #blueprint-status.is-status-folded:has(#blueprint-status-memo.is-folded) { touch-action: none; }
 #screen-story-blueprint .blueprint-management button svg { translate: 0 -3px; }
 
@@ -1628,7 +1628,8 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   gap: .6rem;
 }
 #screen-story-blueprint .blueprint-v2-substage > h4 {
-  margin-block: .45rem .1rem;
+  margin-block: 1.1rem .1rem;
+  text-align: center;
   color: #244869;
 }
 .blueprint-v2-formula { min-width: 0; }
@@ -1650,13 +1651,38 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   padding: 0;
 }
 .blueprint-v2-formula-arrows svg { width: 17px; height: 17px; }
-#screen-story-blueprint .blueprint-v2-picker {
+#screen-story-blueprint .blueprint-v2-picker:not([hidden]) {
   display: block;
   max-width: 100%;
   min-height: 32px;
   min-width: 0;
   font-size: .75rem;
 }
+#screen-story-blueprint .blueprint-v2-formula .narrative-inline-formula { line-height: 1.75; }
 #screen-story-blueprint .blueprint-v2-formula .narrative-formula-blank {
+  min-height: 24px;
+  padding-block: 0;
+  margin-block: 1px;
   font-size: 16px;
+  line-height: 1.25;
 }
+.blueprint-item-input-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 5px;
+}
+#screen-story-blueprint .blueprint-item-input-row .blueprint-item-example {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  background: #e1edf9;
+  color: #436b96;
+}
+#screen-story-blueprint .blueprint-item-example[aria-expanded="true"] {
+  background: #244869;
+  color: #fff;
+}
+#screen-story-blueprint .blueprint-item-example svg { width: 24px; height: 24px; }

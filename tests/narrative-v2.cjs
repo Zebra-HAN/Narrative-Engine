@@ -39,6 +39,15 @@ const { chromium } = require('playwright');
       await stage('도입');
       assert.equal(await body.locator('.blueprint-v2-substage > h4').count(), 2);
       const card = body.locator('#blueprint-item-S01-01');
+      const artwork = card.locator('.blueprint-item-art img');
+      await page.waitForFunction(() => document.querySelector('#blueprint-item-S01-01 img')?.naturalWidth > 0);
+      const art = await artwork.boundingBox();
+      assert.equal(art.width, art.height);
+      const substage = body.locator('.blueprint-v2-substage > h4').first();
+      assert.deepEqual(await substage.evaluate(node => {
+        const style = getComputedStyle(node);
+        return [style.textAlign, parseFloat(style.marginTop) >= parseFloat(style.fontSize)];
+      }), ['center', true]);
       const picker = card.getByRole('combobox', { name: '현재 상태 공식 선택' });
       const blank = () => card.getByRole('textbox', { name: '현재 상태 공식 빈칸 1', exact: true });
       assert.equal(await card.locator('.narrative-inline-formula input').count(), 2);
@@ -74,7 +83,14 @@ const { chromium } = require('playwright');
       await picker.selectOption({ value: 'base' });
       assert.equal(await blank().inputValue(), '지도 수리공');
 
-      await button('예시').click();
+      assert(await card.locator('select[aria-label$="기존 입력본 선택"]').isHidden());
+      assert((await blank().boundingBox()).height < 30);
+      const [writing, magnifier] = await Promise.all([
+        field('현재 상태 추가 작성').boundingBox(), button('현재 상태 예시', card).boundingBox()
+      ]);
+      assert(writing.x + writing.width <= magnifier.x && Math.abs(writing.y - magnifier.y) < 1);
+      await button('현재 상태 예시', card).click();
+      assert(await body.locator('#blueprint-examples-S01-02').isHidden());
       assert(await card.getByText('발상 후보', { exact: true }).isVisible());
       assert.equal(await card.locator('details[open]').count(), 0);
       const cases = card.getByText('작품 사례', { exact: true });
@@ -85,10 +101,10 @@ const { chromium } = require('playwright');
       await example.click();
       assert(await example.isHidden());
       await cases.click();
-      await button('예시').click();
-      await button('예시').click();
+      await button('현재 상태 예시', card).click();
+      await button('현재 상태 예시', card).click();
       assert.equal(await card.locator('details[open]').count(), 0);
-      await button('예시').click();
+      await button('현재 상태 예시', card).click();
       assert(!(await card.getByText('작품 사례', { exact: true }).isVisible()));
       await button('현재 상태 생략').click();
       assert(!(await blank().isVisible()));
@@ -100,6 +116,7 @@ const { chromium } = require('playwright');
       assert.equal(await body.locator('.blueprint-v2-substage > h4').count(), 18);
       assert.equal(await body.locator('.blueprint-v2-formula').count(), 37);
       assert.equal(await body.locator('.blueprint-edit-item').count(), 43);
+      assert.equal(await body.locator('.blueprint-item-art img').count(), 43);
       const legacyDbId = await body.evaluate(async node => {
         const { formulas } = await loadNarrativeResearch();
         const identity = ({ name, sentence }) => JSON.stringify([name, sentence]
@@ -154,7 +171,7 @@ const { chromium } = require('playwright');
       await picker.selectOption({ value: 'v2-0' });
       assert.equal(await blank().inputValue(), '집으로 돌아가고');
       await picker.selectOption({ value: 'base' });
-      await save('보관함 저장');
+      await screen.locator('#blueprint-footer').getByRole('button', { name: '현재 설계도 보관함에 저장' }).click();
       await page.reload();
       await enter();
       await button('저장 메뉴').click();

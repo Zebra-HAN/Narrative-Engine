@@ -65,12 +65,17 @@ const { chromium } = require('playwright');
         });
         await status.locator('.blueprint-status-tools').click({ position: { x: 80, y: 14 } });
         assert.equal(await screen.locator('#blueprint-status-main').evaluate(node => node.inert), true);
-        assert.deepEqual(await layout(), before);
+        const foldedLayout = await layout();
+        if (name === '단편 7단계') {
+          const gap = (await heading().boundingBox()).y - ((await status.boundingBox()).y + (await status.boundingBox()).height);
+          assert(gap >= 0 && gap < 35, 'folded header uses a compact gap: ' + gap);
+          assert(foldedLayout[2] < before[2]);
+        } else assert.deepEqual(foldedLayout, before);
         assert.equal(await page.evaluate(() => window.panelSounds.length), 1);
         const foldedTop = await status.boundingBox();
-        assert(foldedTop.height >= 47);
+        assert(name === '단편 7단계' ? foldedTop.height < 47 : foldedTop.height >= 47);
         await dragAt({ x: Math.round(foldedTop.x + foldedTop.width / 2), y: Math.round(foldedTop.y + foldedTop.height - 5) },
-          [[0, 21], [0, 46]], async () => assert.deepEqual(await layout(), before));
+          [[0, 21], [0, 46]], async () => assert.deepEqual(await layout(), foldedLayout));
         assert.equal(await screen.locator('#blueprint-status-main').evaluate(node => node.inert), false);
         assert.equal(await page.evaluate(() => window.panelSounds.length), 2);
         await page.evaluate(() => { UI_SOUND.play = window.originalPlay; });
@@ -123,7 +128,8 @@ const { chromium } = require('playwright');
         await management.waitFor();
         assert.deepEqual(await layout(), atEnd);
 
-        const examples = button('예시', footer);
+        const itemTools = name === '단편 7단계';
+        const examples = itemTools ? body.locator('.blueprint-item-example').first() : button('예시', footer);
         const hints = body.locator('.blueprint-examples:visible');
         await examples.click();
         assert(await hints.count() > 0);
@@ -132,14 +138,14 @@ const { chromium } = require('playwright');
         await page.waitForFunction(() => document.querySelectorAll('#blueprint-body .blueprint-step').length > 1);
         const count = await body.locator('.blueprint-examples').count();
         assert(count > 1);
-        assert.equal(await hints.count(), count);
+        assert.equal(await hints.count(), itemTools ? 1 : count);
         await examples.click();
         assert.equal(await hints.count(), 0);
         await button('단계 접기', footer).click();
         await button('전체 펼치기', footer).click();
         await page.waitForFunction(() => document.querySelectorAll('#blueprint-body .blueprint-step').length > 1);
         await examples.click();
-        assert.equal(await hints.count(), count);
+        assert.equal(await hints.count(), itemTools ? 1 : count);
         await page.reload();
       }
       await context.close();

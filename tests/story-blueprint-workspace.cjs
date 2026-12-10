@@ -40,7 +40,7 @@ const { chromium } = require('playwright');
     await tap('단편 7단계');
     assert.deepEqual(await footer.locator('.blueprint-management button').evaluateAll(nodes =>
       nodes.map(node => node.getAttribute('aria-label'))),
-    ['서사 설계도 돌아가기', '전체 펼치기', '설계도 확인', '저장 메뉴', '예시']);
+    ['서사 설계도 돌아가기', '전체 펼치기', '설계도 확인', '저장 메뉴', '현재 설계도 보관함에 저장']);
     assert.equal(await screen.getAttribute('data-page'), 'editor');
     assert.deepEqual(await fills(), Array(7).fill('0%'));
     assert.equal(await input('작품 제목').getAttribute('placeholder'), '제목 없음');
@@ -106,21 +106,21 @@ const { chromium } = require('playwright');
     assert.equal(await input('훅').inputValue(), previousDraft.values.hook);
     assert(await screen.locator('#blueprint-item-relation textarea').isHidden());
     const width = (await input('훅').boundingBox()).width;
-    await tap('예시');
+    await tap('훅 예시');
     const inputBox = await input('훅').boundingBox();
     const examplesBox = await screen.locator('#blueprint-examples-hook').boundingBox();
     assert.equal(inputBox.width, width);
-    assert.equal(examplesBox.width, width);
+    assert(examplesBox.width > width);
     const art = await screen.locator('#blueprint-item-hook .blueprint-item-art').boundingBox();
     const title = await screen.locator('#blueprint-item-hook .blueprint-item-heading h4').boundingBox();
     assert(art.x + art.width < title.x);
     assert(art.y + art.height <= inputBox.y);
     assert.equal(art.x, inputBox.x);
-    assert(art.width <= width * .16);
+    assert(art.width <= examplesBox.width * .16);
     assert.equal(await input('훅').evaluate(node => getComputedStyle(node).fontSize), '14px');
     assert(examplesBox.y >= inputBox.y + inputBox.height);
-    assert(await screen.locator('#blueprint-examples-intro').isVisible());
-    await tap('예시');
+    assert(await screen.locator('#blueprint-examples-intro').isHidden());
+    await tap('훅 예시');
     assert(await screen.locator('#blueprint-examples-hook').isHidden());
 
     for (const name of ['저장 메뉴', '초기화 및 기본값', '전체 설계', '설계도 확인']) {

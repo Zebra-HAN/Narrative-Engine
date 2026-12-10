@@ -45,6 +45,7 @@
   let suppressPanelClick = false;
   let suppressStatusSwipeUntil = 0;
   const openExamples = new Set();
+  const hasItemTools = () => draft?.type === 'short' || draft?.type === 'narrative-v2';
 
   const template = () => templates[draft.type];
   const phases = () => template().phases;
@@ -260,6 +261,7 @@
     if (!editing) clearKeyboardGeometry();
     researchChrome = null;
     screen.dataset.page = page;
+    screen.toggleAttribute('data-item-tools', page === 'editor' && hasItemTools());
     header.hidden = editing || roomMenu;
     footer.classList.toggle('room-menu-footer', roomMenu);
     status.hidden = !editing;
@@ -338,6 +340,7 @@
 
   function icon(name) {
     const paths = {
+      bookmark: 'M6 3h12v18l-6-4-6 4z',
       back: 'M19 12H5m6-6-6 6 6 6',
       milestones: 'M4 20h5v-5h5v-5h6M16 6l4 4-4 4M4 15v5',
       books: 'M3 4h5v16H3zm5 2h5v14H8zm6 0 4-2 4 14-4 2z',
@@ -699,13 +702,56 @@
     payoff: { symbol: 'target' }, last: { symbol: 'landscape' }
   };
 
-  function renderArtwork(id) {
+  const travelArt = {
+    daily: 'images/narrative/want/w1/ansik.jpg',
+    desire: 'images/narrative/want/w1/mylife.jpg',
+    attempt: 'images/narrative/want/w2/gang.jpg',
+    hero: 'images/character/group/human.jpg',
+    idea: 'images/character/race/muse.jpg',
+    change: 'images/character/race/phoenix.jpg',
+    risk: 'images/narrative/group/want_01.jpg',
+    power: 'images/narrative/group/want_02.jpg',
+    freedom: 'images/narrative/group/want_03.jpg',
+    experience: 'images/narrative/group/want_04.jpg',
+    bond: 'images/narrative/group/want_05.jpg',
+    reward: 'images/narrative/group/want_06.jpg',
+    growth: 'images/narrative/group/want_08.jpg',
+    recovery: 'images/narrative/group/want_10.jpg',
+    clash: 'images/narrative/group/want_11.jpg',
+    secret: 'images/narrative/group/want_12.jpg'
+  };
+  const shortTravelArt = {
+    concept: 'idea', hero: 'hero', desire: 'desire', conflict: 'clash', appeal: 'experience', ending: 'reward',
+    hook: 'secret', intro: 'hero', context: 'daily', relation: 'bond', expect: 'idea',
+    trigger: 'change', goal: 'desire', stakes: 'risk', launch: 'attempt',
+    attempt: 'attempt', experience: 'experience', progress: 'growth', bond: 'bond', setup: 'secret',
+    turn: 'change', new: 'secret', crisis: 'risk', pressure: 'power', key: 'idea',
+    decision: 'desire', act: 'clash', peak: 'power', payoff: 'reward', result: 'reward',
+    change: 'change', last: 'recovery'
+  };
+  const longTravelArt = [
+    ['daily', 'desire', 'hero'], ['clash', 'growth'], ['change', 'freedom'], ['desire', 'attempt'],
+    ['risk', 'power'], ['idea', 'attempt'], ['attempt', 'growth'], ['power', 'reward'],
+    ['secret', 'hero'], ['secret', 'clash'], ['secret', 'change'], ['idea', 'freedom'],
+    ['change', 'power'], ['reward', 'risk'], ['recovery', 'freedom'], ['clash', 'desire'],
+    ['growth', 'bond'], ['recovery', 'daily']
+  ];
+
+  function itemImage(id) {
+    const stage = /^S(\d+)-(\d+)$/.exec(id);
+    return travelArt[stage ? longTravelArt[Number(stage[1]) - 1]?.[Number(stage[2]) - 1] : shortTravelArt[id]];
+  }
+
+  function renderArtwork(id, src) {
     const artwork = itemArtwork[id];
     const frame = element('div', undefined, 'blueprint-item-art');
     frame.setAttribute('aria-hidden', 'true');
-    if (artwork?.src) {
+    if (src) {
       const image = element('img');
-      image.src = artwork.src;
+      image.src = src;
+      image.loading = 'lazy';
+      image.width = image.height = 54;
+      image.addEventListener('error', () => image.replaceWith(icon(artwork?.symbol ?? 'document')), { once: true });
       image.alt = '';
       frame.append(image);
     } else {
@@ -782,6 +828,7 @@
       updateProgress();
     });
     input.setAttribute('aria-describedby', question.id);
+    const itemTools = hasItemTools();
     const formula = item.formula ? narrativeV2Fields.renderFormula(() => draft, item, { element, button, icon, save() {
       updateProgress();
       persistDraft();
@@ -798,6 +845,8 @@
       const omitted = !!draft.omitted[item.id];
       input.disabled = omitted;
       input.hidden = omitted;
+      if (itemTools) inputRow.hidden = omitted;
+      refreshHints();
       if (formula) formula.panel.hidden = omitted;
       if (!omitted) resizeInput(input);
       skip.setAttribute('aria-pressed', omitted);
@@ -821,8 +870,28 @@
       const related = relatedPrinciples(item.id);
       if (related) hints.append(related);
     }
-    hints.hidden = !openExamples.has(expanded ? steps()[activeStep].id : stepId);
-    if (!hints.hidden) hints.loadReferences?.();
+    const inputRow = itemTools ? element('div', undefined, 'blueprint-item-input-row') : input;
+    const exampleButton = itemTools ? iconButton(item.title + ' 예시', 'sparkle', () => {
+      if (openExamples.has(item.id)) openExamples.delete(item.id);
+      else {
+        openExamples.add(item.id);
+        hints.querySelectorAll('.blueprint-reference-card[open]').forEach(card => { card.open = false; });
+      }
+      refreshHints();
+    }, 'blueprint-item-example') : null;
+    if (exampleButton) {
+      exampleButton.setAttribute('aria-controls', hints.id);
+      inputRow.append(input, exampleButton);
+    }
+
+    function refreshHints() {
+      const open = itemTools
+        ? openExamples.has(item.id) && !draft.omitted[item.id]
+        : openExamples.has(expanded ? steps()[activeStep].id : stepId);
+      hints.hidden = !open;
+      if (open) hints.loadReferences?.();
+      exampleButton?.setAttribute('aria-expanded', open);
+    }
     const clear = button('', async () => {
       if (!await confirmAction('이 항목의 작성 내용을 삭제하시겠습니까?', '삭제')) return;
       draft.values[item.id] = '';
@@ -837,8 +906,8 @@
     syncOmission();
     const controls = element('div', undefined, 'blueprint-item-controls');
     controls.append(skip, clear);
-    heading.append(renderArtwork(item.id), title, controls, question);
-    section.append(heading, ...(formula ? [formula.panel] : []), input, hints);
+    heading.append(renderArtwork(item.id, itemTools ? itemImage(item.id) : undefined), title, controls, question);
+    section.append(heading, ...(formula ? [formula.panel] : []), inputRow, hints);
     return section;
   }
 
@@ -1060,6 +1129,7 @@
       dots.forEach((dot, index) => dot.setAttribute('aria-pressed', index === statusPage));
       grip.setAttribute('aria-expanded', statusOpen);
       memoButton.setAttribute('aria-expanded', memoOpen);
+      if (hasItemTools()) measureStatus();
     }
 
     const titleField = element('div', undefined, 'blueprint-title-field');
@@ -1163,16 +1233,16 @@
   }, true);
 
   function measureStatus() {
-    if (!statusOpen || status.querySelector('.is-dragging')) return;
+    if ((!statusOpen && !screen.hasAttribute('data-item-tools')) || status.querySelector('.is-dragging')) return;
     const main = status.querySelector('#blueprint-status-main');
-    if (main?.getAnimations().length) return;
+    if (!screen.hasAttribute('data-item-tools') && main?.getAnimations().length) return;
     const inner = main?.querySelector('.blueprint-status-inner');
     const tools = status.querySelector('.blueprint-status-tools');
     if (!inner || !tools || !status.offsetHeight || !inner.scrollHeight) return;
     const style = getComputedStyle(status);
     const inset = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth']
       .reduce((total, key) => total + parseFloat(style[key]), 0);
-    screen.style.setProperty('--blueprint-top-reserve', Math.min(inner.scrollHeight + tools.offsetHeight + inset, screen.clientHeight * .55, 310) + 'px');
+    screen.style.setProperty('--blueprint-top-reserve', Math.min((statusOpen ? inner.scrollHeight : 0) + tools.offsetHeight + inset, screen.clientHeight * .55, 310) + 'px');
   }
 
   window.addEventListener('resize', measureStatus);
@@ -1283,9 +1353,11 @@
     ]));
     saveMenu.setAttribute('aria-haspopup', 'dialog');
     const step = steps()[activeStep];
-    const examples = examplesToggle(openExamples, step.id, expanded);
-    examples.disabled = !expanded && !step.items;
-    mountEditorFooter(back, expand, read, saveMenu, examples, renderStepNavigation());
+    const action = hasItemTools()
+      ? iconButton('현재 설계도 보관함에 저장', 'bookmark', saveToArchive)
+      : examplesToggle(openExamples, step.id, expanded);
+    action.disabled = !hasItemTools() && !expanded && !step.items;
+    mountEditorFooter(back, expand, read, saveMenu, action, renderStepNavigation());
   }
 
   function examplesToggle(state, activeId, showAll, reveal = false) {

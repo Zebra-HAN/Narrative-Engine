@@ -127,7 +127,7 @@ const { chromium } = require('playwright');
       await check(25, '8/32');
       assert.equal(await meter.evaluate(node => node.getAnimations().length), 0);
       await screen.getByRole('button', { name: '메모', exact: true }).press('Enter');
-      await screen.getByRole('button', { name: '예시', exact: true }).press('Enter');
+      await screen.locator('.blueprint-item-example').first().press('Enter');
       await screen.getByRole('button', { name: '설계도 확인', exact: true }).press('Enter');
       await screen.locator('#blueprint-reader-dialog').getByRole('button', { name: '닫기', exact: true }).click();
       await check(25, '8/32');

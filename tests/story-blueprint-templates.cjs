@@ -77,7 +77,7 @@ const { chromium } = require('playwright');
     await step('사전 설계');
     await field('작품 제목').fill('45P 보존 확인');
     await field('핵심 발상').fill('장편의 입력');
-    await tap('예시');
+    await tap('욕망과 동기 예시');
     const reference = screen.locator('#blueprint-examples-desire details').filter({ hasText: 'R01 · 욕망의 두 층위' });
     await reference.locator('summary').scrollIntoViewIfNeeded();
     await reference.locator('summary').tap();

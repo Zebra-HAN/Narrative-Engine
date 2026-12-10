@@ -44,7 +44,7 @@ const { chromium } = require('playwright');
     await page.keyboard.press('Escape');
 
     await tap('전개');
-    await tap('예시');
+    await tap('시도와 결과 예시');
     const examples = screen.locator('#blueprint-examples-attempt');
     assert.deepEqual(await examples.locator('.blueprint-example-label').allTextContents(), ['발상 후보', '작품 사례']);
     assert.deepEqual(await examples.locator('.blueprint-idea-tags li').allTextContents(),
@@ -88,7 +88,7 @@ const { chromium } = require('playwright');
     await field('시도와 결과').focus();
     await page.keyboard.press('End');
     const layout = await examples.evaluate(node => {
-      const input = node.previousElementSibling;
+      const input = node.previousElementSibling.querySelector('textarea');
       const graphic = node.closest('.blueprint-edit-item').querySelector('.blueprint-item-art');
       const tags = [...node.querySelectorAll('.blueprint-idea-tags li')];
       return {
