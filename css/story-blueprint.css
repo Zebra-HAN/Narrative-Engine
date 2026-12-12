@@ -50,7 +50,7 @@ html:has(#screen-story-blueprint.active), body:has(#screen-story-blueprint.activ
   touch-action: manipulation;
   transition: transform .16s ease, background-color .16s ease;
 }
-#screen-story-blueprint button:not(:disabled):active,
+#screen-story-blueprint button:not(:disabled, .is-swipe-origin):active,
 body:has(#screen-story-blueprint.active) #app-dialog-actions button:active {
   transform: scale(.96);
 }

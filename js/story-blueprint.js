@@ -2125,7 +2125,7 @@
   }, true);
 
   // Only the central surface tracks a swipe. Title, stage tags and footer keep
-  // their own controls, and starting on a field leaves native editing alone.
+  // their own controls, while central buttons cooperate with swipe recognition.
   let swipe;
   let suppressSwipeClickUntil = 0;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -2141,6 +2141,7 @@
   }
 
   function cancelSwipe() {
+    swipe?.button?.classList.remove('is-swipe-origin');
     swipe = null;
     view.style.removeProperty('transform');
     screen.classList.remove('is-back-swiping', 'is-forward-swiping');
@@ -2157,9 +2158,9 @@
     if (!reviewControl && event.target.closest('input, select, label, [contenteditable]')) return;
     const field = event.target.closest('textarea');
     if (field && document.activeElement === field && field.selectionStart !== field.selectionEnd) return;
-    if ((page === 'editor' || page === 'research-stage') && event.target.closest('button')) return;
+    const button = page === 'editor' || page === 'research-stage' ? event.target.closest('button') : null;
     view.getAnimations().forEach(animation => animation.cancel());
-    swipe = { x: touch.clientX, y: touch.clientY, direction: 0, field, started: performance.now(),
+    swipe = { x: touch.clientX, y: touch.clientY, direction: 0, field, button, started: performance.now(),
       focused: !!field && document.activeElement === field };
   }, { passive: true });
 
@@ -2177,12 +2178,16 @@
       if (swipe.field && (performance.now() - swipe.started > 300 ||
         (document.activeElement === swipe.field && swipe.field.selectionStart !== swipe.field.selectionEnd))) return cancelSwipe();
       if (Math.hypot(dx, dy) < (swipe.focused ? 22 : swipe.field ? 14 : 10)) return;
-      if (Math.abs(dx) < Math.abs(dy) * 1.25 || swipeAction(Math.sign(dx)) === null) return cancelSwipe();
-      swipe.direction = Math.sign(dx);
-      screen.classList.add(dx > 0 ? 'is-back-swiping' : 'is-forward-swiping');
+      if (Math.abs(dx) < Math.abs(dy) * 1.25) return cancelSwipe();
+      const direction = Math.sign(dx);
+      swipe.canNavigate = swipeAction(direction) !== null;
+      if (!swipe.canNavigate && !swipe.button) return cancelSwipe();
+      swipe.direction = direction;
+      swipe.button?.classList.add('is-swipe-origin');
+      if (swipe.canNavigate) screen.classList.add(dx > 0 ? 'is-back-swiping' : 'is-forward-swiping');
     }
     if (event.cancelable) event.preventDefault();
-    if (!reduceMotion.matches && (page === 'editor' || page === 'research-stage')) {
+    if (swipe.canNavigate && !reduceMotion.matches && (page === 'editor' || page === 'research-stage')) {
       const offset = Math.max(0, dx * swipe.direction);
       view.style.transform = 'translateX(' + (swipe.direction * Math.min(offset * .55, body.clientWidth * .35)) + 'px)';
     }
@@ -2194,6 +2199,7 @@
     cancelSwipe();
     if (!gesture?.direction) return;
     suppressSwipeClickUntil = performance.now() + 300;
+    if (!gesture.canNavigate) return;
     const { clientX, clientY } = event.changedTouches[0];
     const distance = (clientX - gesture.x) * gesture.direction;
     const threshold = gesture.focused ? 76 : Math.min(72, body.clientWidth * .16);
