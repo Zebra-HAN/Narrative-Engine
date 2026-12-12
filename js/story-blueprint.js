@@ -255,7 +255,7 @@
     return element('h2', title);
   }
 
-  const roomPages = ['menu', 'long-menu', 'future-menu'];
+  const roomPages = ['menu', 'long-menu'];
 
   function go(next, { keepPosition = false, keepNotice = false, focusBack = true } = {}) {
     const previousScroll = body.scrollTop;
@@ -279,7 +279,7 @@
     status.replaceChildren();
     footer.replaceChildren();
 
-    const labels = { menu: '홈', 'long-menu': '서사 설계도', 'future-menu': '서사 설계도',
+    const labels = { menu: '홈', 'long-menu': '서사 설계도',
       principles: '장편 18단계', research: '장편 18단계',
       'research-stages': '연구 메뉴', 'research-stage': '이전 연구 목록',
       'research-formulas': '연구 메뉴', 'research-compass': '연구 메뉴',
@@ -293,7 +293,7 @@
     if (roomMenu) {
       back.classList.add('room-menu-back', 'pressable');
       const panel = element('div', undefined, 'room-menu-panel');
-      const title = { menu: '서사 설계도', 'long-menu': '장편 18단계', 'future-menu': '단편 / 장편' }[page];
+      const title = { menu: '서사 설계도', 'long-menu': '장편 18단계' }[page];
       panel.append(element('h2', title, 'room-menu-title'));
       const nav = element('nav', undefined, 'blueprint-menu room-menu-links');
       nav.setAttribute('aria-label', title + ' 메뉴');
@@ -303,11 +303,7 @@
           menuButton('장편 18단계', 'milestones', () => go('long-menu'), true),
           menuButton('단편 7단계', 'book', () => startNewEditor('short'), true),
           menuButton('초단편', 'mini', () => startNewEditor('ultra'), true),
-          menuButton('단편 / 장편', 'books', () => go('future-menu'), true));
-      } else if (page === 'future-menu') {
-        nav.append(
-          menuButton('18단계 설계도 — 기존 버전', 'book', () => startLongEditor('future-menu')),
-          menuButton(templates[upgradeType].title, 'milestones', () => startLongEditor('future-menu', upgradeType)));
+          menuButton('단편 / 장편', 'books', () => startLongEditor('menu', upgradeType), true));
       } else {
         nav.append(
           menuButton('창작 원리', 'target', () => go('principles')),
@@ -993,7 +989,7 @@
         const block = element('section', undefined, 'blueprint-v2-substage');
         const subheading = element('h4');
         subheading.append(element('span', group.number, 'blueprint-substage-number'),
-          element('span', ' · ' + group.title));
+          element('span', ' ' + group.title));
         block.append(subheading, ...group.items.map(item => renderItem(item, step.id, updateProgress)));
         section.append(block);
       }
@@ -1656,7 +1652,7 @@
         if (item.stageNumber && previousNumber !== item.stageNumber) {
           previousNumber = item.stageNumber;
           const group = phase.groups.find(group => group.number === previousNumber);
-          grid.append(element('h4', group.number + ' · ' + group.title, 'blueprint-reader-wide'));
+          grid.append(element('h4', group.number + ' ' + group.title, 'blueprint-reader-wide'));
         }
         const card = button('', () => {
           reader.close();
@@ -1698,7 +1694,7 @@
       const range = ranges.get(phase.id);
       lines.push('', `## ${phase.title}${range ? ' · ' + range : ''}`);
       for (const group of phase.groups ?? [{ items: phase.items }]) {
-        if (group.title) lines.push('', `### ${group.number} · ${group.title}`);
+        if (group.title) lines.push('', `### ${group.number} ${group.title}`);
         for (const item of group.items) {
           lines.push('', `${group.title ? '####' : '###'} ${item.title}${draft.omitted[item.id] ? ' · 생략' : ''}`, '', block(writtenText(draft, item)));
         }
@@ -1732,7 +1728,7 @@
     for (const phase of phases()) {
       const range = ranges.get(phase.id);
       const entries = (phase.groups ?? [{ items: phase.items }]).flatMap(group => [
-        ...(group.title ? [group.number + ' · ' + group.title] : []),
+        ...(group.title ? [group.number + ' ' + group.title] : []),
         ...group.items.map(entry => item(entry.title + (draft.omitted[entry.id] ? ' · 생략' : ''), writtenText(draft, entry)))
       ]);
       const connection = draft.connections[phase.id];
@@ -2043,7 +2039,7 @@
       return;
     }
     if (page === 'editor' && editorFrom === 'archive') return returnToSuspendedEditor();
-    const parent = { 'long-menu': 'menu', 'future-menu': 'menu', principles: 'long-menu',
+    const parent = { 'long-menu': 'menu', principles: 'long-menu',
       editor: editorFrom, research: 'long-menu',
       'research-stages': 'research', 'research-stage': researchStageParent,
       'research-formulas': 'research', 'research-compass': 'research',

@@ -117,7 +117,7 @@ body:has(#screen-story-blueprint.active.uses-keyboard-navigation) #app-dialog-ac
   scroll-padding-block: 8px;
 }
 #blueprint-view { display: grid; gap: .5rem; padding: .65rem var(--blueprint-gutter) 1rem; }
-#screen-story-blueprint:is([data-page="menu"], [data-page="long-menu"], [data-page="future-menu"]) #blueprint-view {
+#screen-story-blueprint:is([data-page="menu"], [data-page="long-menu"]) #blueprint-view {
   display: flex;
   min-height: 100%;
   padding: var(--room-menu-padding);
@@ -1670,6 +1670,10 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   margin-block: 1px;
   font-size: 16px;
   line-height: 1.25;
+}
+#screen-story-blueprint .blueprint-v2-formula .narrative-formula-blank:focus {
+  position: relative;
+  z-index: 1;
 }
 .blueprint-item-input-row {
   display: grid;
