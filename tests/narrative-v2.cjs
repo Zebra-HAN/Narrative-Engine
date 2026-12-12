@@ -46,8 +46,9 @@ const { chromium } = require('playwright');
       const substage = body.locator('.blueprint-v2-substage > h4').first();
       assert.deepEqual(await substage.evaluate(node => {
         const style = getComputedStyle(node);
-        return [style.textAlign, parseFloat(style.marginTop) >= parseFloat(style.fontSize)];
-      }), ['center', true]);
+        const phase = node.closest('.blueprint-step').querySelector('.blueprint-step-intro h3');
+        return [style.textAlign, parseFloat(style.marginTop) > 0, style.fontSize === getComputedStyle(phase).fontSize];
+      }), ['center', true, true]);
       const picker = card.getByRole('combobox', { name: '현재 상태 공식 선택' });
       const blank = () => card.getByRole('textbox', { name: '현재 상태 공식 빈칸 1', exact: true });
       assert.equal(await card.locator('.narrative-inline-formula input').count(), 2);

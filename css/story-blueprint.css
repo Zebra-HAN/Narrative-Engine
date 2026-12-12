@@ -685,6 +685,8 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   align-items: center;
   gap: 12px;
   width: min(88%, 330px);
+}
+#screen-story-blueprint :is(.blueprint-step-intro h3, .blueprint-v2-substage > h4) {
   font-size: 1.4rem;
 }
 .blueprint-step-intro h3::before,
