@@ -1691,3 +1691,88 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   color: #fff;
 }
 #screen-story-blueprint .blueprint-item-example svg { width: 24px; height: 24px; }
+
+
+/* Stage accents are derived from the allocation colors shared by the editors. */
+#screen-story-blueprint [data-phase-accent] {
+  --phase-accent: var(--phase-color);
+  --phase-ink: #12294a;
+}
+#screen-story-blueprint [data-phase-accent="introduction"] {
+  --phase-accent: color-mix(in srgb, var(--phase-color) 38%, #005184);
+  --phase-ink: #fff;
+}
+#screen-story-blueprint [data-phase-accent="incident"] {
+  --phase-accent: color-mix(in srgb, var(--phase-color) 29%, #006353);
+  --phase-ink: #fff;
+}
+#screen-story-blueprint [data-phase-accent="crisis"] {
+  --phase-accent: color-mix(in srgb, var(--phase-color) 38%, #9c302f);
+  --phase-ink: #fff;
+}
+#screen-story-blueprint [data-phase-accent="climax"] {
+  --phase-accent: color-mix(in srgb, var(--phase-color) 52%, #543478);
+  --phase-ink: #fff;
+}
+#screen-story-blueprint [data-phase-accent="ending"] {
+  --phase-accent: color-mix(in srgb, var(--phase-color) 53%, #263b79);
+  --phase-ink: #fff;
+}
+
+#screen-story-blueprint .blueprint-step[data-phase-accent] .blueprint-step-intro {
+  padding-block: 0 .3rem;
+}
+#screen-story-blueprint .blueprint-step[data-phase-accent] .blueprint-step-intro h3 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 .36em;
+  justify-self: stretch;
+  width: auto;
+  min-height: 42px;
+  margin-inline: calc(-1 * var(--blueprint-gutter));
+  padding-inline: var(--blueprint-gutter);
+  color: var(--phase-ink);
+  background: var(--phase-accent);
+}
+.blueprint-step[data-phase-accent] .blueprint-step-intro h3::before,
+.blueprint-step[data-phase-accent] .blueprint-step-intro h3::after { content: none; }
+.blueprint-step[data-phase-accent] .blueprint-range {
+  color: inherit;
+  font-size: .85rem;
+  font-weight: 500;
+}
+.blueprint-phase-separator {
+  font-size: .85rem;
+  font-weight: 500;
+}
+.blueprint-step[data-phase-accent] .blueprint-v2-substage > h4 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+}
+.blueprint-substage-number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--phase-ink);
+  background: var(--phase-accent);
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.blueprint-step[data-phase-accent] .blueprint-item-art {
+  box-sizing: border-box;
+  border: 2px solid var(--phase-accent);
+  padding: 2px;
+  background: #fff;
+}
+.blueprint-step[data-phase-accent] .blueprint-item-art img { border-radius: 5px; }
+#screen-story-blueprint #blueprint-footer .blueprint-steps-nav [aria-current="step"][data-phase-accent] {
+  color: var(--phase-ink);
+  background: var(--phase-accent);
+}

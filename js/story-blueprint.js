@@ -943,13 +943,24 @@
     return panel;
   }
 
+  function applyPhaseAccent(node, phase) {
+    if (page !== 'editor' || !hasItemTools() || !phase.color) return false;
+    node.dataset.phaseAccent = phase.id;
+    node.style.setProperty('--phase-color', phase.color);
+    return true;
+  }
+
   function renderStep(step, updateProgress) {
     const section = element('section', undefined, 'blueprint-step');
     section.id = 'blueprint-step-' + step.id;
     const heading = element('h3', step.title);
     heading.tabIndex = -1;
     const intro = element('header', undefined, 'blueprint-step-intro');
-    intro.append(heading, element('span', '', 'blueprint-range blueprint-muted'));
+    const range = element('span', '', 'blueprint-range blueprint-muted');
+    if (applyPhaseAccent(section, step)) {
+      heading.append(element('span', ' · ', 'blueprint-phase-separator'), range);
+      intro.append(heading);
+    } else intro.append(heading, range);
     section.append(intro);
     if (!step.items) {
       section.append(renderReview(), relatedPrinciples('review'));
@@ -967,8 +978,10 @@
     if (step.groups) {
       for (const group of step.groups) {
         const block = element('section', undefined, 'blueprint-v2-substage');
-        block.append(element('h4', group.number + ' · ' + group.title),
-          ...group.items.map(item => renderItem(item, step.id, updateProgress)));
+        const subheading = element('h4');
+        subheading.append(element('span', group.number, 'blueprint-substage-number'),
+          element('span', ' · ' + group.title));
+        block.append(subheading, ...group.items.map(item => renderItem(item, step.id, updateProgress)));
         section.append(block);
       }
     } else section.append(...visibleItems(step, mode).map(item => renderItem(item, step.id, updateProgress)));
@@ -997,6 +1010,7 @@
       control.id = 'blueprint-nav-' + step.id;
       if (index === current) {
         control.setAttribute('aria-current', 'step');
+        applyPhaseAccent(control, step);
         selected = control;
       }
       nav.append(control);
