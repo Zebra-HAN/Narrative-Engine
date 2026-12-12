@@ -1793,3 +1793,10 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   overflow-wrap: anywhere;
 }
 .blueprint-formula-case strong { color: #205c91; }
+#screen-story-blueprint .blueprint-formula-case-work {
+  margin-block-start: .25rem;
+  text-align: end;
+  font-family: 'Noto Serif KR', serif;
+  font-weight: 600;
+  color: #75552c;
+}

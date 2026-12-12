@@ -242,7 +242,7 @@ const narrativeV2Fields = (() => {
           example.values.forEach((value, index) => {
             sentence.append(element('strong', value), pieces[index + 1]);
           });
-          card.append(sentence, element('p', '— ' + example.work));
+          card.append(sentence, element('p', '— ' + example.work, 'blueprint-formula-case-work'));
           group.append(card);
         }
         groups.push(group);
