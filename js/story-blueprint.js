@@ -286,26 +286,24 @@
       const panel = element('div', undefined, 'room-menu-panel');
       const title = { menu: '서사 설계도', 'long-menu': '장편 18단계', 'future-menu': '단편 / 장편' }[page];
       panel.append(element('h2', title, 'room-menu-title'));
-      if (page === 'future-menu') {
-        panel.append(element('p', '준비 중', 'room-menu-placeholder'));
+      const nav = element('nav', undefined, 'blueprint-menu room-menu-links');
+      nav.setAttribute('aria-label', title + ' 메뉴');
+      if (page === 'menu') {
+        nav.classList.add('blueprint-tile-grid');
+        nav.append(
+          menuButton('장편 18단계', 'milestones', () => go('long-menu'), true),
+          menuButton('단편 7단계', 'book', () => startNewEditor('short'), true),
+          menuButton('초단편', 'mini', () => startNewEditor('ultra'), true),
+          menuButton('단편 / 장편', 'books', () => go('future-menu'), true));
+      } else if (page === 'future-menu') {
+        nav.append(menuButton('18단계 설계도 — 기존 버전', 'book', () => startNewV2Editor('future-menu')));
       } else {
-        const nav = element('nav', undefined, 'blueprint-menu room-menu-links');
-        nav.setAttribute('aria-label', title + ' 메뉴');
-        if (page === 'menu') {
-          nav.classList.add('blueprint-tile-grid');
-          nav.append(
-            menuButton('장편 18단계', 'milestones', () => go('long-menu'), true),
-            menuButton('단편 7단계', 'book', () => startNewEditor('short'), true),
-            menuButton('초단편', 'mini', () => startNewEditor('ultra'), true),
-            menuButton('단편 / 장편', 'books', () => go('future-menu'), true));
-        } else {
-          nav.append(
-            menuButton('창작 원리', 'target', () => go('principles')),
-            menuButton('18단계 서사 구조', 'layout', () => go('research')),
-            menuButton('18단계 설계도', 'book', () => startNewV2Editor()));
-        }
-        panel.append(nav);
+        nav.append(
+          menuButton('창작 원리', 'target', () => go('principles')),
+          menuButton('18단계 서사 구조', 'layout', () => go('research')),
+          menuButton('18단계 설계도', 'book', () => startNewV2Editor()));
       }
+      panel.append(nav);
       view.append(panel);
     } else if (page === 'principles') {
       view.append(pageHeading('창작 원리'), ...STORY_BLUEPRINT_PRINCIPLES.map(renderPrinciple));
@@ -391,11 +389,11 @@
     return control;
   }
 
-  async function startNewV2Editor() {
+  async function startNewV2Editor(from = 'long-menu') {
     const origin = view.firstElementChild;
     try {
       await narrativeV2Fields.load();
-      if (origin === view.firstElementChild) startNewEditor('narrative-v2', 'long-menu');
+      if (origin === view.firstElementChild) startNewEditor('narrative-v2', from);
     } catch {
       if (origin === view.firstElementChild) tell('창작 자료를 읽을 수 없습니다. 연결을 확인하고 다시 시도하세요.', true);
     }
