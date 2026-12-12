@@ -13,7 +13,14 @@ const narrativeV2Fields = (() => {
     research ??= await loadNarrativeResearch();
   }
 
-  function options(item) {
+  function options(item, type) {
+    if (type === 'narrative-v3') {
+      const { base, stages, formulas } = NARRATIVE_UPGRADE_FORMULAS;
+      return [
+        { ...formulas[base[item.id]], id: 'base', name: '기본 공식' },
+        ...stages[item.stageNumber].map(id => ({ ...formulas[id], id }))
+      ];
+    }
     const group = groups.find(group => group.number === item.stageNumber);
     return [
       { id: 'base', name: '기본 공식', sentence: item.formula },
@@ -34,7 +41,7 @@ const narrativeV2Fields = (() => {
     return [[choices[0]], ...unique.values()];
   }
 
-  function current(entry, item, choices = options(item)) {
+  function current(entry, item, choices = options(item, entry.type)) {
     const slot = entry.formulaEntries?.[item.id];
     return choices.find(option => option.id === slot?.active) ?? choices[0];
   }
@@ -54,15 +61,17 @@ const narrativeV2Fields = (() => {
     return [sentence, free].filter(value => value.trim()).join('\n\n');
   }
 
-  function valid(value) {
+  function valid(value, type) {
     const record = value => value && Object.getPrototypeOf(value) === Object.prototype;
-    const key = id => typeof id === 'string' && /^(base|(?:v2|db)-\d+)$/.test(id);
+    const key = id => typeof id === 'string' && (type === 'narrative-v3'
+      ? /^(base|S\d{2}-[FN]\d{2}[AB]?)$/.test(id)
+      : /^(base|(?:v2|db)-\d+)$/.test(id));
     return record(value) && Object.entries(value).every(([id, slot]) => {
       const item = items.get(id);
       if (!item || !record(slot) || !key(slot.active) || !record(slot.answers)) return false;
-      const choices = options(item);
+      const choices = options(item, type);
       const known = id => choices.find(choice => choice.id === id);
-      const available = id => known(id) || (!research && id.startsWith('db-'));
+      const available = id => known(id) || (type !== 'narrative-v3' && !research && id.startsWith('db-'));
       return available(slot.active) && Object.entries(slot.answers).every(([id, parts]) => {
         const choice = key(id) && available(id);
         return choice && Array.isArray(parts) && parts.every(part => typeof part === 'string') &&
@@ -72,7 +81,9 @@ const narrativeV2Fields = (() => {
   }
 
   function renderFormula(work, item, { element, button, icon, save }) {
-    const choices = options(item);
+    const upgraded = work().type === 'narrative-v3';
+    const choices = options(item, work().type);
+    const usage = upgraded ? createFormulaUsage({ element, button }) : null;
     const panel = element('div', undefined, 'blueprint-v2-formula');
     const picker = element('select', undefined, 'blueprint-v2-picker');
     picker.setAttribute('aria-label', item.title + ' 공식 선택');
@@ -122,15 +133,20 @@ const narrativeV2Fields = (() => {
       previous.disabled = index === 0;
       next.disabled = index === visibleChoices.length - 1;
       drawSavedPicker(visibleChoices[index], formula.id);
+      usage?.show(formula);
       const parts = formula.sentence.split(/_{3,}/);
       sentence.replaceChildren(parts[0]);
       parts.slice(1).forEach((text, index) => {
         const blank = element('input', undefined, 'narrative-formula-blank');
         blank.type = 'text';
         blank.value = entry.formulaEntries?.[item.id]?.answers[formula.id]?.[index] ?? '';
+        if (upgraded) {
+          blank.classList.add('narrative-formula-hint');
+          blank.placeholder = formula.hints[index];
+        }
         blank.setAttribute('aria-label', item.title + ' 공식 빈칸 ' + (index + 1));
         function size() {
-          const chars = Array.from(blank.value).reduce((length, char) => length + (char.charCodeAt(0) > 127 ? 1.7 : 1), 0);
+          const chars = Array.from(blank.value || blank.placeholder).reduce((length, char) => length + (char.charCodeAt(0) > 127 ? 1.7 : 1), 0);
           blank.style.setProperty('--blank-size', Math.min(48, Math.max(8, Math.ceil(chars + 3))) + 'ch');
         }
         blank.addEventListener('input', () => {
@@ -183,12 +199,59 @@ const narrativeV2Fields = (() => {
     draw();
     return {
       panel,
+      usage: usage?.details,
       reset() {
         const entry = work();
         if (entry.formulaEntries) delete entry.formulaEntries[item.id];
         draw();
       }
     };
+  }
+
+  function createFormulaUsage({ element, button }) {
+    const details = enableBlueprintReferenceCard(element('details', undefined, 'blueprint-principle'));
+    const content = element('div', undefined, 'blueprint-principle-content blueprint-formula-usage');
+    const genres = element('div', undefined, 'blueprint-row');
+    genres.setAttribute('role', 'group');
+    genres.setAttribute('aria-label', '작품 장르');
+    const examples = element('div', undefined, 'blueprint-formula-cases');
+    content.append(genres, examples);
+    details.append(element('summary', '공식 활용 사례'), content);
+    let activeGenre;
+
+    function show(formula) {
+      const choices = [...new Set(formula.cases.map(example => example.genre))];
+      genres.replaceChildren();
+      if (!choices.length) {
+        examples.replaceChildren(element('p', '이 공식에는 공개된 활용 사례가 없습니다.'));
+        return;
+      }
+      const controls = choices.map(genre => {
+        const control = button(genre, () => select(genre));
+        control.setAttribute('aria-pressed', 'false');
+        return control;
+      });
+      genres.append(...controls);
+
+      function select(genre) {
+        activeGenre = genre;
+        controls.forEach((control, index) => control.setAttribute('aria-pressed', choices[index] === genre));
+        const pieces = formula.sentence.split(/_{3,}/);
+        const cards = formula.cases.filter(example => example.genre === genre).map(example => {
+          const card = element('div', undefined, 'blueprint-formula-case');
+          const sentence = element('p', pieces[0]);
+          example.values.forEach((value, index) => {
+            sentence.append(element('strong', value), pieces[index + 1]);
+          });
+          card.append(sentence, element('p', '— ' + example.work));
+          return card;
+        });
+        examples.replaceChildren(element('p', '연구 자료를 바탕으로 한 대입 예시', 'blueprint-muted'), ...cards);
+      }
+      if (choices.includes(activeGenre)) select(activeGenre);
+      else examples.replaceChildren(element('p', '장르를 선택하면 현재 공식의 활용 사례가 표시됩니다.'));
+    }
+    return { details, show };
   }
 
   function renderReferences(target, item, element) {

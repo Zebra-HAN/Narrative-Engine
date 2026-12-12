@@ -1776,3 +1776,15 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   color: var(--phase-ink);
   background: var(--phase-accent);
 }
+
+#screen-story-blueprint .narrative-formula-hint::placeholder { color: #596f87; opacity: .72; }
+#screen-story-blueprint .narrative-formula-hint:focus::placeholder { opacity: 0; }
+.blueprint-formula-cases { display: grid; gap: .35rem; }
+.blueprint-formula-case {
+  padding: .5rem;
+  border: 1px solid var(--blueprint-reference-border);
+  border-radius: 8px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.blueprint-formula-case strong { color: #205c91; }

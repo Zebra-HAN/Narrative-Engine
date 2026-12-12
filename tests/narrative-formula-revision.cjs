@@ -1,0 +1,128 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  try {
+    for (const width of [320, 1100]) {
+      const context = await browser.newContext({ viewport: { width, height: 850 },
+        permissions: ['clipboard-read', 'clipboard-write'], isMobile: width < 500, hasTouch: width < 500 });
+      const page = await context.newPage();
+      await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
+      await page.goto(process.env.PERF_TEST_URL || 'http://127.0.0.1:8000');
+      const screen = page.locator('#screen-story-blueprint');
+      const button = (name, root = screen) => root.getByRole('button', { name, exact: true });
+      const stage = name => button(name, screen.getByRole('navigation', { name: '단계별 이동' })).click();
+      const title = screen.getByRole('textbox', { name: '작품 제목' });
+      const back = () => screen.locator('#blueprint-back').click();
+      const enterMenu = async () => {
+        await page.locator('#btn-story-blueprint').click();
+        await button('단편 / 장편').click();
+      };
+      await enterMenu();
+      await button('18단계 설계도 — 기존 버전').click();
+      await title.fill('기존 버전 초안');
+      await stage('도입');
+      const first = screen.locator('#blueprint-item-S01-01');
+      const blank = first.getByRole('textbox', { name: '현재 상태 공식 빈칸 1', exact: true });
+      await blank.fill('기존 입력');
+      await button('현재 설계도 보관함에 저장').click();
+      await title.fill('기존 보관본 편집');
+      await back();
+
+      await button('18단계 설계도 — 업그레이드 버전').click();
+      assert.equal(await title.inputValue(), '');
+      await title.fill('업그레이드 초안');
+      await stage('도입');
+      assert.equal(await blank.getAttribute('placeholder'), '견습 기사');
+      assert.equal(await blank.inputValue(), '');
+      assert.equal(await screen.locator('.blueprint-progress-count').textContent(), '0/37');
+      await button('현재 상태 예시', first).click();
+      const usage = first.locator('details').first();
+      assert.equal(await usage.locator('summary').textContent(), '공식 활용 사례');
+      assert.equal(await usage.getAttribute('open'), null);
+      await usage.locator('summary').click();
+      await button('모험·판타지', usage).click();
+      const applied = usage.locator('.blueprint-formula-case strong');
+      assert.deepEqual(await applied.allTextContents(), ['바이킹 소년', '대장간에서 일']);
+      await button('현재 상태 다음 공식', first).click();
+      assert.equal(await blank.getAttribute('placeholder'), '새로운 세계를 탐험');
+      await button('단편만화·관계', usage).click();
+      assert.deepEqual(await applied.allTextContents(), ['비일상을 경험', '안정적인 일상을 요구하는 환경', '금지 구역 탐험을 시도']);
+      await blank.fill('새로운 동료를 만나');
+      await button('현재 상태 이전 공식', first).click();
+      assert.equal(await blank.inputValue(), '');
+      assert.equal(await screen.locator('.blueprint-progress-count').textContent(), '0/37');
+      await blank.fill('수습 항해사');
+      assert.equal(await screen.locator('.blueprint-progress-count').textContent(), '1/37');
+
+      await button('현재 설계도 보관함에 저장').click();
+      await button('저장 메뉴').click();
+      await button('저장').click();
+      await button('다른 기기에 저장').click();
+      const transfer = await page.evaluate(() => navigator.clipboard.readText());
+      assert.equal(JSON.parse(transfer).data.type, 'narrative-v3');
+      assert(!transfer.includes('견습 기사'));
+      assert(!transfer.includes('기존 입력'));
+      await button('저장 메뉴').click();
+      await button('보관함').click();
+      const archive = screen.locator('#blueprint-archive-dialog');
+      assert(await archive.getByText('업그레이드 초안', { exact: true }).isVisible());
+      assert.equal(await archive.getByText('기존 버전 초안', { exact: true }).count(), 0);
+      await button('닫기', archive).click();
+
+      const totals = await page.evaluate(() => {
+        const { formulas, stages, base } = NARRATIVE_UPGRADE_FORMULAS;
+        const each = Object.values(formulas);
+        const valid = each.every(formula => {
+          const slots = formula.sentence.match(/___/g).length;
+          return slots === formula.hints.length && formula.hints.every(Boolean) &&
+            formula.cases.every(example => example.values.length === slots && example.values.every(Boolean));
+        });
+        return [Object.keys(stages).length, Object.keys(base).length, each.length, valid];
+      });
+      assert.deepEqual(totals, [18, 37, 184, true]);
+      await page.reload();
+      await enterMenu();
+      await button('18단계 설계도 — 기존 버전').click();
+      assert.equal(await title.inputValue(), '');
+      await button('저장 메뉴').click();
+      await button('보관함').click();
+      assert(await archive.getByText('기존 버전 초안', { exact: true }).isVisible());
+      assert.equal(await archive.getByText('업그레이드 초안', { exact: true }).count(), 0);
+      await button('닫기', archive).click();
+      await back();
+
+      await button('18단계 설계도 — 업그레이드 버전').click();
+      await button('저장 메뉴').click();
+      await button('보관함').click();
+      await button('이어서 작성', archive).click();
+      await stage('도입');
+      assert.equal(await blank.inputValue(), '수습 항해사');
+      await button('현재 상태 다음 공식', first).click();
+      assert.equal(await blank.inputValue(), '새로운 동료를 만나');
+      if (width === 320) {
+        const receiver = await browser.newPage();
+        await receiver.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
+        await receiver.goto(process.env.PERF_TEST_URL || 'http://127.0.0.1:8000');
+        const receiverScreen = receiver.locator('#screen-story-blueprint');
+        const receiveButton = name => receiverScreen.getByRole('button', { name, exact: true }).click();
+        await receiver.locator('#btn-story-blueprint').click();
+        await receiveButton('단편 7단계');
+        await receiveButton('저장 메뉴');
+        await receiveButton('보관함');
+        await receiveButton('데이터 불러오기');
+        await receiverScreen.getByRole('textbox', { name: '붙여넣을 설계도 데이터' }).fill(transfer);
+        await receiveButton('불러오기');
+        await receiveButton('이어서 작성');
+        await button('도입', receiverScreen.getByRole('navigation', { name: '단계별 이동' })).click();
+        assert.equal(await receiverScreen.getByRole('textbox', { name: '현재 상태 공식 빈칸 1', exact: true }).inputValue(), '수습 항해사');
+        await receiver.close();
+      }
+      await context.close();
+      console.log('PASS revised formulas, examples, hints, progress and version isolation:', width);
+    }
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

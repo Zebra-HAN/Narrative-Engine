@@ -1,7 +1,16 @@
 (() => {
   'use strict';
 
-  const templates = { short: SHORT_STORY_BLUEPRINT, ultra: ULTRA_STORY_BLUEPRINT, 'narrative-v2': NARRATIVE_BLUEPRINT_V2 };
+  const upgradeType = 'narrative-v3';
+  const templates = {
+    short: SHORT_STORY_BLUEPRINT,
+    ultra: ULTRA_STORY_BLUEPRINT,
+    'narrative-v2': NARRATIVE_BLUEPRINT_V2,
+    [upgradeType]: {
+      ...NARRATIVE_BLUEPRINT_V2, id: upgradeType, title: '18단계 설계도 — 업그레이드 버전', version: '3.0'
+    }
+  };
+  const isLongBlueprint = type => type === 'narrative-v2' || type === upgradeType;
   const screen = document.getElementById('screen-story-blueprint');
   const view = document.getElementById('blueprint-view');
   const body = document.getElementById('blueprint-body');
@@ -45,7 +54,7 @@
   let suppressPanelClick = false;
   let suppressStatusSwipeUntil = 0;
   const openExamples = new Set();
-  const hasItemTools = () => draft?.type === 'short' || draft?.type === 'narrative-v2';
+  const hasItemTools = () => draft?.type === 'short' || isLongBlueprint(draft?.type);
 
   const template = () => templates[draft.type];
   const phases = () => template().phases;
@@ -218,7 +227,7 @@
   }
 
   function progress(entry, selectedMode, selectedPhases) {
-    const phases = selectedPhases ?? templates[entry.type].phases.filter(phase => entry.type !== 'narrative-v2' || phase.pages);
+    const phases = selectedPhases ?? templates[entry.type].phases.filter(phase => !isLongBlueprint(entry.type) || phase.pages);
     const items = phases
       .filter(phase => entry.pages[phase.id] !== 0)
       .flatMap(phase => visibleItems(phase, selectedMode))
@@ -226,7 +235,7 @@
     const completed = items.filter(item => {
       const value = entry.values[item.id];
       return (typeof value === 'string' && value.trim().length > 0) ||
-        (entry.type === 'narrative-v2' && narrativeV2Fields.hasAnswer(entry, item.id));
+        (isLongBlueprint(entry.type) && narrativeV2Fields.hasAnswer(entry, item.id));
     }).length;
     return { completed, total: items.length, percent: items.length ? Math.round(completed / items.length * 100) : 0 };
   }
@@ -296,12 +305,14 @@
           menuButton('초단편', 'mini', () => startNewEditor('ultra'), true),
           menuButton('단편 / 장편', 'books', () => go('future-menu'), true));
       } else if (page === 'future-menu') {
-        nav.append(menuButton('18단계 설계도 — 기존 버전', 'book', () => startNewV2Editor('future-menu')));
+        nav.append(
+          menuButton('18단계 설계도 — 기존 버전', 'book', () => startLongEditor('future-menu')),
+          menuButton(templates[upgradeType].title, 'milestones', () => startLongEditor('future-menu', upgradeType)));
       } else {
         nav.append(
           menuButton('창작 원리', 'target', () => go('principles')),
           menuButton('18단계 서사 구조', 'layout', () => go('research')),
-          menuButton('18단계 설계도', 'book', () => startNewV2Editor()));
+          menuButton('18단계 설계도', 'book', () => startLongEditor()));
       }
       panel.append(nav);
       view.append(panel);
@@ -389,11 +400,11 @@
     return control;
   }
 
-  async function startNewV2Editor(from = 'long-menu') {
+  async function startLongEditor(from = 'long-menu', type = 'narrative-v2') {
     const origin = view.firstElementChild;
     try {
       await narrativeV2Fields.load();
-      if (origin === view.firstElementChild) startNewEditor('narrative-v2', from);
+      if (origin === view.firstElementChild) startNewEditor(type, from);
     } catch {
       if (origin === view.firstElementChild) tell('창작 자료를 읽을 수 없습니다. 연결을 확인하고 다시 시도하세요.', true);
     }
@@ -406,7 +417,7 @@
   }
 
   async function startArchivedEditor(entry) {
-    if (entry.type === 'narrative-v2') {
+    if (isLongBlueprint(entry.type)) {
       const origin = archive.firstElementChild;
       try { await narrativeV2Fields.load(); } catch {
         if (archive.open && origin === archive.firstElementChild) tell('창작 자료를 읽을 수 없습니다.', true);
@@ -856,8 +867,12 @@
     const hints = element('div', undefined, 'blueprint-examples');
     hints.id = 'blueprint-examples-' + item.id;
     if (formula) {
+      let loaded = false;
       hints.loadReferences = () => {
-        if (!hints.hasChildNodes()) narrativeV2Fields.renderReferences(hints, item, element);
+        if (loaded) return;
+        if (formula.usage) hints.append(formula.usage);
+        narrativeV2Fields.renderReferences(hints, item, element);
+        loaded = true;
       };
     } else {
       hints.append(
@@ -965,7 +980,7 @@
       return section;
     }
     if (step.purpose) intro.append(element('p', step.purpose, 'blueprint-question'));
-    if (draft.type === 'narrative-v2' && step === phases()[0]) {
+    if (isLongBlueprint(draft.type) && step === phases()[0]) {
       intro.append(element('p', '', 'blueprint-question blueprint-v2-prelude-count'));
     }
     if (step.question) intro.append(element('p', step.question, 'blueprint-question'));
@@ -1090,7 +1105,7 @@
       { label: '전체 설계', selected: mode === 'full', action: () => changeMode('full') }
     ]));
     change.id = 'blueprint-change-mode';
-    if (!custom && draft.type === 'narrative-v2') change.hidden = true;
+    if (!custom && isLongBlueprint(draft.type)) change.hidden = true;
     if (!custom) change.disabled = !phases().some(phase => phase.items.some(item => !item.core));
     change.setAttribute('aria-haspopup', 'dialog');
     const tabs = element('div', undefined, 'blueprint-status-tabs');
@@ -1854,12 +1869,12 @@
         !validMap(connections, isText) || !validMap(review, value => settings.reviewStates.includes(value)) ||
         !validMap(pages, validPage) || !requiredPages.every(id => Object.hasOwn(pages, id)) ||
         (entry.curve !== undefined && !narrativeCurve.isValid(entry.curve, new Set(requiredPages))) ||
-        (type === 'narrative-v2' && entry.formulaEntries !== undefined && !narrativeV2Fields.valid(entry.formulaEntries))) {
+        (isLongBlueprint(type) && entry.formulaEntries !== undefined && !narrativeV2Fields.valid(entry.formulaEntries, type))) {
       throw new Error('설계도 복원에 필요한 정보가 누락되었거나 손상되었습니다.');
     }
     return { id, type, title, version, mode: entry.mode, values, omitted, connections, review, memo, pages, createdAt, updatedAt,
       ...(entry.curve === undefined ? {} : { curve: entry.curve }),
-      ...(type === 'narrative-v2' && entry.formulaEntries !== undefined ? { formulaEntries: entry.formulaEntries } : {}) };
+      ...(isLongBlueprint(type) && entry.formulaEntries !== undefined ? { formulaEntries: entry.formulaEntries } : {}) };
   }
 
   function openImport() {
