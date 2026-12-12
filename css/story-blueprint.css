@@ -553,9 +553,12 @@ body:has(#screen-story-blueprint.active.uses-keyboard-navigation) #app-dialog-ac
   color: var(--hotel-muted);
   font-size: .49rem; /* 50% of the previous .98rem. */
 }
+#screen-story-blueprint #blueprint-reader-dialog .blueprint-reader > :is(h3, h4.blueprint-reader-wide),
+#screen-story-blueprint .blueprint-v2-substage > h4 {
+  font-family: 'Noto Serif KR', serif;
+}
 #screen-story-blueprint #blueprint-reader-dialog .blueprint-reader > :is(h3, h4.blueprint-reader-wide) {
   text-align: center;
-  font-family: 'Noto Serif KR', serif;
   font-weight: 400;
 }
 #screen-story-blueprint #blueprint-reader-dialog .blueprint-reader-item {
