@@ -83,7 +83,6 @@ const narrativeV2Fields = (() => {
   function renderFormula(work, item, { element, button, icon, save }) {
     const upgraded = work().type === 'narrative-v3';
     const choices = options(item, work().type);
-    const usage = upgraded ? createFormulaUsage({ element, button }) : null;
     const panel = element('div', undefined, 'blueprint-v2-formula');
     const picker = element('select', undefined, 'blueprint-v2-picker');
     picker.setAttribute('aria-label', item.title + ' 공식 선택');
@@ -133,7 +132,6 @@ const narrativeV2Fields = (() => {
       previous.disabled = index === 0;
       next.disabled = index === visibleChoices.length - 1;
       drawSavedPicker(visibleChoices[index], formula.id);
-      usage?.show(formula);
       const parts = formula.sentence.split(/_{3,}/);
       sentence.replaceChildren(parts[0]);
       parts.slice(1).forEach((text, index) => {
@@ -199,7 +197,6 @@ const narrativeV2Fields = (() => {
     draw();
     return {
       panel,
-      usage: usage?.details,
       reset() {
         const entry = work();
         if (entry.formulaEntries) delete entry.formulaEntries[item.id];
@@ -208,50 +205,61 @@ const narrativeV2Fields = (() => {
     };
   }
 
-  function createFormulaUsage({ element, button }) {
-    const details = enableBlueprintReferenceCard(element('details', undefined, 'blueprint-principle'));
+  function renderUpgradeReferences(target, item, { element, button }) {
+    const usage = enableBlueprintReferenceCard(element('details', undefined, 'blueprint-principle'));
     const content = element('div', undefined, 'blueprint-principle-content blueprint-formula-usage');
     const genres = element('div', undefined, 'blueprint-row');
     genres.setAttribute('role', 'group');
     genres.setAttribute('aria-label', '작품 장르');
     const examples = element('div', undefined, 'blueprint-formula-cases');
     content.append(genres, examples);
-    details.append(element('summary', '공식 활용 사례'), content);
-    let activeGenre;
+    usage.append(element('summary', '공식 활용 사례'), content);
 
-    function show(formula) {
-      const choices = [...new Set(formula.cases.map(example => example.genre))];
-      genres.replaceChildren();
-      if (!choices.length) {
-        examples.replaceChildren(element('p', '이 공식에는 공개된 활용 사례가 없습니다.'));
-        return;
-      }
-      const controls = choices.map(genre => {
-        const control = button(genre, () => select(genre));
-        control.setAttribute('aria-pressed', 'false');
-        return control;
-      });
-      genres.append(...controls);
+    const formulas = options(item, 'narrative-v3').filter(formula => formula.cases.length);
+    const all = '';
+    const choices = [all, ...new Set(formulas.flatMap(formula => formula.cases.map(example => example.genre)))];
+    let activeGenre = null;
+    const controls = choices.map(genre => button(genre || '전체', () => {
+      select(activeGenre === genre ? null : genre);
+    }));
+    genres.append(...controls);
 
-      function select(genre) {
-        activeGenre = genre;
-        controls.forEach((control, index) => control.setAttribute('aria-pressed', choices[index] === genre));
+    function select(genre) {
+      activeGenre = genre;
+      controls.forEach((control, index) => control.setAttribute('aria-pressed', choices[index] === genre));
+      examples.hidden = genre === null;
+      if (genre === null) return;
+      const groups = [];
+      for (const formula of formulas) {
+        const cases = formula.cases.filter(example => genre === all || example.genre === genre);
+        if (!cases.length) continue;
+        const group = element('section', undefined, 'blueprint-formula-case-group');
+        group.append(element('h5', formula.name));
         const pieces = formula.sentence.split(/_{3,}/);
-        const cards = formula.cases.filter(example => example.genre === genre).map(example => {
+        for (const example of cases) {
           const card = element('div', undefined, 'blueprint-formula-case');
           const sentence = element('p', pieces[0]);
           example.values.forEach((value, index) => {
             sentence.append(element('strong', value), pieces[index + 1]);
           });
           card.append(sentence, element('p', '— ' + example.work));
-          return card;
-        });
-        examples.replaceChildren(element('p', '연구 자료를 바탕으로 한 대입 예시', 'blueprint-muted'), ...cards);
+          group.append(card);
+        }
+        groups.push(group);
       }
-      if (choices.includes(activeGenre)) select(activeGenre);
-      else examples.replaceChildren(element('p', '장르를 선택하면 현재 공식의 활용 사례가 표시됩니다.'));
+      examples.replaceChildren(...(groups.length ? groups : [element('p', '공개된 활용 사례가 없습니다.')]));
     }
-    return { details, show };
+
+    const more = enableBlueprintReferenceCard(element('details', undefined, 'blueprint-principle'));
+    const references = element('div', undefined, 'blueprint-principle-content');
+    renderReferences(references, item, element);
+    more.append(element('summary', '예시 더보기'), references);
+    target.append(usage, more);
+
+    return () => {
+      usage.open = true;
+      select(all);
+    };
   }
 
   function renderReferences(target, item, element) {
@@ -268,5 +276,5 @@ const narrativeV2Fields = (() => {
       target.append(enableBlueprintReferenceCard(details));
     }
   }
-  return { load, valid, hasAnswer, writtenText, renderFormula, renderReferences };
+  return { load, valid, hasAnswer, writtenText, renderFormula, renderReferences, renderUpgradeReferences };
 })();

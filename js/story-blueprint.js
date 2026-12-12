@@ -862,12 +862,15 @@
 
     const hints = element('div', undefined, 'blueprint-examples');
     hints.id = 'blueprint-examples-' + item.id;
+    hints.hidden = true;
+    let reopenUsage;
     if (formula) {
       let loaded = false;
       hints.loadReferences = () => {
         if (loaded) return;
-        if (formula.usage) hints.append(formula.usage);
-        narrativeV2Fields.renderReferences(hints, item, element);
+        if (draft.type === upgradeType) {
+          reopenUsage = narrativeV2Fields.renderUpgradeReferences(hints, item, { element, button });
+        } else narrativeV2Fields.renderReferences(hints, item, element);
         loaded = true;
       };
     } else {
@@ -897,8 +900,12 @@
       const open = itemTools
         ? openExamples.has(item.id) && !draft.omitted[item.id]
         : openExamples.has(expanded ? steps()[activeStep].id : stepId);
+      const opening = open && hints.hidden;
       hints.hidden = !open;
-      if (open) hints.loadReferences?.();
+      if (opening) {
+        hints.loadReferences?.();
+        reopenUsage?.();
+      }
       exampleButton?.setAttribute('aria-expanded', open);
     }
     const clear = button('', async () => {
