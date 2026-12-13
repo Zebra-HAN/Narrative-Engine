@@ -1800,3 +1800,36 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   font-weight: 600;
   color: #75552c;
 }
+.blueprint-formula-usage-panel { position: relative; }
+.blueprint-formula-usage-panel[open] > summary {
+  padding-inline-end: 7rem;
+  min-height: 38px;
+}
+#screen-story-blueprint .blueprint-case-view-switch {
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-end: 7px;
+  display: none;
+  overflow: hidden;
+  border: 1px solid #a88a50;
+  border-radius: 999px;
+  background: #142b49;
+}
+#screen-story-blueprint .blueprint-formula-usage-panel[open] > .blueprint-case-view-switch {
+  display: flex;
+}
+#screen-story-blueprint .blueprint-case-view-switch button {
+  min-height: 26px;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #c1cbda;
+  font-size: .69rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+#screen-story-blueprint .blueprint-case-view-switch button[aria-pressed="true"] {
+  background: #e8ca82;
+  color: #18253d;
+}

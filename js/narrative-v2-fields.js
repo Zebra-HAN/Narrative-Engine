@@ -205,49 +205,87 @@ const narrativeV2Fields = (() => {
     };
   }
 
+  const caseCategories = [
+    ['전체'],
+    ['모험·도전', '드래곤 길들이기', '원피스 초기 단편', '샌드랜드'],
+    ['대결·위기', '캐스트 어웨이', '쇼생크 탈출'],
+    ['관계·감정', '스케일 아웃', '몬스터 주식회사'],
+    ['일상·소동', '갸루와 안경소녀'],
+    ['미스터리·긴장']
+  ];
+  const caseViewKey = 'narrative-blueprint-case-view';
+  let lastCaseView = 'formula';
+  try {
+    if (localStorage.getItem(caseViewKey) === 'work') lastCaseView = 'work';
+  } catch {}
+
   function renderUpgradeReferences(target, item, { element, button }) {
-    const usage = enableBlueprintReferenceCard(element('details', undefined, 'blueprint-principle'));
+    const usage = enableBlueprintReferenceCard(element('details', undefined, 'blueprint-principle blueprint-formula-usage-panel'));
     const content = element('div', undefined, 'blueprint-principle-content blueprint-formula-usage');
-    const genres = element('div', undefined, 'blueprint-row');
-    genres.setAttribute('role', 'group');
-    genres.setAttribute('aria-label', '작품 장르');
+    const viewSwitch = element('div', undefined, 'blueprint-case-view-switch');
+    viewSwitch.setAttribute('role', 'group');
+    viewSwitch.setAttribute('aria-label', '사례 나열 방식');
+    const categories = element('div', undefined, 'blueprint-row');
+    categories.setAttribute('role', 'group');
+    categories.setAttribute('aria-label', '작품 대표 분류');
     const examples = element('div', undefined, 'blueprint-formula-cases');
-    content.append(genres, examples);
-    usage.append(element('summary', '공식 활용 사례'), content);
+    content.append(categories, examples);
+    usage.append(element('summary', '공식 활용 사례'), viewSwitch, content);
 
-    const formulas = options(item, 'narrative-v3').filter(formula => formula.cases.length);
-    const all = '';
-    const choices = [all, ...new Set(formulas.flatMap(formula => formula.cases.map(example => example.genre)))];
-    let activeGenre = null;
-    const controls = choices.map(genre => button(genre || '전체', () => {
-      select(activeGenre === genre ? null : genre);
+    const seen = new Set();
+    const cases = options(item, 'narrative-v3').flatMap(formula => formula.cases.flatMap(example => {
+      const key = JSON.stringify([formula.id, example.work, example.values]);
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [{ formula, example }];
     }));
-    genres.append(...controls);
+    const buckets = caseCategories.map(([label, ...works], index) => ({
+      label, cases: index === 0 ? cases : cases.filter(({ example }) => works.includes(example.work))
+    }));
+    let activeCategory = 0;
+    let mode = lastCaseView;
+    const modes = [['formula', '공식별'], ['work', '작품별']];
+    const viewControls = modes.map(([key, label]) => button(label, () => {
+      mode = lastCaseView = key;
+      try { localStorage.setItem(caseViewKey, key); } catch {}
+      draw();
+    }));
+    viewSwitch.append(...viewControls);
+    const categoryControls = buckets.map(({ label, cases }, index) => {
+      const control = button(label, () => {
+        activeCategory = activeCategory === index ? null : index;
+        draw();
+      });
+      control.disabled = index !== 0 && !cases.length;
+      return control;
+    });
+    categories.append(...categoryControls);
 
-    function select(genre) {
-      activeGenre = genre;
-      controls.forEach((control, index) => control.setAttribute('aria-pressed', choices[index] === genre));
-      examples.hidden = genre === null;
-      if (genre === null) return;
-      const groups = [];
-      for (const formula of formulas) {
-        const cases = formula.cases.filter(example => genre === all || example.genre === genre);
-        if (!cases.length) continue;
-        const group = element('section', undefined, 'blueprint-formula-case-group');
-        group.append(element('h5', formula.name));
-        const pieces = formula.sentence.split(/_{3,}/);
-        for (const example of cases) {
-          const card = element('div', undefined, 'blueprint-formula-case');
-          const sentence = element('p', pieces[0]);
-          example.values.forEach((value, index) => {
-            sentence.append(element('strong', value), pieces[index + 1]);
-          });
-          card.append(sentence, element('p', '— ' + example.work, 'blueprint-formula-case-work'));
-          group.append(card);
+    function draw() {
+      viewControls.forEach((control, index) => control.setAttribute('aria-pressed', modes[index][0] === mode));
+      categoryControls.forEach((control, index) => control.setAttribute('aria-pressed', index === activeCategory));
+      examples.hidden = activeCategory === null;
+      if (examples.hidden) return;
+
+      const groups = new Map();
+      for (const { formula, example } of buckets[activeCategory].cases) {
+        const byWork = mode === 'work';
+        const key = byWork ? example.work : formula.id;
+        if (!groups.has(key)) {
+          const group = element('section', undefined, 'blueprint-formula-case-group');
+          group.append(element('h5', byWork ? example.work : formula.name));
+          groups.set(key, group);
         }
-        groups.push(group);
+        const parts = formula.sentence.split(/_{3,}/);
+        const card = element('div', undefined, 'blueprint-formula-case');
+        const sentence = element('p', parts[0]);
+        example.values.forEach((value, index) => {
+          sentence.append(element('strong', value), parts[index + 1]);
+        });
+        card.append(sentence, element('p', '— ' + (byWork ? formula.name : example.work), 'blueprint-formula-case-work'));
+        groups.get(key).append(card);
       }
-      examples.replaceChildren(...(groups.length ? groups : [element('p', '공개된 활용 사례가 없습니다.')]));
+      examples.replaceChildren(...(groups.size ? groups.values() : [element('p', '공개된 활용 사례가 없습니다.')]));
     }
 
     const more = enableBlueprintReferenceCard(element('details', undefined, 'blueprint-principle'));
@@ -258,7 +296,9 @@ const narrativeV2Fields = (() => {
 
     return () => {
       usage.open = true;
-      select(all);
+      mode = lastCaseView;
+      activeCategory = 0;
+      draw();
     };
   }
 
