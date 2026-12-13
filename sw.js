@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'narrative-shell-v26.1213.2145';
+const SHELL_CACHE = 'narrative-shell-v26.1213.2202';
 const IMAGE_CACHE = 'narrative-images-v3';
 const SHELL = [
   './images/core/blueprint/genres/adventure.webp',

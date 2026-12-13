@@ -230,7 +230,7 @@ const narrativeV2Fields = (() => {
     categories.setAttribute('role', 'group');
     categories.setAttribute('aria-label', '작품 대표 분류');
     const examples = element('div', undefined, 'blueprint-formula-cases');
-    content.append(categories, examples);
+    content.append(examples, categories);
     usage.append(element('summary', '공식 활용 사례'), viewSwitch, content);
 
     const seen = new Set();
@@ -279,7 +279,7 @@ const narrativeV2Fields = (() => {
         const key = byWork ? example.work : formula.id;
         if (!groups.has(key)) {
           const group = element('section', undefined, 'blueprint-formula-case-group');
-          group.append(element('h5', byWork ? example.work : formula.name));
+          group.append(element('h5', byWork ? example.work : formula.name, byWork ? 'blueprint-formula-case-work-heading' : undefined));
           groups.set(key, group);
         }
         const parts = formula.sentence.split(/_{3,}/);
@@ -288,7 +288,7 @@ const narrativeV2Fields = (() => {
         example.values.forEach((value, index) => {
           sentence.append(element('strong', value), parts[index + 1]);
         });
-        card.append(sentence, element('p', '— ' + (byWork ? formula.name : example.work), 'blueprint-formula-case-work'));
+        card.append(sentence, element('p', '— ' + (byWork ? formula.name : example.work), byWork ? 'blueprint-formula-case-formula' : 'blueprint-formula-case-work'));
         groups.get(key).append(card);
       }
       examples.replaceChildren(...(groups.size ? groups.values() : [element('p', '공개된 활용 사례가 없습니다.')]));
