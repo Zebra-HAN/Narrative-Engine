@@ -1004,7 +1004,8 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 .blueprint-reference-card { cursor: pointer; }
 @media (prefers-reduced-motion: no-preference) {
   .blueprint-reference-card { transition: transform 120ms ease; }
-  .blueprint-reference-card:active { transform: scale(.99); }
+  .blueprint-reference-card:active:not(.blueprint-formula-usage-panel),
+  .blueprint-formula-usage-panel:active:not(:has(:is(button, a[href], [role="button"]):active)) { transform: scale(.99); }
 }
 .blueprint-principle-card > summary { color: #8b652a; }
 .blueprint-principle-card .blueprint-principle-content {
@@ -1822,7 +1823,10 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   border-radius: 999px;
   background: #009b98;
 }
-.blueprint-formula-case {
+#screen-story-blueprint button.blueprint-formula-case {
+  display: block;
+  width: 100%;
+  text-align: start;
   padding: .5rem;
   border: 1px solid #b8ccdf;
   border-radius: 8px;
@@ -1944,3 +1948,25 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   white-space: nowrap;
 }
 .blueprint-case-categories button:nth-child(6) .blueprint-case-category-label { font-size: 8.5px; }
+
+
+.blueprint-formula-sentence,
+.blueprint-formula-case-work,
+.blueprint-formula-case-formula,
+.blueprint-work-reader-formula { display: block; }
+#blueprint-reader-dialog .blueprint-work-reader-example strong {
+  margin: 0;
+  color: #00766f;
+  font: inherit;
+  font-weight: 700;
+}
+#blueprint-reader-dialog .blueprint-work-reader-formula {
+  color: #253768;
+  font-weight: 700;
+  margin-block-end: .15rem;
+}
+#screen-story-blueprint #blueprint-reader-dialog .is-work-reader-highlighted {
+  border-color: #c9a55e;
+  background: #f4ead5;
+}
+#blueprint-reader-dialog .is-work-reader-highlighted > strong { color: #553d1d; }

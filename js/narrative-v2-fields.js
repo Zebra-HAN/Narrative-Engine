@@ -220,7 +220,7 @@ const narrativeV2Fields = (() => {
     if (localStorage.getItem(caseViewKey) === 'work') lastCaseView = 'work';
   } catch {}
 
-  function renderUpgradeReferences(target, item, { element, button }) {
+  function renderUpgradeReferences(target, item, { element, button, openWork }) {
     const usage = enableBlueprintReferenceCard(element('details', undefined, 'blueprint-principle blueprint-formula-usage-panel'));
     const content = element('div', undefined, 'blueprint-principle-content blueprint-formula-usage');
     const viewSwitch = element('div', undefined, 'blueprint-case-view-switch');
@@ -267,6 +267,15 @@ const narrativeV2Fields = (() => {
     });
     categories.append(...categoryControls);
 
+    let press;
+    examples.addEventListener('pointerdown', event => {
+      press = { x: event.clientX, y: event.clientY, cancelled: false };
+    });
+    examples.addEventListener('pointermove', event => {
+      if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) press.cancelled = true;
+    });
+    examples.addEventListener('pointercancel', () => { if (press) press.cancelled = true; });
+
     function draw() {
       viewControls.forEach((control, index) => control.setAttribute('aria-pressed', modes[index][0] === mode));
       categoryControls.forEach((control, index) => control.setAttribute('aria-pressed', index === activeCategory));
@@ -282,13 +291,13 @@ const narrativeV2Fields = (() => {
           group.append(element('h5', byWork ? example.work : formula.name, byWork ? 'blueprint-formula-case-work-heading' : undefined));
           groups.set(key, group);
         }
-        const parts = formula.sentence.split(/_{3,}/);
-        const card = element('div', undefined, 'blueprint-formula-case');
-        const sentence = element('p', parts[0]);
-        example.values.forEach((value, index) => {
-          sentence.append(element('strong', value), parts[index + 1]);
-        });
-        card.append(sentence, element('p', '— ' + (byWork ? formula.name : example.work), byWork ? 'blueprint-formula-case-formula' : 'blueprint-formula-case-work'));
+        const card = button('', event => {
+          if (!event.detail || !press?.cancelled) openWork(example.work, item.id, card);
+        }, 'blueprint-formula-case');
+        card.setAttribute('aria-haspopup', 'dialog');
+        card.append(exampleSentence(formula.sentence, example.values, element),
+          element('span', '— ' + (byWork ? formula.name : example.work),
+            byWork ? 'blueprint-formula-case-formula' : 'blueprint-formula-case-work'));
         groups.get(key).append(card);
       }
       examples.replaceChildren(...(groups.size ? groups.values() : [element('p', '공개된 활용 사례가 없습니다.')]));
@@ -308,6 +317,29 @@ const narrativeV2Fields = (() => {
     };
   }
 
+  function exampleSentence(template, values, element) {
+    const parts = template.split(/_{3,}/);
+    const sentence = element('span', parts[0], 'blueprint-formula-sentence');
+    values.forEach((value, index) => sentence.append(element('strong', value), parts[index + 1]));
+    return sentence;
+  }
+
+  function workExamples(work) {
+    const { base, formulas, stages } = NARRATIVE_UPGRADE_FORMULAS;
+    function matching(ids) {
+      return ids.flatMap(id => {
+        const formula = formulas[id];
+        return formula.cases.filter(example => example.work === work).map(example => ({
+          name: formula.name, sentence: formula.sentence, values: example.values
+        }));
+      });
+    }
+    return {
+      items: new Map(Object.entries(base).map(([item, id]) => [item, matching([id])])),
+      stages: new Map(Object.entries(stages).map(([stage, ids]) => [stage, matching(ids)]))
+    };
+  }
+
   function renderReferences(target, item, element) {
     const stage = research?.stages.find(stage => stage.number === item.stageNumber);
     if (!stage) return;
@@ -322,5 +354,5 @@ const narrativeV2Fields = (() => {
       target.append(enableBlueprintReferenceCard(details));
     }
   }
-  return { load, valid, hasAnswer, writtenText, renderFormula, renderReferences, renderUpgradeReferences };
+  return { load, valid, hasAnswer, writtenText, renderFormula, renderReferences, renderUpgradeReferences, exampleSentence, workExamples };
 })();

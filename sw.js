@@ -1,6 +1,7 @@
-const SHELL_CACHE = 'narrative-shell-v26.1213.2202';
+const SHELL_CACHE = 'narrative-shell-v26.1213.2215';
 const IMAGE_CACHE = 'narrative-images-v3';
 const SHELL = [
+  "./data/narrative-work-stories.js",
   './images/core/blueprint/genres/adventure.webp',
   './images/core/blueprint/genres/all.svg',
   './images/core/blueprint/genres/conflict.webp',

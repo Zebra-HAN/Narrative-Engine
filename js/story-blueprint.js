@@ -869,7 +869,7 @@
       hints.loadReferences = () => {
         if (loaded) return;
         if (draft.type === upgradeType) {
-          reopenUsage = narrativeV2Fields.renderUpgradeReferences(hints, item, { element, button });
+          reopenUsage = narrativeV2Fields.renderUpgradeReferences(hints, item, { element, button, openWork: openWorkReader });
         } else narrativeV2Fields.renderReferences(hints, item, element);
         loaded = true;
       };
@@ -1362,11 +1362,7 @@
   function renderEditorFooter(back) {
     const read = iconButton('설계도 확인', 'document', () => {
       renderReader();
-      reader.showModal();
-      attachSwipeToClose(reader, () => reader.close(), {
-        lockDirection: true, suppressSwipeClick: true, nativeVerticalScroll: true
-      });
-      reader.querySelector('button').focus({ preventScroll: true });
+      showBlueprintReader();
     });
     read.setAttribute('aria-haspopup', 'dialog');
     const expand = iconButton(expanded ? '단계 접기' : '전체 펼치기', expanded ? 'collapse' : 'expand', () => {
@@ -1615,19 +1611,27 @@
     document.getElementById('blueprint-change-mode').focus({ preventScroll: true });
   }
 
-  function renderReaderShell(title, research = false) {
+  function showBlueprintReader() {
+    reader.showModal();
+    attachSwipeToClose(reader, () => reader.close(), {
+      lockDirection: true, suppressSwipeClick: true, nativeVerticalScroll: true
+    });
+    reader.querySelector('button').focus({ preventScroll: true });
+  }
+
+  function renderReaderShell(title, research = false, work = false) {
     const grid = element('div', undefined, 'blueprint-reader');
     let single = research ? researchReaderColumns : oneColumn;
     grid.classList.toggle('is-single-column', single);
     const columns = button(single ? '2열 보기' : '1열 보기', () => {
       single = !single;
       if (research) researchReaderColumns = single;
-      else oneColumn = single;
+      else if (!work) oneColumn = single;
       grid.classList.toggle('is-single-column', single);
       columns.textContent = single ? '2열 보기' : '1열 보기';
     });
     reader.classList.remove('is-narrative-curve');
-    const heading = pageHeading('전체 설계서 확인');
+    const heading = pageHeading(work ? '작품 전체 서사' : '전체 설계서 확인');
     heading.id = 'blueprint-reader-title';
     const close = button('닫기', () => reader.close());
     reader.replaceChildren(row(heading, columns, close), renderReaderWorkTitle(title), grid);
@@ -1646,6 +1650,61 @@
     ornament.height = 180;
     workHeading.append(element('p', title, 'blueprint-reader-title'), ornament);
     return workHeading;
+  }
+
+  function openWorkReader(work, itemId, opener) {
+    const scroll = body.scrollTop;
+    const grid = renderReaderShell(work, false, true);
+    const { items, stages } = narrativeV2Fields.workExamples(work);
+    const supplement = Object.hasOwn(NARRATIVE_WORK_STORIES, work) ? NARRATIVE_WORK_STORIES[work] : {};
+    let highlighted;
+
+    function appendCases(target, cases, showNames = false) {
+      for (const example of cases) {
+        const text = element('p', undefined, 'blueprint-reader-text blueprint-work-reader-example');
+        if (showNames) text.append(element('span', example.name, 'blueprint-work-reader-formula'));
+        text.append(narrativeV2Fields.exampleSentence(example.sentence, example.values, element));
+        target.append(text);
+      }
+    }
+
+    for (const phase of NARRATIVE_BLUEPRINT_V2.phases.filter(phase => phase.groups)) {
+      grid.append(element('h3', phase.title));
+      for (const group of phase.groups) {
+        grid.append(element('h4', group.number + ' ' + group.title, 'blueprint-reader-wide'));
+        for (const item of group.items) {
+          const card = element('section', undefined, 'blueprint-reader-item blueprint-work-reader-item');
+          card.dataset.item = item.id;
+          card.append(element('strong', item.title));
+          const note = Object.hasOwn(supplement, item.id) ? supplement[item.id] : '';
+          const cases = items.get(item.id);
+          if (note || !cases.length) card.append(element('p', note || '미등록', 'blueprint-reader-text'));
+          appendCases(card, cases);
+          if (item.id === itemId) {
+            highlighted = card;
+            card.classList.add('is-work-reader-highlighted');
+          }
+          grid.append(card);
+        }
+        const shared = stages.get(group.number);
+        if (shared.length) {
+          const card = element('section', undefined, 'blueprint-reader-item blueprint-reader-wide');
+          card.append(element('strong', '단계 공통 사례'));
+          appendCases(card, shared, true);
+          grid.append(card);
+        }
+      }
+    }
+    reader.addEventListener('close', () => {
+      if (opener.isConnected) opener.focus({ preventScroll: true });
+      body.scrollTop = scroll;
+    }, { once: true });
+    showBlueprintReader();
+    if (highlighted) {
+      const bounds = highlighted.getBoundingClientRect();
+      const viewport = reader.getBoundingClientRect();
+      reader.scrollTop += bounds.top + bounds.height / 2 - viewport.top - reader.clientHeight / 2;
+    }
   }
 
   function renderReader() {
