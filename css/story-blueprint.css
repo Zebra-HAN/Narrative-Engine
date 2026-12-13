@@ -1806,7 +1806,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
 .blueprint-formula-usage-panel { position: relative; }
 .blueprint-formula-usage-panel[open] > summary {
   padding-inline-end: 7rem;
-  min-height: 38px;
+  min-height: 40px;
 }
 #screen-story-blueprint .blueprint-case-view-switch {
   position: absolute;
@@ -1817,11 +1817,30 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   border: 1px solid #a88a50;
   border-radius: 999px;
   background: #142b49;
+  padding: 2px;
+}
+.blueprint-case-view-switch::before {
+  content: '';
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: calc((100% - 4px) / 2);
+  border-radius: 999px;
+  background: #aebdce;
+  pointer-events: none;
+  transition: transform .2s ease;
+}
+.blueprint-case-view-switch:has(button:last-child[aria-pressed="true"])::before {
+  transform: translateX(100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .blueprint-case-view-switch::before { transition: none; }
 }
 #screen-story-blueprint .blueprint-formula-usage-panel[open] > .blueprint-case-view-switch {
   display: flex;
 }
 #screen-story-blueprint .blueprint-case-view-switch button {
+  position: relative;
+  flex: 1;
   min-height: 26px;
   padding: 2px 7px;
   border: 0;
@@ -1833,6 +1852,26 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   white-space: nowrap;
 }
 #screen-story-blueprint .blueprint-case-view-switch button[aria-pressed="true"] {
-  background: #e8ca82;
-  color: #18253d;
+  color: #142b49;
+}
+.blueprint-case-categories {
+  display: flex;
+  gap: 1px;
+  margin-inline: -5px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  padding-block: 2px;
+}
+#screen-story-blueprint .blueprint-case-categories button {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 32px;
+  padding: 1px clamp(1px, calc((100vw - 393px) * .025 + 1px), 8px);
+  font-size: clamp(10px, calc((100vw - 393px) * .012 + 10px), 12px);
+  white-space: nowrap;
+  letter-spacing: -.01em;
+}
+#screen-story-blueprint .blueprint-case-categories button:nth-child(6) {
+  letter-spacing: -.025em;
 }

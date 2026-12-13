@@ -211,7 +211,8 @@ const narrativeV2Fields = (() => {
     ['대결·위기', '캐스트 어웨이', '쇼생크 탈출'],
     ['관계·감정', '스케일 아웃', '몬스터 주식회사'],
     ['일상·소동', '갸루와 안경소녀'],
-    ['미스터리·긴장']
+    ['추리·미스터리'],
+    ['공포·긴장']
   ];
   const caseViewKey = 'narrative-blueprint-case-view';
   let lastCaseView = 'formula';
@@ -225,7 +226,7 @@ const narrativeV2Fields = (() => {
     const viewSwitch = element('div', undefined, 'blueprint-case-view-switch');
     viewSwitch.setAttribute('role', 'group');
     viewSwitch.setAttribute('aria-label', '사례 나열 방식');
-    const categories = element('div', undefined, 'blueprint-row');
+    const categories = element('div', undefined, 'blueprint-case-categories');
     categories.setAttribute('role', 'group');
     categories.setAttribute('aria-label', '작품 대표 분류');
     const examples = element('div', undefined, 'blueprint-formula-cases');
