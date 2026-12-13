@@ -5,6 +5,7 @@ from pathlib import Path
 
 SOURCE = Path('docs/narrative-research/18-stage-formula-revision.md')
 OUTPUT = Path('data/narrative-formula-revision.js')
+WORK_TITLES = {'갸루와 안경소녀': '안경소녀의 운명'}
 GENRES = {
     '드래곤 길들이기': '모험·판타지',
     '샌드랜드': '모험·판타지',
@@ -74,7 +75,7 @@ def read_examples(pairs, sentence, previous_work):
         elif label.strip() == '사례 완성' and pending:
             values = re.findall(r'\*\*([^*]+)\*\*', value)
             if len(values) == sentence.count('___') and fill(sentence, values, True) == value.strip():
-                result.append({'work': pending, 'genre': GENRES[pending], 'values': values})
+                result.append({'work': WORK_TITLES.get(pending, pending), 'genre': GENRES[pending], 'values': values})
             else:
                 print('보류: 작품 사례 위치/개수 불일치', pending, value)
             pending = None

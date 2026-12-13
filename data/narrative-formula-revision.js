@@ -576,7 +576,7 @@ const NARRATIVE_UPGRADE_FORMULAS = {
       ],
       "cases": [
         {
-          "work": "갸루와 안경소녀",
+          "work": "안경소녀의 운명",
           "genre": "일상·관계",
           "values": [
             "미술부에서 활동",
@@ -645,7 +645,7 @@ const NARRATIVE_UPGRADE_FORMULAS = {
       ],
       "cases": [
         {
-          "work": "갸루와 안경소녀",
+          "work": "안경소녀의 운명",
           "genre": "일상·관계",
           "values": [
             "낯선 학생들의 호출이",
@@ -832,7 +832,7 @@ const NARRATIVE_UPGRADE_FORMULAS = {
       ],
       "cases": [
         {
-          "work": "갸루와 안경소녀",
+          "work": "안경소녀의 운명",
           "genre": "일상·관계",
           "values": [
             "갸루들과 엮이는 것이 불편하기",
@@ -1268,7 +1268,7 @@ const NARRATIVE_UPGRADE_FORMULAS = {
       ],
       "cases": [
         {
-          "work": "갸루와 안경소녀",
+          "work": "안경소녀의 운명",
           "genre": "일상·관계",
           "values": [
             "네일 아트를 소개",
@@ -1556,7 +1556,7 @@ const NARRATIVE_UPGRADE_FORMULAS = {
       ],
       "cases": [
         {
-          "work": "갸루와 안경소녀",
+          "work": "안경소녀의 운명",
           "genre": "일상·관계",
           "values": [
             "도주",
@@ -1701,7 +1701,7 @@ const NARRATIVE_UPGRADE_FORMULAS = {
       ],
       "cases": [
         {
-          "work": "갸루와 안경소녀",
+          "work": "안경소녀의 운명",
           "genre": "일상·관계",
           "values": [
             "그림의 무늬를",
@@ -1871,7 +1871,7 @@ const NARRATIVE_UPGRADE_FORMULAS = {
       ],
       "cases": [
         {
-          "work": "갸루와 안경소녀",
+          "work": "안경소녀의 운명",
           "genre": "일상·관계",
           "values": [
             "상대의 외모에 대한 편견으로",
@@ -1916,7 +1916,7 @@ const NARRATIVE_UPGRADE_FORMULAS = {
       ],
       "cases": [
         {
-          "work": "갸루와 안경소녀",
+          "work": "안경소녀의 운명",
           "genre": "일상·관계",
           "values": [
             "자신의 편견이었음을"
@@ -1942,7 +1942,7 @@ const NARRATIVE_UPGRADE_FORMULAS = {
       ],
       "cases": [
         {
-          "work": "갸루와 안경소녀",
+          "work": "안경소녀의 운명",
           "genre": "일상·관계",
           "values": [
             "상대의 위협이",
@@ -2155,7 +2155,7 @@ const NARRATIVE_UPGRADE_FORMULAS = {
       ],
       "cases": [
         {
-          "work": "갸루와 안경소녀",
+          "work": "안경소녀의 운명",
           "genre": "일상·관계",
           "values": [
             "첫 네일 도전을 순조롭게 진행하며",
@@ -2201,7 +2201,7 @@ const NARRATIVE_UPGRADE_FORMULAS = {
       ],
       "cases": [
         {
-          "work": "갸루와 안경소녀",
+          "work": "안경소녀의 운명",
           "genre": "일상·관계",
           "values": [
             "네일을",
@@ -2319,7 +2319,7 @@ const NARRATIVE_UPGRADE_FORMULAS = {
       ],
       "cases": [
         {
-          "work": "갸루와 안경소녀",
+          "work": "안경소녀의 운명",
           "genre": "일상·관계",
           "values": [
             "완성된 네일에 대한 평가가",
@@ -2599,7 +2599,7 @@ const NARRATIVE_UPGRADE_FORMULAS = {
       ],
       "cases": [
         {
-          "work": "갸루와 안경소녀",
+          "work": "안경소녀의 운명",
           "genre": "일상·관계",
           "values": [
             "새로운 진로에 대한 부모의 반대라는"

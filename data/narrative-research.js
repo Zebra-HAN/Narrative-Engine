@@ -5,7 +5,7 @@ const loadNarrativeResearch = (() => {
   async function read(filename) {
     const response = await fetch('docs/narrative-research/' + filename);
     if (!response.ok) throw new Error('연구 자료를 불러올 수 없습니다.');
-    return response.text();
+    return (await response.text()).replaceAll('갸루와 안경소녀', '안경소녀의 운명');
   }
   return () => pending ??= Promise.all([read('01-creative-data.md'), read('18-stage-blueprint-v1.md')])
     .then(([research, blueprint]) => ({

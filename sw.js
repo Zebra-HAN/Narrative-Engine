@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'narrative-shell-v26.1213.2215';
+const SHELL_CACHE = 'narrative-shell-v26.1214.0038';
 const IMAGE_CACHE = 'narrative-images-v3';
 const SHELL = [
   "./data/narrative-work-stories.js",
