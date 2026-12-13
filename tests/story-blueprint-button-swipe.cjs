@@ -4,7 +4,7 @@ const { chromium, devices } = require('playwright');
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
-    for (const template of ['단편 7단계', '18단계 설계도']) {
+    for (const template of ['단편 7단계', '18단계 설계도', '단편 / 장편']) {
       const context = await browser.newContext(devices['iPhone 14']);
       const page = await context.newPage();
       await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
@@ -32,14 +32,17 @@ const { chromium, devices } = require('playwright');
           Promise.allSettled(node.getAnimations().map(animation => animation.finished)));
         await control.scrollIntoViewIfNeeded();
         const box = await control.boundingBox();
-        const origin = { x: Math.round(box.x + (dx > 0 ? 4 : box.width / 2)), y: Math.round(box.y + box.height / 2) };
+        const startOffset = dx > 0 ? 4 : Math.min(box.width - 4, Math.max(box.width / 2, -dx - box.x + 5));
+        const origin = { x: Math.round(box.x + startOffset), y: Math.round(box.y + box.height / 2) };
         await touch('touchStart', origin);
         for (let i = 1; i <= 6; i++) {
           await touch('touchMove', { x: origin.x + dx * i / 6, y: origin.y + dy * i / 6 });
           await page.evaluate(() => new Promise(requestAnimationFrame));
         }
         if (expectCue) {
-          assert(await control.evaluate(node => node.classList.contains('is-swipe-origin')));
+          if (await control.evaluate(node => node.tagName === 'BUTTON')) {
+            assert(await control.evaluate(node => node.classList.contains('is-swipe-origin')));
+          }
           assert(await screen.evaluate((node, dx) => node.classList.contains(dx < 0 ? 'is-forward-swiping' : 'is-back-swiping'), dx));
         }
         await touch('touchEnd');
@@ -63,6 +66,25 @@ const { chromium, devices } = require('playwright');
       await nav.locator('[aria-current=step]').filter({ hasText: '계기' }).waitFor();
       await nav.getByRole('button', { name: '도입', exact: true }).tap();
       assert.equal(await skip.getAttribute('aria-pressed'), 'false');
+      if (template !== '단편 7단계') {
+        const picker = screen.locator('.blueprint-v2-formula-controls select').first();
+        const blank = screen.locator('.blueprint-v2-formula .narrative-formula-blank').first();
+        await picker.selectOption({ index: 1 });
+        const chosen = await picker.inputValue();
+        await swipe(picker, -72);
+        await nav.locator('[aria-current=step]').filter({ hasText: '계기' }).waitFor();
+        await swipe(picker, 90);
+        await nav.locator('[aria-current=step]').filter({ hasText: '도입' }).waitFor();
+        assert.equal(await picker.inputValue(), chosen);
+        await blank.tap();
+        assert(await blank.evaluate(node => node === document.activeElement));
+        await blank.fill('편집 입력 테스트');
+        await swipe(blank, -82);
+        await nav.locator('[aria-current=step]').filter({ hasText: '계기' }).waitFor();
+        await swipe(blank, 95);
+        await nav.locator('[aria-current=step]').filter({ hasText: '도입' }).waitFor();
+        assert.equal(await blank.inputValue(), '편집 입력 테스트');
+      }
       await context.close();
       console.log('PASS touch tap, cancelled swipe, both swipe directions, vertical scroll and skip control:', template);
     }

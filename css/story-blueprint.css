@@ -1671,6 +1671,9 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   font-size: 16px;
   line-height: 1.25;
 }
+#screen-story-blueprint .blueprint-v2-formula :is(.blueprint-v2-picker, .narrative-formula-blank) {
+  touch-action: pan-y;
+}
 #screen-story-blueprint .blueprint-v2-formula .narrative-formula-blank:focus {
   position: relative;
   z-index: 1;

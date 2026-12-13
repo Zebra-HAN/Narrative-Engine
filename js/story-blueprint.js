@@ -2185,12 +2185,13 @@
     if (footerReach(event.target, touch.clientX, touch.clientY)) beginFooterDrag(touch.clientX, touch.clientY);
     else suppressFooterClickUntil = 0;
     const reviewControl = event.target.closest('.blueprint-review-item');
-    if (!reviewControl && event.target.closest('input, select, label, [contenteditable]')) return;
-    const field = event.target.closest('textarea');
+    const formulaControl = event.target.closest('.blueprint-v2-formula :is(.blueprint-v2-picker, .narrative-formula-blank)');
+    if (!reviewControl && !formulaControl && event.target.closest('input, select, label, [contenteditable]')) return;
+    const field = event.target.closest('textarea, .blueprint-v2-formula input.narrative-formula-blank');
     if (field && document.activeElement === field && field.selectionStart !== field.selectionEnd) return;
     const button = page === 'editor' || page === 'research-stage' ? event.target.closest('button') : null;
     view.getAnimations().forEach(animation => animation.cancel());
-    swipe = { x: touch.clientX, y: touch.clientY, direction: 0, field, button, started: performance.now(),
+    swipe = { x: touch.clientX, y: touch.clientY, direction: 0, field, button, formulaControl, started: performance.now(),
       focused: !!field && document.activeElement === field };
   }, { passive: true });
 
@@ -2211,7 +2212,7 @@
       if (Math.abs(dx) < Math.abs(dy) * 1.25) return cancelSwipe();
       const direction = Math.sign(dx);
       swipe.canNavigate = swipeAction(direction) !== null;
-      if (!swipe.canNavigate && !swipe.button) return cancelSwipe();
+      if (!swipe.canNavigate && !swipe.button && !swipe.formulaControl) return cancelSwipe();
       swipe.direction = direction;
       swipe.button?.classList.add('is-swipe-origin');
       if (swipe.canNavigate) screen.classList.add(dx > 0 ? 'is-back-swiping' : 'is-forward-swiping');
@@ -2228,6 +2229,8 @@
     const gesture = swipe;
     cancelSwipe();
     if (!gesture?.direction) return;
+    // A recognized drag must not activate the native picker or focus a blank.
+    if (gesture.formulaControl && event.cancelable) event.preventDefault();
     suppressSwipeClickUntil = performance.now() + 300;
     if (!gesture.canNavigate) return;
     const { clientX, clientY } = event.changedTouches[0];
@@ -2248,7 +2251,7 @@
         ], { duration: 240, easing: 'cubic-bezier(.2,.7,.25,1)' });
       }
     }
-  }, { passive: true });
+  }, { passive: false });
   body.addEventListener('touchcancel', () => {
     if (footerDrag?.pointerId === undefined) finishFooterDrag(true);
     cancelSwipe();
