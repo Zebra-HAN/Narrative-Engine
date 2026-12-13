@@ -1855,23 +1855,52 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   color: #142b49;
 }
 .blueprint-case-categories {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 1px;
   margin-inline: -5px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  touch-action: pan-x pan-y;
   padding-block: 2px;
+  container-type: inline-size;
 }
 #screen-story-blueprint .blueprint-case-categories button {
-  flex: 0 0 auto;
+  display: grid;
+  grid-template-rows: 23px 12px;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
   min-width: 0;
-  min-height: 32px;
-  padding: 1px clamp(1px, calc((100vw - 393px) * .025 + 1px), 8px);
-  font-size: clamp(10px, calc((100vw - 393px) * .012 + 10px), 12px);
-  white-space: nowrap;
-  letter-spacing: -.01em;
+  min-height: 49px;
+  padding: 2px 0;
+  border: 1px solid #c5d4e7;
+  background: #fff;
+  color: #163454;
+  font-weight: 650;
+  transition: transform .16s ease, background-color .16s ease, border-color .16s ease, color .16s ease;
 }
-#screen-story-blueprint .blueprint-case-categories button:nth-child(6) {
+#screen-story-blueprint .blueprint-case-categories button[aria-pressed="true"] {
+  background: #dff4eb;
+  color: #006756;
+  border-color: #8ccfbb;
+}
+#screen-story-blueprint .blueprint-case-categories button:disabled {
+  background: #f2f5f8;
+  border-color: #d5dce4;
+  color: #767e88;
+  opacity: 1;
+}
+.blueprint-case-category-icon {
+  width: 23px;
+  height: 23px;
+  background: currentColor;
+  -webkit-mask: var(--case-category-icon) center / contain no-repeat;
+  mask: var(--case-category-icon) center / contain no-repeat;
+}
+.blueprint-case-category-label {
+  font-size: clamp(5.4px, 2.16cqi, 9px);
+  line-height: 1;
   letter-spacing: -.025em;
+  white-space: nowrap;
+}
+.blueprint-case-categories button:first-child .blueprint-case-category-label {
+  font-size: clamp(10px, calc((100vw - 393px) * .012 + 10px), 12px);
 }

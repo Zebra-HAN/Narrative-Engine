@@ -206,13 +206,13 @@ const narrativeV2Fields = (() => {
   }
 
   const caseCategories = [
-    ['전체'],
-    ['모험·도전', '드래곤 길들이기', '원피스 초기 단편', '샌드랜드'],
-    ['대결·위기', '캐스트 어웨이', '쇼생크 탈출'],
-    ['관계·감정', '스케일 아웃', '몬스터 주식회사'],
-    ['일상·소동', '갸루와 안경소녀'],
-    ['추리·미스터리'],
-    ['공포·긴장']
+    ['전체', 'all.svg'],
+    ['모험·도전', 'adventure.webp', '드래곤 길들이기', '원피스 초기 단편', '샌드랜드'],
+    ['대결·위기', 'conflict.webp', '캐스트 어웨이', '쇼생크 탈출'],
+    ['관계·감정', 'relationship.webp', '스케일 아웃', '몬스터 주식회사'],
+    ['일상·소동', 'everyday.webp', '갸루와 안경소녀'],
+    ['추리·미스터리', 'mystery.webp'],
+    ['공포·긴장', 'horror.webp']
   ];
   const caseViewKey = 'narrative-blueprint-case-view';
   let lastCaseView = 'formula';
@@ -240,8 +240,8 @@ const narrativeV2Fields = (() => {
       seen.add(key);
       return [{ formula, example }];
     }));
-    const buckets = caseCategories.map(([label, ...works], index) => ({
-      label, cases: index === 0 ? cases : cases.filter(({ example }) => works.includes(example.work))
+    const buckets = caseCategories.map(([label, asset, ...works], index) => ({
+      label, asset, cases: index === 0 ? cases : cases.filter(({ example }) => works.includes(example.work))
     }));
     let activeCategory = 0;
     let mode = lastCaseView;
@@ -252,11 +252,16 @@ const narrativeV2Fields = (() => {
       draw();
     }));
     viewSwitch.append(...viewControls);
-    const categoryControls = buckets.map(({ label, cases }, index) => {
-      const control = button(label, () => {
+    const categoryControls = buckets.map(({ label, asset, cases }, index) => {
+      const control = button('', () => {
         activeCategory = activeCategory === index ? null : index;
         draw();
       });
+      const icon = element('span', undefined, 'blueprint-case-category-icon');
+      icon.setAttribute('aria-hidden', 'true');
+      const image = new URL('images/core/blueprint/genres/' + asset, document.baseURI);
+      icon.style.setProperty('--case-category-icon', 'url("' + image.href + '")');
+      control.append(icon, element('span', label, 'blueprint-case-category-label'));
       control.disabled = index !== 0 && !cases.length;
       return control;
     });

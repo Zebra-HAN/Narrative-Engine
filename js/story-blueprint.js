@@ -2184,8 +2184,6 @@
     const touch = event.touches[0];
     if (footerReach(event.target, touch.clientX, touch.clientY)) beginFooterDrag(touch.clientX, touch.clientY);
     else suppressFooterClickUntil = 0;
-    const categoryStrip = event.target.closest('.blueprint-case-categories');
-    if (categoryStrip && categoryStrip.scrollWidth > categoryStrip.clientWidth) return;
     const reviewControl = event.target.closest('.blueprint-review-item');
     const formulaControl = event.target.closest('.blueprint-v2-formula :is(.blueprint-v2-picker, .narrative-formula-blank)');
     if (!reviewControl && !formulaControl && event.target.closest('input, select, label, [contenteditable]')) return;
