@@ -13,12 +13,23 @@ const narrativeV2Fields = (() => {
     research ??= await loadNarrativeResearch();
   }
 
+  function restoredCases(id) {
+    const { formulaCases, existingPlacements } = NARRATIVE_WORK_RESTORE;
+    const original = NARRATIVE_UPGRADE_FORMULAS.formulas[id].cases;
+    const placements = existingPlacements[id];
+    return [
+      ...original.map(example => placements?.[example.work]
+        ? { ...example, item: placements[example.work] } : example),
+      ...(formulaCases[id] ?? [])
+    ];
+  }
+
   function options(item, type) {
     if (type === 'narrative-v3') {
       const { base, stages, formulas } = NARRATIVE_UPGRADE_FORMULAS;
       return [
-        { ...formulas[base[item.id]], id: 'base', name: '기본 공식' },
-        ...stages[item.stageNumber].map(id => ({ ...formulas[id], id }))
+        { ...formulas[base[item.id]], id: 'base', name: '기본 공식', cases: restoredCases(base[item.id]) },
+        ...stages[item.stageNumber].map(id => ({ ...formulas[id], id, cases: restoredCases(id) }))
       ];
     }
     const group = groups.find(group => group.number === item.stageNumber);
@@ -292,7 +303,7 @@ const narrativeV2Fields = (() => {
           groups.set(key, group);
         }
         const card = button('', event => {
-          if (!event.detail || !press?.cancelled) openWork(example.work, item.id, card);
+          if (!event.detail || !press?.cancelled) openWork(example.work, example.item ?? item.id, card);
         }, 'blueprint-formula-case');
         card.setAttribute('aria-haspopup', 'dialog');
         card.append(exampleSentence(formula.sentence, example.values, element),
@@ -326,18 +337,24 @@ const narrativeV2Fields = (() => {
 
   function workExamples(work) {
     const { base, formulas, stages } = NARRATIVE_UPGRADE_FORMULAS;
-    function matching(ids) {
-      return ids.flatMap(id => {
-        const formula = formulas[id];
-        return formula.cases.filter(example => example.work === work).map(example => ({
-          name: formula.name, sentence: formula.sentence, values: example.values
-        }));
-      });
+    const byItem = new Map(Object.keys(base).map(item => [item, []]));
+    const byStage = new Map(Object.keys(stages).map(stage => [stage, []]));
+
+    function collect(id, defaultItem, stage) {
+      const { name, sentence } = formulas[id];
+      for (const example of restoredCases(id)) {
+        if (example.work !== work) continue;
+        const destination = example.item ?? defaultItem;
+        const target = destination ? byItem.get(destination) : byStage.get(stage);
+        target.push({ name, sentence, values: example.values, additional: !defaultItem });
+      }
     }
-    return {
-      items: new Map(Object.entries(base).map(([item, id]) => [item, matching([id])])),
-      stages: new Map(Object.entries(stages).map(([stage, ids]) => [stage, matching(ids)]))
-    };
+
+    for (const [item, id] of Object.entries(base)) collect(id, item);
+    for (const [stage, ids] of Object.entries(stages)) {
+      for (const id of ids) collect(id, null, stage);
+    }
+    return { items: byItem, stages: byStage };
   }
 
   function renderReferences(target, item, element) {

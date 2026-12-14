@@ -1665,14 +1665,22 @@
     const scroll = body.scrollTop;
     const grid = renderReaderShell(work, false, true);
     const { items, stages } = narrativeV2Fields.workExamples(work);
-    const supplement = Object.hasOwn(NARRATIVE_WORK_STORIES, work) ? NARRATIVE_WORK_STORIES[work] : {};
+    const { stories, statuses } = NARRATIVE_WORK_RESTORE;
+    const supplement = Object.hasOwn(stories, work) ? stories[work] : {};
+    const annotations = Object.hasOwn(statuses, work) ? statuses[work] : {};
+    const normalize = text => text.normalize('NFC').replace(/\s+/g, ' ').trim();
+    const shown = new Set(Object.values(supplement).map(normalize));
     let highlighted;
 
     function appendCases(target, cases, showNames = false) {
       for (const example of cases) {
         const text = element('p', undefined, 'blueprint-reader-text blueprint-work-reader-example');
-        if (showNames) text.append(element('span', example.name, 'blueprint-work-reader-formula'));
-        text.append(narrativeV2Fields.exampleSentence(example.sentence, example.values, element));
+        const sentence = narrativeV2Fields.exampleSentence(example.sentence, example.values, element);
+        const key = normalize(sentence.textContent);
+        if (shown.has(key)) continue;
+        shown.add(key);
+        if (showNames || example.additional) text.append(element('span', example.name, 'blueprint-work-reader-formula'));
+        text.append(sentence);
         target.append(text);
       }
     }
@@ -1686,9 +1694,13 @@
           card.dataset.item = item.id;
           card.append(element('strong', item.title));
           const note = Object.hasOwn(supplement, item.id) ? supplement[item.id] : '';
-          const cases = items.get(item.id);
-          if (note || !cases.length) card.append(element('p', note || '미등록', 'blueprint-reader-text'));
-          appendCases(card, cases);
+          const annotation = annotations[item.id];
+          if (note) {
+            card.append(element('p', note, 'blueprint-reader-text blueprint-work-reader-note'));
+          }
+          if (annotation) card.append(element('p', annotation.join(' · '), 'blueprint-reader-text'));
+          appendCases(card, items.get(item.id));
+          if (card.children.length === 1) card.append(element('p', '미등록', 'blueprint-reader-text'));
           if (item.id === itemId) {
             highlighted = card;
             card.classList.add('is-work-reader-highlighted');
@@ -1700,7 +1712,7 @@
           const card = element('section', undefined, 'blueprint-reader-item blueprint-reader-wide');
           card.append(element('strong', '단계 공통 사례'));
           appendCases(card, shared, true);
-          grid.append(card);
+          if (card.children.length > 1) grid.append(card);
         }
       }
     }
