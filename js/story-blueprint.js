@@ -884,12 +884,21 @@
     }
     const inputRow = itemTools ? element('div', undefined, 'blueprint-item-input-row') : input;
     const exampleButton = itemTools ? iconButton(item.title + ' 예시', 'sparkle', () => {
-      if (openExamples.has(item.id)) openExamples.delete(item.id);
-      else {
-        openExamples.add(item.id);
-        hints.querySelectorAll('.blueprint-reference-card[open]').forEach(card => { card.open = false; });
+      if (openExamples.has(item.id)) {
+        openExamples.delete(item.id);
+        refreshHints();
+        return;
       }
+      const top = exampleButton.getBoundingClientRect().top;
+      for (const previous of view.querySelectorAll('.blueprint-item-example[aria-expanded="true"]')) {
+        document.getElementById(previous.getAttribute('aria-controls')).hidden = true;
+        previous.setAttribute('aria-expanded', 'false');
+      }
+      openExamples.clear();
+      openExamples.add(item.id);
+      hints.querySelectorAll('.blueprint-reference-card[open]').forEach(card => { card.open = false; });
       refreshHints();
+      body.scrollTop += exampleButton.getBoundingClientRect().top - top;
     }, 'blueprint-item-example') : null;
     if (exampleButton) {
       exampleButton.setAttribute('aria-controls', hints.id);
@@ -1280,7 +1289,7 @@
   function measureFooter() {
     const height = footer.offsetHeight;
     const management = footer.querySelector('.blueprint-management');
-    if (management?.offsetHeight) footer.style.setProperty('--blueprint-management-height', management.offsetHeight + 'px');
+    if (management?.offsetHeight) screen.style.setProperty('--blueprint-management-height', management.offsetHeight + 'px');
     // Keep the last visible height while the keyboard hides the footer. CSS
     // restores that reserve in the same layout that brings back the footer.
     if (height) screen.style.setProperty('--blueprint-footer-height', height + 'px');
@@ -2173,7 +2182,7 @@
     if (event.cancelable) event.preventDefault();
     gesture.distance = dy;
     const offset = Math.max(0, Math.min(gesture.travel, gesture.start + dy));
-    footer.style.setProperty('--blueprint-footer-offset', offset + 'px');
+    screen.style.setProperty('--blueprint-footer-offset', offset + 'px');
     return true;
   }
 
@@ -2187,7 +2196,7 @@
     // Commit the pointer position before CSS animates the remaining travel.
     footer.getBoundingClientRect();
     footer.classList.remove('is-dragging');
-    footer.style.removeProperty('--blueprint-footer-offset');
+    screen.style.removeProperty('--blueprint-footer-offset');
     setFooterOpen(commit ? distance < 0 : footerOpen);
   }
 

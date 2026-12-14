@@ -130,8 +130,15 @@ body:has(#screen-story-blueprint.active.uses-keyboard-navigation) #app-dialog-ac
   border-radius: 9px;
   font-size: .77rem;
   line-height: 1.45;
+  text-align: center;
   animation: blueprint-toast-in .16s ease-out;
   transition: opacity .7s ease;
+}
+#screen-story-blueprint .blueprint-toast:not(.is-error) {
+  color: #fff28a;
+  border-color: #91e9cb;
+  background: radial-gradient(ellipse at center, #123e3a 30%, #225b50 69%, #80ceb3 100%);
+  box-shadow: inset 0 0 7px #a8eed7aa, 0 2px 8px #214e4960;
 }
 #screen-story-blueprint .blueprint-toast.is-error {
   background: #552a2d;
@@ -955,6 +962,8 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
 #screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) #blueprint-notice {
   position: absolute;
   inset: auto 12px calc(5px + var(--blueprint-footer-space));
+  translate: 0 var(--blueprint-footer-position, 0px);
+  transition: opacity .7s ease, translate .2s ease-out;
   z-index: 5;
   border-radius: 6px;
   pointer-events: none;
@@ -1545,15 +1554,25 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
 }
 
 #screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) #blueprint-footer {
-  --blueprint-footer-rest: 0px;
-  transform: translateY(var(--blueprint-footer-offset, var(--blueprint-footer-rest)));
+  transform: translateY(var(--blueprint-footer-position, 0px));
   transition: transform .2s ease-out;
 }
-#screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) #blueprint-footer.is-folded {
+#screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) {
+  --blueprint-footer-rest: 0px;
+  --blueprint-footer-position: var(--blueprint-footer-offset, var(--blueprint-footer-rest));
+}
+#screen-story-blueprint:has(> #blueprint-footer.is-folded) {
   --blueprint-footer-rest: calc(var(--blueprint-management-height, 0px) + 5px - var(--blueprint-safe-bottom));
 }
-#screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) #blueprint-footer.is-dragging {
-  transition: none;
+#screen-story-blueprint.has-keyboard { --blueprint-footer-position: 0px; }
+#screen-story-blueprint:has(> #blueprint-footer.is-dragging) #blueprint-footer { transition: none; }
+#screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]):has(> #blueprint-footer.is-dragging) #blueprint-notice {
+  transition: opacity .7s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  #screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) :is(#blueprint-footer, #blueprint-notice) {
+    transition: none;
+  }
 }
 #blueprint-footer :is(.blueprint-step-strip, .blueprint-steps-nav, .blueprint-management) { touch-action: pan-x; }
 #blueprint-footer .blueprint-management { transition: visibility 0s; }
