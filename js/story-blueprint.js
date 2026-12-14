@@ -50,6 +50,7 @@
   const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
   const transferDateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'medium' });
   let draft, activeStep, mode, expanded, oneColumn, needsWork, editorFrom;
+  let syncExpandedStep;
   let page = 'menu';
   let researchStage;
   let researchInstance;
@@ -273,6 +274,7 @@
 
   function go(next, { keepPosition = false, keepNotice = false, focusBack = true } = {}) {
     const previousScroll = body.scrollTop;
+    syncExpandedStep = undefined;
     cancelSwipe();
     finishFooterDrag(true);
     view.getAnimations().forEach(animation => animation.cancel());
@@ -609,6 +611,8 @@
       body.scrollTop += Math.min(item.bottom - bottom + 8, item.top - top - 8);
     }
   }
+
+  body.addEventListener('scroll', () => syncExpandedStep?.(), { passive: true });
 
   function selectStep(index, { itemId, focusId } = {}) {
     if (index < 0 || index >= steps().length) return;
@@ -1047,7 +1051,7 @@
       return control;
     });
     let selected;
-    entries.forEach((step, index) => {
+    const controls = entries.map((step, index) => {
       const control = button(step.title, () => choose(index, { focusId: control.id }));
       control.dataset.sound = CATEGORY_SELECT_SOUND;
       control.id = 'blueprint-nav-' + step.id;
@@ -1057,6 +1061,7 @@
         selected = control;
       }
       nav.append(control);
+      return control;
     });
     function syncArrows() {
       arrows[0].disabled = nav.scrollLeft <= 1;
@@ -1064,11 +1069,20 @@
     }
     nav.addEventListener('scroll', syncArrows, { passive: true });
     shell.append(arrows[0], nav, arrows[1]);
+    function revealSelected() {
+      nav.scrollLeft = selected.offsetLeft - (nav.clientWidth - selected.offsetWidth) / 2;
+      syncArrows();
+    }
     return {
-      shell,
-      revealSelected() {
-        nav.scrollLeft = selected.offsetLeft - (nav.clientWidth - selected.offsetWidth) / 2;
-        syncArrows();
+      shell, revealSelected,
+      setCurrent(index) {
+        selected.removeAttribute('aria-current');
+        selected.removeAttribute('data-phase-accent');
+        selected.style.removeProperty('--phase-color');
+        selected = controls[index];
+        selected.setAttribute('aria-current', 'step');
+        applyPhaseAccent(selected, entries[index]);
+        revealSelected();
       }
     };
   }
@@ -1393,6 +1407,7 @@
     });
     read.setAttribute('aria-haspopup', 'dialog');
     const expand = iconButton(expanded ? '단계 접기' : '전체 펼치기', expanded ? 'collapse' : 'expand', () => {
+      syncExpandedStep?.();
       expanded = !expanded;
       go('editor', { focusBack: false });
       document.getElementById('blueprint-expand').focus({ preventScroll: true });
@@ -1410,7 +1425,26 @@
       ? iconButton('현재 설계도 보관함에 저장', 'bookmark', saveToArchive)
       : examplesToggle(openExamples, step.id, expanded);
     action.disabled = !hasItemTools() && !expanded && !step.items;
-    mountEditorFooter(back, expand, read, saveMenu, action, renderStepNavigation());
+    const navigation = renderStepNavigation();
+    mountEditorFooter(back, expand, read, saveMenu, action, navigation);
+    if (expanded && draft.type === upgradeType) {
+      const sections = [...view.querySelectorAll('.blueprint-step')];
+      syncExpandedStep = () => {
+        const { top, bottom } = writingBounds();
+        const edge = sections[activeStep].getBoundingClientRect();
+        const margin = (bottom - top) * .2;
+        // Switch once the current stage has receded to the outer fifth of the viewport.
+        const cutoff = edge.bottom <= top + margin ? top + margin
+          : edge.top > bottom - margin ? bottom - margin : null;
+        if (cutoff === null) return;
+        const index = sections.findLastIndex(section => section.getBoundingClientRect().top <= cutoff);
+        if (index < 0 || index === activeStep) return;
+        activeStep = index;
+        navigation.setCurrent(index);
+        status.querySelectorAll('.blueprint-page-inputs [data-stage]').forEach(label =>
+          label.classList.toggle('is-current-stage', label.dataset.stage === steps()[index].id));
+      };
+    }
   }
 
   function examplesToggle(state, activeId, showAll, reveal = false) {
