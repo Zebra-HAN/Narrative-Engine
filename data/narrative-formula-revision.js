@@ -835,7 +835,7 @@ const NARRATIVE_UPGRADE_FORMULAS = {
           "work": "안경소녀의 운명",
           "genre": "일상·관계",
           "values": [
-            "갸루들과 엮이는 것이 불편하기",
+            "날라리들과 엮이는 것이 불편하기",
             "거리를 두려는 태도로"
           ]
         },

@@ -150,6 +150,9 @@ def polish(record_id, sentence, hints, cases):
     updated = lambda values: [replacements.get(value, value) for value in values]
     hints = updated(hints)
     cases = [{**case, 'values': updated(case['values'])} for case in cases]
+    for case in cases:
+        if case['work'] == '안경소녀의 운명':
+            case['values'] = [value.replace('갸루', '날라리') for value in case['values']]
     assert len(hints) == sentence.count('___') and all(len(case['values']) == len(hints) for case in cases)
     return sentence, hints, cases
 

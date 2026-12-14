@@ -468,6 +468,8 @@ body:has(#screen-story-blueprint.active.uses-keyboard-navigation) #app-dialog-ac
 .blueprint-item-heading h4 { grid-area: title; }
 .blueprint-item-number {
   font-size: .84em;
+  font-weight: 400;
+  color: inherit;
   opacity: .5;
 }
 .blueprint-item-heading .blueprint-question { grid-area: question; font-size: .74rem; }
@@ -1692,7 +1694,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   min-height: 24px;
   padding-block: 0;
   margin-block: 1px;
-  font-size: 16px;
+  font-size: inherit;
   line-height: 1.25;
 }
 #screen-story-blueprint .blueprint-v2-formula :is(.blueprint-v2-picker, .narrative-formula-blank) {

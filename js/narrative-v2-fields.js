@@ -8,6 +8,7 @@ const narrativeV2Fields = (() => {
     D: '추가 창작 유도 질문', F: '작품 사례', G: '관련 창작 원리'
   };
   let research;
+  const formulaTextMetrics = document.createElement('canvas').getContext('2d');
 
   async function load() {
     research ??= await loadNarrativeResearch();
@@ -156,8 +157,13 @@ const narrativeV2Fields = (() => {
         }
         blank.setAttribute('aria-label', item.title + ' 공식 빈칸 ' + (index + 1));
         function size() {
-          const chars = Array.from(blank.value || blank.placeholder).reduce((length, char) => length + (char.charCodeAt(0) > 127 ? 1.7 : 1), 0);
-          blank.style.setProperty('--blank-size', Math.min(48, Math.max(8, Math.ceil(chars + 3))) + 'ch');
+          if (!blank.isConnected) return;
+          const style = getComputedStyle(blank);
+          formulaTextMetrics.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          const textWidth = formulaTextMetrics.measureText(blank.value || blank.placeholder || '가나다').width;
+          const horizontalInsets = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+            + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+          blank.style.setProperty('--blank-size', Math.ceil(textWidth + horizontalInsets + 2) + 'px');
         }
         blank.addEventListener('input', () => {
           const values = slot().answers[formula.id] ??= Array(parts.length - 1).fill('');
@@ -166,8 +172,9 @@ const narrativeV2Fields = (() => {
           drawSavedPicker(visibleChoices[index], formula.id);
           save();
         });
-        size();
         sentence.append(blank, text);
+        requestAnimationFrame(size);
+        if (document.fonts.status === 'loading') document.fonts.ready.then(size);
       });
     }
 
