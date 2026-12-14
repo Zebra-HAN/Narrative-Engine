@@ -1,7 +1,7 @@
-const SHELL_CACHE = 'narrative-shell-v26.1214.1712';
+const SHELL_CACHE = 'narrative-shell-v26.1214.1723';
 const IMAGE_CACHE = 'narrative-images-v3';
 const SHELL = [
-  "./data/narrative-work-stories.js",
+  "./data/narrative-work-stories.js?v=v26.1214.1723",
   './images/core/blueprint/genres/adventure.webp',
   './images/core/blueprint/genres/all.svg',
   './images/core/blueprint/genres/conflict.webp',
@@ -9,13 +9,13 @@ const SHELL = [
   './images/core/blueprint/genres/horror.webp',
   './images/core/blueprint/genres/mystery.webp',
   './images/core/blueprint/genres/relationship.webp',
-  './data/narrative-formula-revision.js', './data/story-blueprint-v2.js', './js/narrative-v2-fields.js', './docs/narrative-research/18-stage-blueprint-v2.md', './js/narrative-curve.js', './js/narrative-workbench.js', './docs/narrative-research/18-stage-blueprint-v1.md', './data/narrative-research.js', './js/narrative-research.js', './docs/narrative-research/01-creative-data.md', './docs/narrative-research/03-research-handoff.md', './css/story-blueprint.css', './data/story-blueprint.js', './data/story-blueprint-ultra.js', './data/story-blueprint-principles.js', './js/story-blueprint.js', './images/core/sub-nav/list_close.webp', './images/core/sub-nav/list_open.webp', './data/character.js', './data/narrative-types.js', './data/narrative.js', './data/world.js', './data/compass.js', './images/core/mine/mining_bg-1.jpg', './css/idea-mine-mining.css', './data/idea-mine-appearance.js', './css/idea-mine.css', './data/idea-mine-materials.js', './js/idea-mine.js', './js/idea-mine-core.js', './', './index.html', './css/style.css', './css/creator-notebook.css', './css/layout-3.css',
+  './data/narrative-formula-revision.js?v=v26.1214.1723', './data/story-blueprint-v2.js?v=v26.1214.1723', './js/narrative-v2-fields.js?v=v26.1214.1723', './docs/narrative-research/18-stage-blueprint-v2.md', './js/narrative-curve.js', './js/narrative-workbench.js', './docs/narrative-research/18-stage-blueprint-v1.md', './data/narrative-research.js', './js/narrative-research.js', './docs/narrative-research/01-creative-data.md', './docs/narrative-research/03-research-handoff.md', './css/story-blueprint.css', './data/story-blueprint.js', './data/story-blueprint-ultra.js', './data/story-blueprint-principles.js', './js/story-blueprint.js?v=v26.1214.1723', './images/core/sub-nav/list_close.webp', './images/core/sub-nav/list_open.webp', './data/character.js', './data/narrative-types.js', './data/narrative.js', './data/world.js', './data/compass.js', './images/core/mine/mining_bg-1.jpg', './css/idea-mine-mining.css', './data/idea-mine-appearance.js', './css/idea-mine.css', './data/idea-mine-materials.js', './js/idea-mine.js', './js/idea-mine-core.js', './', './index.html', './css/style.css', './css/creator-notebook.css', './css/layout-3.css',
   './css/fantasy-bottom-ui.css', './css/fantasy-top-panel.css', './css/deep-blue-gold-theme.css', './js/app.js', './js/vendor/html2canvas.min.js', './images/core/buttons/check.webp',
   './images/core/buttons/cancel.webp', './images/core/buttons/lock.webp', './images/core/sub-nav/title_divider.webp', './images/core/sub-nav/list_page_new2.webp'];
 
 self.addEventListener('install', event => {
   event.waitUntil(Promise.all([
-    caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL)),
+    caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL.map(path => new Request(path, { cache: 'reload' })))),
     caches.open(IMAGE_CACHE).then(cache => cache.addAll([
       './images/core/home/group_world-1.jpg',
       './images/core/home/group_character-1.jpg'
@@ -50,7 +50,8 @@ self.addEventListener('fetch', event => {
   }
 
   // 앱 코드는 네트워크 우선으로 갱신하되 오프라인/재방문 실패 때 셸을 사용한다.
-  event.respondWith(fetch(request).then(response => {
+  const revalidate = request.mode === 'navigate' || request.destination === 'script';
+  event.respondWith(fetch(request, revalidate ? { cache: 'no-cache' } : {}).then(response => {
     if (response.ok && ['document', 'script', 'style'].includes(request.destination)) {
       caches.open(SHELL_CACHE).then(cache => cache.put(request, response.clone()));
     }
