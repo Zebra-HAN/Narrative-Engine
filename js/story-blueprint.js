@@ -1662,6 +1662,10 @@
   }
 
   function openWorkReader(work, itemId, opener) {
+    if (typeof NARRATIVE_WORK_RESTORE === 'undefined') {
+      tell('작품 본문을 불러오지 못했습니다. 앱을 다시 열어 최신 버전을 확인해 주세요.', true);
+      return;
+    }
     const scroll = body.scrollTop;
     const grid = renderReaderShell(work, false, true);
     const { items, stages } = narrativeV2Fields.workExamples(work);
@@ -1700,7 +1704,7 @@
           }
           if (annotation) card.append(element('p', annotation.join(' · '), 'blueprint-reader-text'));
           appendCases(card, items.get(item.id));
-          if (card.children.length === 1) card.append(element('p', '미등록', 'blueprint-reader-text'));
+          if (card.children.length === 1) card.append(element('p', '원본 내용 없음', 'blueprint-reader-text'));
           if (item.id === itemId) {
             highlighted = card;
             card.classList.add('is-work-reader-highlighted');

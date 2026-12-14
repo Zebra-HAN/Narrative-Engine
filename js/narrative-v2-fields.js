@@ -14,8 +14,9 @@ const narrativeV2Fields = (() => {
   }
 
   function restoredCases(id) {
-    const { formulaCases, existingPlacements } = NARRATIVE_WORK_RESTORE;
     const original = NARRATIVE_UPGRADE_FORMULAS.formulas[id].cases;
+    if (typeof NARRATIVE_WORK_RESTORE === 'undefined') return original;
+    const { formulaCases, existingPlacements } = NARRATIVE_WORK_RESTORE;
     const placements = existingPlacements[id];
     return [
       ...original.map(example => placements?.[example.work]
