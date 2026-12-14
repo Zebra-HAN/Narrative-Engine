@@ -946,8 +946,9 @@
 .detail-content { padding-bottom: 8px; scrollbar-width: none; }
 .detail-content::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
-/* Reading surface for card descriptions. */
-.detail-sheet #detail-desc:is(.card-desc-selectable, .detail-static-desc):not([aria-disabled="true"]) {
+/* Luminous blue reading plate for card descriptions and selected narrative entries. */
+.detail-sheet #detail-desc:is(.card-desc-selectable, .detail-static-desc):not([aria-disabled="true"]),
+#screen-story-blueprint #blueprint-reader-dialog .blueprint-reader-item.is-work-reader-highlighted {
   color: #f4f1e6;
   border-color: #a2def0;
   background:

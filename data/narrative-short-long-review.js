@@ -232,8 +232,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "___ 싶지만 ___.",
         "hints": [
-          "무엇을 하고",
-          "무엇이 걸림돌이 된다"
+          "무언가를 하고",
+          "뭔가가 걸림돌이 된다"
         ],
         "cases": [
           {
@@ -640,7 +640,7 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "sentence": "___ ___ 갈등을 낳는다.",
         "hints": [
           "어떤 바람이나 행동이",
-          "무엇과 부딪히거나 맞물려"
+          "다른 사람의 뜻이나 현실의 벽과 부딪혀"
         ],
         "cases": [
           {
@@ -842,8 +842,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "___ 위해 ___.",
         "hints": [
-          "무엇을 지키기, 증명하기, 되찾기",
-          "어떤 행동을 한다"
+          "무언가를 지키거나 증명하거나 되찾기",
+          "구체적인 행동에 나선다"
         ],
         "cases": [
           {
@@ -1269,7 +1269,7 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "그 사건을 계기로 ___ 생긴다.",
         "hints": [
-          "새로운 목표나 과제가"
+          "새 목표나 당장 해결할 일이"
         ],
         "cases": [
           {
@@ -1456,7 +1456,7 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "sentence": "___ 때문에 ___.",
         "hints": [
           "어떤 감정이나 사정",
-          "어떤 반응을 보인다"
+          "어떤 말이나 행동으로 반응한다"
         ],
         "cases": [
           {
@@ -1648,7 +1648,7 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "sentence": "___ ___ 결심한다.",
         "hints": [
           "어떤 일을 겪고",
-          "무엇을 하기로"
+          "무언가를 하기로"
         ],
         "cases": [
           {
@@ -1868,8 +1868,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "___ ___.",
         "hints": [
-          "무엇을 하려는데",
-          "무엇이 앞길을 막는다"
+          "무언가를 하려는데",
+          "누군가 막아서거나 문제가 생긴다"
         ],
         "cases": [
           {
@@ -2071,8 +2071,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "그 결과 ___ ___.",
         "hints": [
-          "어떤 변화가 생겨",
-          "어떤 어려움이나 위험이 생긴다"
+          "상황이 달라져",
+          "길이 막히거나 무언가를 잃을 위기에 놓인다"
         ],
         "cases": [
           {
@@ -2274,7 +2274,7 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "___에서 ___ 찾는다.",
         "hints": [
-          "어떤 단서",
+          "눈여겨본 말이나 행동, 물건",
           "문제를 풀 실마리를"
         ],
         "cases": [
@@ -2655,7 +2655,7 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "sentence": "___ 결과, ___.",
         "hints": [
           "어떤 방법을 시도해 본",
-          "어떤 일이 벌어진다"
+          "기대했던 일이나 뜻밖의 일이 벌어진다"
         ],
         "cases": [
           {
@@ -3060,8 +3060,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "___ 활용해 ___.",
         "hints": [
-          "어떤 경험이나 정보, 관계를",
-          "무엇을 해낸다"
+          "앞서 쌓은 경험이나 얻은 정보, 인연을",
+          "무언가를 해낸다"
         ],
         "cases": [
           {
@@ -3272,7 +3272,7 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "그 결과 ___.",
         "hints": [
-          "무엇을 해내거나 목표에 한 걸음 가까워진다"
+          "무언가를 해내거나 목표에 한 걸음 가까워진다"
         ],
         "cases": [
           {
@@ -3464,8 +3464,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "___ ___ 충돌한다.",
         "hints": [
-          "어떤 바람과",
-          "어떤 마음이나 현실이"
+          "지금까지 품어 온 바람과",
+          "이제 외면할 수 없는 마음이나 현실이"
         ],
         "cases": [
           {
@@ -3681,7 +3681,7 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "그 갈등 앞에서 ___.",
         "hints": [
-          "어떻게 받아들이거나 행동한다"
+          "맞서거나 피하거나 다른 길을 찾는다"
         ],
         "cases": [
           {
@@ -4065,7 +4065,7 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "그로 인해 ___.",
         "hints": [
-          "어떤 선택을 두고 갈등한다"
+          "무엇을 택하면 무엇을 잃을지 고민한다"
         ],
         "cases": [
           {
@@ -4263,8 +4263,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "___ ___ 맞닥뜨린다.",
         "hints": [
-          "어떤 일이 벌어지면서",
-          "어떤 시험에"
+          "어떤 사실이 밝혀지거나 사건이 터지면서",
+          "믿음이나 결심을 시험하는 상황에"
         ],
         "cases": [
           {
@@ -4468,8 +4468,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "그 일로 ___ 이제 ___.",
         "hints": [
-          "전에는 무엇을 뜻하던 것이",
-          "어떤 의미로 다가온다"
+          "전에 겪은 일이나 익숙한 대상이",
+          "새로운 의미로 다가온다"
         ],
         "cases": [
           {
@@ -5072,8 +5072,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "앞서 ___ ___.",
         "hints": [
-          "심어 둔 단서나 조건이",
-          "어떤 순간에 작용한다"
+          "나온 말이나 행동, 물건이",
+          "어떤 순간에 어떤 역할을 한다"
         ],
         "cases": [
           {
@@ -5276,8 +5276,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "그 결과 ___ ___.",
         "hints": [
-          "어떤 처지나 예상이",
-          "어떻게 뒤집힌다"
+          "누군가의 처지나 예상이",
+          "뜻밖의 방향으로 뒤집힌다"
         ],
         "cases": [
           {
@@ -5479,7 +5479,7 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "___ ___.",
         "hints": [
-          "무엇을 얻었지만",
+          "무언가를 얻었지만",
           "어떤 대가나 새 위험이 따른다"
         ],
         "cases": [
@@ -5692,7 +5692,7 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "아직 ___ 남아 있다.",
         "hints": [
-          "어떤 문제가"
+          "풀리지 않은 일이나 새로 생긴 문제가"
         ],
         "cases": [
           {
@@ -5877,7 +5877,7 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "과거와 마주하며 ___.",
         "hints": [
-          "어떤 판단을 다시 보거나 무엇을 받아들이거나 내려놓는다"
+          "무언가를 받아들이거나 어떤 믿음을 내려놓는다"
         ],
         "cases": [
           {
@@ -6078,8 +6078,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "이전에는 ___ 이제는 ___.",
         "hints": [
-          "어떻게 행동했지만",
-          "무엇을 다르게 선택한다"
+          "어떤 행동을 했지만",
+          "그때와 다른 선택을 한다"
         ],
         "cases": [
           {
@@ -6481,8 +6481,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "___ 마침내 ___.",
         "hints": [
-          "누가 어떤 선택을 하면서",
-          "핵심 갈등이 어떻게 끝난다"
+          "누군가가 결단을 내리면서",
+          "핵심 갈등이 끝을 맺는다"
         ],
         "cases": [
           {
@@ -6698,8 +6698,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "앞서 ___ 결국 ___.",
         "hints": [
-          "누가 한 일이",
-          "어떤 결과로 돌아온다"
+          "누군가의 행동이나 약속이",
+          "당사자나 주변 사람의 삶에 변화를 가져온다"
         ],
         "cases": [
           {
@@ -6901,7 +6901,7 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "___ ___ 암시한다.",
         "hints": [
-          "어떤 작은 단서가",
+          "어떤 말이나 행동, 물건이",
           "앞으로 일어날 변화나 남은 가능성을"
         ],
         "cases": [
@@ -7108,8 +7108,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "사건 이후 ___ ___.",
         "hints": [
-          "어떤 인물이나 대상이",
-          "어떻게 달라지거나 그대로 남는다"
+          "한 인물의 일상이나 주변 세상이",
+          "달라지거나 그대로 남는다"
         ],
         "cases": [
           {
@@ -7311,8 +7311,8 @@ const NARRATIVE_SHORT_LONG_REVIEW = {
         "name": "기본 공식",
         "sentence": "___ 보여 주며 ___.",
         "hints": [
-          "마지막에 무엇을",
-          "어떤 여운을 남긴다"
+          "마지막에 남길 표정이나 행동, 풍경을",
+          "어떤 감정이나 물음을 남긴다"
         ],
         "cases": [
           {

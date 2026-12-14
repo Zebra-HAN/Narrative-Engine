@@ -1811,6 +1811,10 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
 }
 
 #screen-story-blueprint .narrative-formula-hint::placeholder { color: #596f87; opacity: .72; }
+.narrative-inline-formula.has-responsive-hints { container-type: inline-size; }
+#screen-story-blueprint .has-responsive-hints .narrative-formula-hint::placeholder {
+  font-size: min(1em, calc((100cqi - var(--hint-insets)) * var(--hint-scale)));
+}
 #screen-story-blueprint .narrative-formula-hint:focus::placeholder { opacity: 0; }
 .blueprint-formula-usage {
   display: grid;
@@ -1990,12 +1994,6 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   font-weight: 700;
   margin-block-end: .15rem;
 }
-#screen-story-blueprint #blueprint-reader-dialog .is-work-reader-highlighted {
-  border-color: #c9a55e;
-  background: #f4ead5;
-}
-#blueprint-reader-dialog .is-work-reader-highlighted > strong { color: #553d1d; }
-
 .blueprint-case-interpretation {
   display: block;
   margin-top: .35em;

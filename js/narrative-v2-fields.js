@@ -169,6 +169,8 @@ const narrativeV2Fields = (() => {
       next.disabled = index === visibleChoices.length - 1;
       drawSavedPicker(visibleChoices[index], formula.id);
       const parts = formula.sentence.split(/_{3,}/);
+      const revisedBase = formula.id === 'base-revised';
+      sentence.classList.toggle('has-responsive-hints', revisedBase);
       sentence.replaceChildren(parts[0]);
       parts.slice(1).forEach((text, index) => {
         const blank = element('input', undefined, 'narrative-formula-blank');
@@ -187,6 +189,10 @@ const narrativeV2Fields = (() => {
           const horizontalInsets = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
             + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
           blank.style.setProperty('--blank-size', Math.ceil(textWidth + horizontalInsets + 2) + 'px');
+          if (revisedBase && !blank.value && textWidth) {
+            blank.style.setProperty('--hint-scale', parseFloat(style.fontSize) / textWidth);
+            blank.style.setProperty('--hint-insets', (horizontalInsets + 7) + 'px');
+          }
         }
         blank.addEventListener('input', () => {
           const record = slot();
