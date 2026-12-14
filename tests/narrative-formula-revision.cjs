@@ -75,8 +75,8 @@ const { chromium } = require('playwright');
       const filters = usage.getByRole('group', { name: '작품 대표 분류' });
       assert.deepEqual(await filters.getByRole('button').allTextContents(),
         ['전체', '모험·도전', '대결·위기', '관계·감정', '일상·소동', '추리·미스터리', '공포·긴장']);
-      assert(await button('추리·미스터리', usage).isDisabled());
-      assert(await button('공포·긴장', usage).isDisabled());
+      assert(await button('추리·미스터리', usage).isEnabled());
+      assert(await button('공포·긴장', usage).isEnabled());
       const formulaView = button('공식별', usage);
       const workView = button('작품별', usage);
       const sentences = usage.locator('.blueprint-formula-case .blueprint-formula-sentence');

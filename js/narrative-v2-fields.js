@@ -219,12 +219,12 @@ const narrativeV2Fields = (() => {
 
   const caseCategories = [
     ['전체', 'all.svg'],
-    ['모험·도전', 'adventure.webp', '드래곤 길들이기', '원피스 초기 단편', '샌드랜드'],
-    ['대결·위기', 'conflict.webp', '캐스트 어웨이', '쇼생크 탈출'],
-    ['관계·감정', 'relationship.webp', '스케일 아웃', '몬스터 주식회사'],
-    ['일상·소동', 'everyday.webp', '안경소녀의 운명'],
-    ['추리·미스터리', 'mystery.webp'],
-    ['공포·긴장', 'horror.webp']
+    ['모험·도전', 'adventure.webp', '드래곤 길들이기', '원피스 초기 단편', '샌드랜드', '나루토 1화'],
+    ['대결·위기', 'conflict.webp', '캐스트 어웨이', '쇼생크 탈출', '다크 나이트'],
+    ['관계·감정', 'relationship.webp', '스케일 아웃', '몬스터 주식회사', '엘리멘탈'],
+    ['일상·소동', 'everyday.webp', '안경소녀의 운명', '나 홀로 집에', '스파이 패밀리 12화'],
+    ['추리·미스터리', 'mystery.webp', '데스노트 a키라', '데스노트 연재 전 단편', '인비저블 게스트'],
+    ['공포·긴장', 'horror.webp', '미노타우로스의 접시', '식스 센스', '정년퇴식', '이웃사람']
   ];
   const caseViewKey = 'narrative-blueprint-case-view';
   let lastCaseView = 'formula';
