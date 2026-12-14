@@ -26,13 +26,34 @@ const narrativeV2Fields = (() => {
     ];
   }
 
+  const review = NARRATIVE_SHORT_LONG_REVIEW;
+  const reviewedWorks = new Map(Object.entries(review.items).map(([id, item]) => [
+    id, new Map([item.base, ...item.additional].flatMap(formula =>
+      formula.cases.map(example => [example.work, { formula, example }])))
+  ]));
+  const normalizeCase = text => text.normalize('NFC').replace(/\s+/g, ' ').trim();
+
+  function replacedCase(formula, example, itemId) {
+    const revision = reviewedWorks.get(itemId)?.get(example.work);
+    if (!revision) return false;
+    if (formula.id === 'base' || [revision.formula.name, revision.example.priorFormula].includes(formula.name)) return true;
+    let index = 0;
+    const previousText = normalizeCase(formula.sentence.replace(/_{3,}/g, () => example.values[index++]));
+    return revision.example.previous?.some(text => normalizeCase(text) === previousText) ?? false;
+  }
+
   function options(item, type) {
     if (type === 'narrative-v3') {
       const { base, stages, formulas } = NARRATIVE_UPGRADE_FORMULAS;
-      return [
-        { ...formulas[base[item.id]], id: 'base', name: '기본 공식', cases: restoredCases(base[item.id]) },
-        ...stages[item.stageNumber].map(id => ({ ...formulas[id], id, cases: restoredCases(id) }))
-      ];
+      const revised = review.items[item.id];
+      const legacy = { ...formulas[base[item.id]], id: 'base', name: '기존 기본 공식' };
+      legacy.cases = restoredCases(base[item.id]).filter(example => !replacedCase(legacy, example, item.id));
+      const variants = stages[item.stageNumber].map(id => {
+        const formula = { ...formulas[id], id };
+        formula.cases = restoredCases(id).filter(example => !replacedCase(formula, example, example.item ?? item.id));
+        return formula;
+      });
+      return [revised.base, legacy, ...variants, ...revised.additional];
     }
     const group = groups.find(group => group.number === item.stageNumber);
     return [
@@ -56,6 +77,7 @@ const narrativeV2Fields = (() => {
 
   function current(entry, item, choices = options(item, entry.type)) {
     const slot = entry.formulaEntries?.[item.id];
+    if (entry.type === 'narrative-v3' && slot?.active === 'base' && !hasAnswer(entry, item.id)) return choices[0];
     return choices.find(option => option.id === slot?.active) ?? choices[0];
   }
 
@@ -77,7 +99,7 @@ const narrativeV2Fields = (() => {
   function valid(value, type) {
     const record = value => value && Object.getPrototypeOf(value) === Object.prototype;
     const key = id => typeof id === 'string' && (type === 'narrative-v3'
-      ? /^(base|S\d{2}-[FN]\d{2}[AB]?)$/.test(id)
+      ? /^(base(?:-revised)?|review-[a-f0-9]{16}|S\d{2}-[FN]\d{2}[AB]?)$/.test(id)
       : /^(base|(?:v2|db)-\d+)$/.test(id));
     return record(value) && Object.entries(value).every(([id, slot]) => {
       const item = items.get(id);
@@ -95,7 +117,8 @@ const narrativeV2Fields = (() => {
 
   function renderFormula(work, item, { element, button, icon, save }) {
     const upgraded = work().type === 'narrative-v3';
-    const choices = options(item, work().type);
+    const choices = options(item, work().type).filter(formula =>
+      !upgraded || formula.id !== 'base' || work().formulaEntries?.[item.id]?.answers.base?.some(value => value.trim()));
     const panel = element('div', undefined, 'blueprint-v2-formula');
     const picker = element('select', undefined, 'blueprint-v2-picker');
     picker.setAttribute('aria-label', item.title + ' 공식 선택');
@@ -134,7 +157,7 @@ const narrativeV2Fields = (() => {
     function slot() {
       const entry = work();
       entry.formulaEntries ??= {};
-      return entry.formulaEntries[item.id] ??= { active: 'base', answers: {} };
+      return entry.formulaEntries[item.id] ??= { active: choices[0].id, answers: {} };
     }
 
     function draw() {
@@ -166,7 +189,9 @@ const narrativeV2Fields = (() => {
           blank.style.setProperty('--blank-size', Math.ceil(textWidth + horizontalInsets + 2) + 'px');
         }
         blank.addEventListener('input', () => {
-          const values = slot().answers[formula.id] ??= Array(parts.length - 1).fill('');
+          const record = slot();
+          record.active = formula.id;
+          const values = record.answers[formula.id] ??= Array(parts.length - 1).fill('');
           values[index] = blank.value;
           size();
           drawSavedPicker(visibleChoices[index], formula.id);
@@ -260,7 +285,7 @@ const narrativeV2Fields = (() => {
       return [{ formula, example }];
     }));
     const buckets = caseCategories.map(([label, asset, ...works], index) => ({
-      label, asset, cases: index === 0 ? cases : cases.filter(({ example }) => works.includes(example.work))
+      label, asset, cases: index === 0 ? cases : cases.filter(({ example }) => example.genre === label || works.includes(example.work))
     }));
     let activeCategory = 0;
     let mode = lastCaseView;
@@ -317,6 +342,7 @@ const narrativeV2Fields = (() => {
         card.append(exampleSentence(formula.sentence, example.values, element),
           element('span', '— ' + (byWork ? formula.name : example.work),
             byWork ? 'blueprint-formula-case-formula' : 'blueprint-formula-case-work'));
+        if (example.note) card.append(element('span', '해석 안내 · ' + example.note, 'blueprint-case-interpretation'));
         groups.get(key).append(card);
       }
       examples.replaceChildren(...(groups.size ? groups.values() : [element('p', '공개된 활용 사례가 없습니다.')]));
@@ -344,25 +370,34 @@ const narrativeV2Fields = (() => {
   }
 
   function workExamples(work) {
-    const { base, formulas, stages } = NARRATIVE_UPGRADE_FORMULAS;
-    const byItem = new Map(Object.keys(base).map(item => [item, []]));
-    const byStage = new Map(Object.keys(stages).map(stage => [stage, []]));
+    const byItem = new Map();
+    const byStage = new Map();
+    const reviewedItems = new Set();
 
-    function collect(id, defaultItem, stage) {
-      const { name, sentence } = formulas[id];
-      for (const example of restoredCases(id)) {
-        if (example.work !== work) continue;
-        const destination = example.item ?? defaultItem;
-        const target = destination ? byItem.get(destination) : byStage.get(stage);
-        target.push({ name, sentence, values: example.values, additional: !defaultItem });
+    for (const group of groups) {
+      const shared = new Map();
+      for (const item of group.items) {
+        const entries = [];
+        byItem.set(item.id, entries);
+        const revision = reviewedWorks.get(item.id).get(work);
+        if (revision) reviewedItems.add(item.id);
+        for (const formula of options(item, 'narrative-v3')) {
+          for (const example of formula.cases) {
+            if (example.work !== work || (example.item && example.item !== item.id)) continue;
+            const entry = { ...example, name: formula.name, sentence: formula.sentence,
+              additional: !['base', 'base-revised'].includes(formula.id) };
+            // Older stage-wide examples have no confirmed item placement.
+            if (!example.item && /^S/.test(formula.id)) {
+              shared.set(JSON.stringify([formula.id, example.values]), entry);
+            } else {
+              entries.push(entry);
+            }
+          }
+        }
       }
+      byStage.set(group.number, [...shared.values()]);
     }
-
-    for (const [item, id] of Object.entries(base)) collect(id, item);
-    for (const [stage, ids] of Object.entries(stages)) {
-      for (const id of ids) collect(id, null, stage);
-    }
-    return { items: byItem, stages: byStage };
+    return { items: byItem, stages: byStage, reviewedItems };
   }
 
   function renderReferences(target, item, element) {
@@ -379,5 +414,5 @@ const narrativeV2Fields = (() => {
       target.append(enableBlueprintReferenceCard(details));
     }
   }
-  return { load, valid, hasAnswer, writtenText, renderFormula, renderReferences, renderUpgradeReferences, exampleSentence, workExamples };
+  return { review, load, valid, hasAnswer, writtenText, renderFormula, renderReferences, renderUpgradeReferences, exampleSentence, workExamples };
 })();

@@ -2,12 +2,24 @@
   'use strict';
 
   const upgradeType = 'narrative-v3';
+  const upgradePhases = NARRATIVE_BLUEPRINT_V2.phases.map(phase => {
+    if (!phase.groups) return phase;
+    const { titles, items } = narrativeV2Fields.review;
+    const groups = phase.groups.map(group => ({
+      ...group, title: titles[group.number],
+      items: group.items.map(item => {
+        const revised = items[item.id];
+        return { ...item, title: revised.title, question: revised.question, formula: revised.base.sentence };
+      })
+    }));
+    return { ...phase, groups, items: groups.flatMap(group => group.items) };
+  });
   const templates = {
     short: SHORT_STORY_BLUEPRINT,
     ultra: ULTRA_STORY_BLUEPRINT,
     'narrative-v2': NARRATIVE_BLUEPRINT_V2,
     [upgradeType]: {
-      ...NARRATIVE_BLUEPRINT_V2, id: upgradeType, title: '18단계 설계도 — 업그레이드 버전', version: '3.0'
+      ...NARRATIVE_BLUEPRINT_V2, id: upgradeType, title: '18단계 설계도 — 업그레이드 버전', version: '3.0', phases: upgradePhases
     }
   };
   const isLongBlueprint = type => type === 'narrative-v2' || type === upgradeType;
@@ -1674,28 +1686,31 @@
     }
     const scroll = body.scrollTop;
     const grid = renderReaderShell(work, false, true);
-    const { items, stages } = narrativeV2Fields.workExamples(work);
+    const { items, stages, reviewedItems } = narrativeV2Fields.workExamples(work);
     const { stories, statuses } = NARRATIVE_WORK_RESTORE;
     const supplement = Object.hasOwn(stories, work) ? stories[work] : {};
     const annotations = Object.hasOwn(statuses, work) ? statuses[work] : {};
     const normalize = text => text.normalize('NFC').replace(/\s+/g, ' ').trim();
-    const shown = new Set(Object.values(supplement).map(normalize));
+    const shown = new Set();
     let highlighted;
 
-    function appendCases(target, cases, showNames = false) {
+    function appendCases(target, cases, showNames = false, existingNote = '') {
+      const entries = new Set(existingNote ? [normalize(existingNote)] : []);
       for (const example of cases) {
         const text = element('p', undefined, 'blueprint-reader-text blueprint-work-reader-example');
         const sentence = narrativeV2Fields.exampleSentence(example.sentence, example.values, element);
         const key = normalize(sentence.textContent);
-        if (shown.has(key)) continue;
+        if (entries.has(key) || (showNames && shown.has(key))) continue;
+        entries.add(key);
         shown.add(key);
         if (showNames || example.additional) text.append(element('span', example.name, 'blueprint-work-reader-formula'));
         text.append(sentence);
+        if (example.note) text.append(element('span', '해석 안내 · ' + example.note, 'blueprint-case-interpretation'));
         target.append(text);
       }
     }
 
-    for (const phase of NARRATIVE_BLUEPRINT_V2.phases.filter(phase => phase.groups)) {
+    for (const phase of upgradePhases.filter(phase => phase.groups)) {
       grid.append(element('h3', phase.title));
       for (const group of phase.groups) {
         grid.append(element('h4', group.number + ' ' + group.title, 'blueprint-reader-wide'));
@@ -1703,13 +1718,14 @@
           const card = element('section', undefined, 'blueprint-reader-item blueprint-work-reader-item');
           card.dataset.item = item.id;
           card.append(element('strong', item.title));
-          const note = Object.hasOwn(supplement, item.id) ? supplement[item.id] : '';
-          const annotation = annotations[item.id];
+          const note = reviewedItems.has(item.id) ? '' : supplement[item.id];
+          const annotation = reviewedItems.has(item.id) ? null : annotations[item.id];
           if (note) {
+            shown.add(normalize(note));
             card.append(element('p', note, 'blueprint-reader-text blueprint-work-reader-note'));
           }
           if (annotation) card.append(element('p', annotation.join(' · '), 'blueprint-reader-text'));
-          appendCases(card, items.get(item.id));
+          appendCases(card, items.get(item.id), false, note);
           if (card.children.length === 1) card.append(element('p', '원본 내용 없음', 'blueprint-reader-text'));
           if (item.id === itemId) {
             highlighted = card;

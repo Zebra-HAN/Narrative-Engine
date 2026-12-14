@@ -1995,3 +1995,9 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   background: #f4ead5;
 }
 #blueprint-reader-dialog .is-work-reader-highlighted > strong { color: #553d1d; }
+
+.blueprint-case-interpretation {
+  display: block;
+  margin-top: .35em;
+  font-size: .85em;
+}

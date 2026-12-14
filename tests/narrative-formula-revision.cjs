@@ -35,7 +35,7 @@ const { chromium } = require('playwright');
       assert.equal(await title.inputValue(), '');
       await title.fill('업그레이드 초안');
       await stage('도입');
-      assert.equal(await blank.getAttribute('placeholder'), '견습 기사');
+      assert.equal(await blank.getAttribute('placeholder'), '어떤 인물이');
       await blank.focus();
       assert.deepEqual(await blank.evaluate(node => {
         const style = getComputedStyle(node);
@@ -56,7 +56,7 @@ const { chromium } = require('playwright');
       const allCases = button('전체', usage);
       assert.equal(await allCases.getAttribute('aria-pressed'), 'true');
       const applied = usage.locator('.blueprint-formula-case strong');
-      assert.deepEqual((await applied.allTextContents()).slice(0, 2), ['바이킹 소년', '대장간에서 일']);
+      assert.deepEqual((await applied.allTextContents()).slice(0, 2), ['족장의 아들 히컵이', '대장간에서 일한다']);
       const names = usage.locator('h5');
       const formulaNames = await names.allTextContents();
       assert.equal(formulaNames[0], '기본 공식');
@@ -98,14 +98,21 @@ const { chromium } = require('playwright');
       assert.equal(await story.locator('.blueprint-work-reader-item').count(), 37);
       const selectedItem = story.locator('.is-work-reader-highlighted');
       assert.equal(await selectedItem.getAttribute('data-item'), 'S01-01');
-      assert(await selectedItem.getByText('바이킹 소년', { exact: true }).isVisible());
-      assert.equal(await story.locator('.blueprint-work-reader-note').count(), 37);
+      assert(await selectedItem.getByText('족장의 아들 히컵이', { exact: true }).isVisible());
+      assert.equal(await story.locator('.blueprint-work-reader-item .blueprint-formula-sentence').count() >= 37, true);
+      assert.equal(await story.locator('.blueprint-work-reader-note').count(), 0);
+      assert.equal(await story.getByText('원본 내용 없음', { exact: true }).count(), 0);
       assert.equal(await story.getByText('미등록', { exact: true }).count(), 0);
       await button('닫기', story).click();
       assert.equal(await workView.getAttribute('aria-pressed'), 'true');
       assert.equal(await allCases.getAttribute('aria-pressed'), 'true');
       assert.equal(await workspace.evaluate(node => node.scrollTop), scroll);
       await formulaView.click();
+      await button('대결·위기', usage).click();
+      await usage.getByRole('button', { name: /캐스트 어웨이/ }).first().click();
+      assert.equal(await story.locator('.blueprint-reader-title').textContent(), '캐스트 어웨이');
+      assert.equal(await story.getByText('원본 내용 없음', { exact: true }).count(), 0);
+      await button('닫기', story).click();
       await genre.click();
       assert((await applied.allTextContents()).includes('비일상을 경험'));
       await workView.click();
@@ -141,7 +148,7 @@ const { chromium } = require('playwright');
       await button('다른 기기에 저장').click();
       const transfer = await page.evaluate(() => navigator.clipboard.readText());
       assert.equal(JSON.parse(transfer).data.type, 'narrative-v3');
-      assert(!transfer.includes('견습 기사'));
+      assert(!transfer.includes('어떤 인물이'));
       assert(!transfer.includes('기존 입력'));
       await button('저장 메뉴').click();
       await button('보관함').click();
@@ -161,6 +168,34 @@ const { chromium } = require('playwright');
         return [Object.keys(stages).length, Object.keys(base).length, each.length, valid];
       });
       assert.deepEqual(totals, [18, 37, 184, true]);
+      const reviewedTotals = await page.evaluate(() => {
+        const review = NARRATIVE_SHORT_LONG_REVIEW;
+        const works = new Map();
+        let base = 0;
+        let additional = 0;
+        for (const [id, item] of Object.entries(review.items)) {
+          base += item.base.cases.length;
+          for (const formula of [item.base, ...item.additional]) {
+            const parts = formula.sentence.split('___');
+            if (parts.length !== formula.hints.length + 1) throw new Error(id);
+            for (const example of formula.cases) {
+              if (example.values.length !== formula.hints.length) throw new Error(id);
+              if (formula !== item.base) additional++;
+              if (!works.has(example.work)) works.set(example.work, narrativeV2Fields.workExamples(example.work));
+              const found = works.get(example.work).items.get(id).filter(entry =>
+                entry.sentence === formula.sentence && JSON.stringify(entry.values) === JSON.stringify(example.values)
+                && entry.note === example.note);
+              if (found.length !== 1) throw new Error(example.work + ' ' + id + ' ' + found.length);
+            }
+          }
+        }
+        const legacy = { 'S01-01': { active: 'base', answers: { base: ['견습 기사', '순찰'] } } };
+        const entry = { type: 'narrative-v3', formulaEntries: legacy };
+        const item = NARRATIVE_V2_GROUPS[0][0].items[0];
+        return [works.size, base, additional, narrativeV2Fields.valid(legacy, entry.type),
+          narrativeV2Fields.writtenText(entry, item, '')];
+      });
+      assert.deepEqual(reviewedTotals, [17, 592, 33, true, '주인공은 견습 기사이며 평소 순찰하며 살아간다.']);
       await page.reload();
       await enterMenu();
       await button('장편 18단계').click();
