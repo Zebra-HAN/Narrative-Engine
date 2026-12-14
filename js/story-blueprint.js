@@ -11,6 +11,8 @@
     }
   };
   const isLongBlueprint = type => type === 'narrative-v2' || type === upgradeType;
+  const narrativeItemNumbers = new Map(NARRATIVE_V2_GROUPS.flat()
+    .flatMap(group => group.items).map((item, index) => [item.id, index + 1]));
   const screen = document.getElementById('screen-story-blueprint');
   const view = document.getElementById('blueprint-view');
   const body = document.getElementById('blueprint-body');
@@ -826,6 +828,10 @@
     section.id = 'blueprint-item-' + item.id;
     const heading = element('div', undefined, 'blueprint-item-heading');
     const title = element('h4', item.title);
+    const number = narrativeItemNumbers.get(item.id);
+    if (number !== undefined) {
+      title.prepend(element('span', number + '.', 'blueprint-item-number'), ' ');
+    }
     const question = element('p', item.question, 'blueprint-question');
     question.id = 'blueprint-question-' + item.id;
     const input = textarea(item.title, text(draft, item.id), '', value => {

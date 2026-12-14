@@ -466,6 +466,10 @@ body:has(#screen-story-blueprint.active.uses-keyboard-navigation) #app-dialog-ac
   align-items: center;
 }
 .blueprint-item-heading h4 { grid-area: title; }
+.blueprint-item-number {
+  font-size: .84em;
+  opacity: .5;
+}
 .blueprint-item-heading .blueprint-question { grid-area: question; font-size: .74rem; }
 .blueprint-item-heading .blueprint-item-controls { grid-area: controls; }
 .blueprint-item-controls { display: flex; gap: 5px; }
