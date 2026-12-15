@@ -255,9 +255,14 @@ const narrativeV2Fields = (() => {
     };
   }
 
+  const romanceDawnKey = '원피스 초기 단편';
+  const romanceDawnTitle = 'ROMANCE DAWN';
+  const workTitle = key => key === romanceDawnKey ? romanceDawnTitle : key;
+  const workKey = title => title === romanceDawnTitle ? romanceDawnKey : title;
+
   const caseCategories = [
     ['전체', 'all.svg'],
-    ['모험·도전', 'adventure.webp', '드래곤 길들이기', '원피스 초기 단편', '샌드랜드', '나루토 1화'],
+    ['모험·도전', 'adventure.webp', '드래곤 길들이기', romanceDawnKey, '샌드랜드', '나루토 1화'],
     ['대결·위기', 'conflict.webp', '캐스트 어웨이', '쇼생크 탈출', '다크 나이트'],
     ['관계·감정', 'relationship.webp', '스케일 아웃', '몬스터 주식회사', '엘리멘탈'],
     ['일상·소동', 'everyday.webp', '안경소녀의 운명', '나 홀로 집에', '스파이 패밀리 12화'],
@@ -338,7 +343,7 @@ const narrativeV2Fields = (() => {
         const key = byWork ? example.work : formula.id;
         if (!groups.has(key)) {
           const group = element('section', undefined, 'blueprint-formula-case-group');
-          group.append(element('h5', byWork ? example.work : formula.name, byWork ? 'blueprint-formula-case-work-heading' : undefined));
+          group.append(element('h5', byWork ? workTitle(example.work) : formula.name, byWork ? 'blueprint-formula-case-work-heading' : undefined));
           groups.set(key, group);
         }
         const card = button('', event => {
@@ -346,7 +351,7 @@ const narrativeV2Fields = (() => {
         }, 'blueprint-formula-case');
         card.setAttribute('aria-haspopup', 'dialog');
         card.append(exampleSentence(formula.sentence, example.values, element),
-          element('span', '— ' + (byWork ? formula.name : example.work),
+          element('span', '— ' + (byWork ? formula.name : workTitle(example.work)),
             byWork ? 'blueprint-formula-case-formula' : 'blueprint-formula-case-work'));
         if (example.note) card.append(element('span', '해석 안내 · ' + example.note, 'blueprint-case-interpretation'));
         groups.get(key).append(card);
@@ -420,5 +425,5 @@ const narrativeV2Fields = (() => {
       target.append(enableBlueprintReferenceCard(details));
     }
   }
-  return { review, load, valid, hasAnswer, writtenText, renderFormula, renderReferences, renderUpgradeReferences, exampleSentence, workExamples };
+  return { review, workKey, workTitle, load, valid, hasAnswer, writtenText, renderFormula, renderReferences, renderUpgradeReferences, exampleSentence, workExamples };
 })();

@@ -1719,7 +1719,8 @@
       return;
     }
     const scroll = body.scrollTop;
-    const grid = renderReaderShell(work, false, true);
+    work = narrativeV2Fields.workKey(work);
+    const grid = renderReaderShell(narrativeV2Fields.workTitle(work), false, true);
     const { items, stages, reviewedItems } = narrativeV2Fields.workExamples(work);
     const { stories, statuses } = NARRATIVE_WORK_RESTORE;
     const supplement = Object.hasOwn(stories, work) ? stories[work] : {};
