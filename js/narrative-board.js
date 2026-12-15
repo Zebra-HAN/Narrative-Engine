@@ -130,66 +130,156 @@ const narrativeBoard = (() => {
     }
   }
 
+  const glyphWidth = char => /[\x00-\x7f]/.test(char) ? 6.3 : 11.5;
+  const previewWidth = title => Array.from(title).reduce((sum, char) => sum + glyphWidth(char), 0);
+  function previewLabel(title, maxWidth) {
+    const label = title.trim() || '제목 없음';
+    const characters = Array.from(label);
+    if (previewWidth(label) <= maxWidth) return label;
+    let remaining = maxWidth - 10;
+    let result = '';
+    for (const char of characters) {
+      remaining -= glyphWidth(char);
+      if (remaining < 0) break;
+      result += char;
+    }
+    return result + '…';
+  }
+
   function renderMini(target, board) {
     target.replaceChildren();
     if (!board || (!board.blocks.length && !board.line)) {
       target.append(element('span', '서사 보드 열기', 'narrative-board-mini-empty'));
       return;
     }
-    const transpose = board.line && board.orientation === 'vertical';
-    const project = (x, y) => transpose ? [y, x] : [x, y];
-    const blocks = board.blocks.map(block => {
-      const [x, y] = project(block.x + block.w / 2, block.y + block.h / 2);
-      return { ...block, x, y };
-    });
-    const dots = (board.points ?? []).map(entry => {
-      const center = anchor(board, entry);
-      const [x, y] = project(center.x, center.y);
-      return { ...center, x, y };
-    });
+
+    // Use the preview's own pixel dimensions to avoid scaling text a second time.
+    const size = target.getBoundingClientRect();
+    const width = size.width > 20 ? size.width - 14 : 360;
+    const height = size.height > 20 ? size.height - 10 : 120;
+    const horizontal = board.orientation === 'horizontal' || !board.line;
     const fixed = board.line?.[board.orientation];
-    const height = 126;
-    const { clientWidth, clientHeight } = target;
-    const width = clientHeight > 20 && clientWidth > 30
-      ? limit(Math.round(height * (clientWidth - 24) / (clientHeight - 14)), 240, 1200) : 420;
-    const nodes = [...blocks, ...dots];
-    // Map independent coordinates with bounded gaps so remote nodes can't shrink the rest.
-    function compact(axis, extent, padding, gap, additional) {
-      const coordinates = [...new Set([...nodes.map(node => node[axis]), ...additional])].sort((a, b) => a - b);
-      const offsets = [0];
-      coordinates.slice(1).forEach((value, index) => offsets.push(offsets[index] + Math.min(gap, value - coordinates[index])));
-      const span = offsets.at(-1);
-      return new Map(coordinates.map((value, index) => [value,
-        span ? padding + offsets[index] / span * (extent - padding * 2) : extent / 2]));
-    }
     const hasLine = Number.isFinite(fixed);
-    const labelWidth = Math.min(76, Math.max(22, (width - 12) / Math.max(1, new Set(blocks.map(block => block.x)).size) - 5));
-    const labelHeight = Math.min(20, Math.max(9, (height - 8) / Math.max(1, new Set(blocks.map(block => block.y)).size) - 3));
-    const xMap = compact('x', width, labelWidth / 2 + 4, 215, []);
-    const yMap = compact('y', height, labelHeight / 2 + 4, 135, hasLine ? [fixed] : []);
-    const place = node => ({ ...node, x: xMap.get(node.x), y: yMap.get(node.y) });
-    const tiles = blocks.map(place).map(block => ({ ...block, x: block.x - labelWidth / 2, y: block.y - labelHeight / 2,
-      w: labelWidth, h: labelHeight }));
-    const anchors = dots.map(place);
-    const links = transpose ? board.links.map(link => ({ ...link,
-      from: { ...link.from, port: transposedPort[link.from.port] }, to: { ...link.to, port: transposedPort[link.to.port] } })) : board.links;
+    const stages = new Set(SHORT_STORY_BLUEPRINT.phases.filter(phase => phase.color).map(phase => phase.title));
+    const blocks = board.blocks.map(block => {
+      const along = horizontal ? block.x + block.w / 2 : block.y + block.h / 2;
+      const cross = horizontal ? block.y + block.h / 2 : block.x + block.w / 2;
+      const stage = stages.has(block.title);
+      return { ...block, along, cross, stage };
+    });
+    const points = new Map((board.points ?? []).map(dot => [dot.id, dot]));
+    const degree = new Map();
+    for (const link of board.links) {
+      for (const { id } of [link.from, link.to]) degree.set(id, (degree.get(id) ?? 0) + 1);
+    }
+    const byPosition = (a, b) => a.along - b.along || a.cross - b.cross;
+    const byPriority = (a, b) => Number(b.stage) - Number(a.stage) ||
+      (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0) || byPosition(a, b);
+
+    // Pack labeled rows by story order and reserve space for the overflow count.
+    const capacity = limit(Math.floor((width + 4) / 45), 1, 14);
+    const compactRows = height < 65;
+    const split = hasLine ? fixed : blocks.reduce((sum, block) => sum + block.cross, 0) / (blocks.length || 1);
+    const upper = [], lower = [];
+    for (const block of blocks) (block.stage || block.cross < split ? upper : lower).push(block);
+    const primary = compactRows ? blocks.toSorted(byPriority) : upper.toSorted(byPriority);
+    const secondary = compactRows ? [] : lower.toSorted(byPriority);
+    const topCount = Math.min(capacity, primary.length);
+    const bottomCount = Math.min(capacity, secondary.length);
+    let hidden = blocks.length - topCount - bottomCount;
+    const overflowRow = secondary.length || !compactRows ? secondary : primary;
+    const topVisible = primary.slice(0, topCount - (hidden && overflowRow === primary && topCount === capacity ? 1 : 0));
+    const bottomVisible = secondary.slice(0, bottomCount - (hidden && overflowRow === secondary && bottomCount === capacity ? 1 : 0));
+    hidden = blocks.length - topVisible.length - bottomVisible.length;
+    const top = topVisible.sort(byPosition);
+    const bottom = bottomVisible.sort(byPosition);
+    if (hidden) (compactRows ? top : bottom).push({ title: '+' + hidden, overflow: true });
+
     const art = svg('svg', { viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' });
-    if (hasLine) art.append(svg('path', { d: `M4 ${yMap.get(fixed)} H${width - 4}`,
-      stroke: '#d8b975', 'stroke-width': 2 }));
-    const edges = svg('g');
-    drawLinks(edges, { blocks: [...tiles, ...anchors], links });
-    art.append(edges);
-    anchors.forEach(dot => art.append(svg('circle', { cx: dot.x, cy: dot.y, r: 3.4, fill: '#e9c780' })));
-    for (const block of tiles) {
-      art.append(svg('rect', { x: block.x, y: block.y, width: block.w, height: block.h,
-        rx: 4, fill: block.color, stroke: '#142940' }));
-      const chars = Array.from(block.title);
-      const fontSize = Math.min(10, labelHeight - 2, Math.max(7, (labelWidth - 4) / Math.max(1, chars.length)));
-      const max = Math.max(1, Math.floor((labelWidth - 4) / fontSize + .001));
-      const title = svg('text', { x: block.x + block.w / 2, y: block.y + block.h / 2,
-        'dominant-baseline': 'central', 'text-anchor': 'middle', 'font-size': fontSize, fill: '#101d32' });
-      title.textContent = chars.length > max ? chars.slice(0, max).join('') + '…' : block.title;
-      art.append(title);
+    const tiles = new Map();
+    const rowHeight = compactRows ? 22 : limit(height * .27, 23, 34);
+    const axisY = compactRows ? height - 8 : height / 2;
+    function row(entries, y) {
+      if (!entries.length) return;
+      const gap = 4;
+      const count = entries.length;
+      const desired = entries.map(entry => limit(previewWidth(entry.title || '제목 없음') + 12, 33, 97));
+      const available = width - (count - 1) * gap - 4;
+      const total = desired.reduce((sum, value) => sum + value, 0);
+      const slack = available - total;
+      const unit = Math.max(0, (available - count * 27) / (total - count * 27));
+      const widths = desired.map(value => Math.min(132, slack >= 0
+        ? value + slack / count : 27 + (value - 27) * unit));
+      const packedWidth = widths.reduce((sum, w) => sum + w, 0) + (count - 1) * gap;
+      let x = (width - packedWidth) / 2;
+      entries.forEach((entry, index) => {
+        const tile = { ...entry, x, y, w: widths[index], h: rowHeight };
+        tiles.set(entry.id ?? 'overflow', tile);
+        x += tile.w + gap;
+      });
+    }
+    row(top, compactRows ? Math.max(1, (axisY - rowHeight) / 2) : (axisY - rowHeight) / 2);
+    row(bottom, axisY + (height - axisY - rowHeight) / 2);
+
+    const visible = board.links.filter(link => {
+      const { from, to } = link;
+      return (tiles.has(from.id) || points.has(from.id)) && (tiles.has(to.id) || points.has(to.id)) &&
+        (tiles.has(from.id) || tiles.has(to.id));
+    });
+    const anchorTiles = new Map();
+    if (hasLine) {
+      art.append(svg('path', { d: `M2 ${axisY} H${width - 2}`, stroke: '#d8b975', 'stroke-width': 2 }));
+      const incident = new Map();
+      for (const link of visible) {
+        const dot = points.has(link.from.id) ? link.from.id : points.has(link.to.id) ? link.to.id : null;
+        const tile = tiles.get(link.from.id) ?? tiles.get(link.to.id);
+        if (!dot) continue;
+        if (!incident.has(dot)) incident.set(dot, []);
+        incident.get(dot).push(tile.x + tile.w / 2);
+      }
+      const displayed = [...points.values()].filter(dot => incident.has(dot.id))
+        .sort((a, b) => incident.get(b.id).length - incident.get(a.id).length)
+        .slice(0, Math.max(7, capacity * 2)).sort((a, b) => a.along - b.along);
+      displayed.forEach((dot, index) => {
+        const centers = incident.get(dot.id);
+        const preferred = centers.reduce((total, x) => total + x, 0) / centers.length;
+        const left = index ? anchorTiles.get(displayed[index - 1].id).x + 5 : 5;
+        const x = limit(preferred, left, width - 5 - (displayed.length - index - 1) * 5);
+        anchorTiles.set(dot.id, { x, y: axisY });
+      });
+      // Keep the axis legible even when all points are unlinked.
+      if (!displayed.length) {
+        const count = Math.min(7, points.size);
+        for (let index = 0; index < count; index++) {
+          art.append(svg('circle', { cx: (index + 1) * width / (count + 1), cy: axisY, r: 3, fill: '#e9c780' }));
+        }
+      }
+    }
+    const center = (endpoint, opposite) => {
+      const dot = anchorTiles.get(endpoint.id);
+      if (dot) return dot;
+      const tile = tiles.get(endpoint.id);
+      const other = tiles.get(opposite.id);
+      const otherY = other ? other.y + other.h / 2 : axisY;
+      return { x: tile.x + tile.w / 2, y: otherY < tile.y + tile.h / 2 ? tile.y : tile.y + tile.h };
+    };
+    for (const link of visible) {
+      if ([link.from.id, link.to.id].some(id => !tiles.has(id) && !anchorTiles.has(id))) continue;
+      const from = center(link.from, link.to), to = center(link.to, link.from);
+      const mid = (from.y + to.y) / 2;
+      const attrs = { d: `M${from.x} ${from.y} C${from.x} ${mid} ${to.x} ${mid} ${to.x} ${to.y}`,
+        fill: 'none', stroke: link.color, 'stroke-width': 1.5 };
+      if (link.style === 'dash') attrs['stroke-dasharray'] = '3 2';
+      art.append(svg('path', attrs));
+    }
+    for (const { x, y } of anchorTiles.values()) art.append(svg('circle', { cx: x, cy: y, r: 3, fill: '#e9c780' }));
+    for (const tile of tiles.values()) {
+      const { x, y, w, h } = tile;
+      art.append(svg('rect', { x, y, width: w, height: h, rx: 5, fill: tile.color ?? '#284663' }));
+      const label = svg('text', { x: x + w / 2, y: y + h / 2, 'dominant-baseline': 'central',
+        'text-anchor': 'middle', 'font-size': 11, fill: tile.overflow ? '#e9f1fb' : '#101d32' });
+      label.textContent = previewLabel(tile.title, w - 8);
+      art.append(label);
     }
     target.append(art);
   }
@@ -235,11 +325,14 @@ const narrativeBoard = (() => {
       fullscreen.textContent = full ? '창으로 복귀' : '전체 화면';
       fullscreen.setAttribute('aria-pressed', full);
     });
+    fullscreen.className = 'narrative-board-window-toggle';
     fullscreen.setAttribute('aria-pressed', false);
     const actions = element('div');
     actions.append(fullscreen, close);
     header.append(title, actions);
-    dialog.append(header, toolbar, viewport, inspector, hint);
+    const chrome = element('div', undefined, 'narrative-board-chrome');
+    chrome.append(header, toolbar);
+    dialog.append(chrome, viewport, inspector, hint);
 
     function button(label, run) {
       const control = element('button', label);

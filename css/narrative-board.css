@@ -2,10 +2,18 @@
   --status-page-start: 100%;
   display: grid;
   place-items: center;
-  padding: 7px 12px;
+  padding: 0;
   background: radial-gradient(circle, #8bafce55 1px, transparent 1px) center / 16px 16px;
 }
-.blueprint-board-minimap > svg { display: block; width: 100%; height: 100%; min-height: 0; }
+#screen-story-blueprint .blueprint-board-minimap > svg {
+  display: block;
+  position: absolute;
+  inset: 5px 7px;
+  width: calc(100% - 14px);
+  height: calc(100% - 10px);
+  stroke: none;
+}
+.narrative-board-chrome { display: contents; }
 .narrative-board-mini-empty {
   padding: 5px 12px;
   border: 1px solid #d7b77770;
@@ -277,3 +285,48 @@
 }
 .narrative-board-viewport[data-mode="pan"] button.narrative-board-anchor { pointer-events: none; }
 .narrative-board-viewport[data-mode="point"] { cursor: crosshair; }
+
+
+/* Use the physical landscape viewport on touch devices, independently of layout direction. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .narrative-board-dialog[open] {
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    grid-template: "chrome chrome" auto "canvas inspector" minmax(0, 1fr) "hint hint" auto / minmax(0, 1fr) auto;
+  }
+  .narrative-board-dialog[open].has-board-keyboard { height: var(--board-keyboard-height); }
+  .narrative-board-chrome {
+    grid-area: chrome;
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    z-index: 2;
+    background: #182d48;
+    border-bottom: 1px solid var(--board-border);
+  }
+  .narrative-board-header { flex: none; gap: 6px; padding: 4px 6px; border: 0; }
+  .narrative-board-header h2 { font-size: .83rem; }
+  .narrative-board-window-toggle { display: none; }
+  .narrative-board-toolbar { flex: 1; gap: 4px; padding: 4px; }
+  .narrative-board-toolbar > :is(button, select), .narrative-board-more > summary,
+  .narrative-board-header button { min-height: 34px; }
+  .narrative-board-viewport { grid-area: canvas; }
+  .narrative-board-inspector:not([hidden]) {
+    grid-area: inspector;
+    width: clamp(122px, 20vw, 168px);
+    box-sizing: border-box;
+    align-content: start;
+    gap: 4px;
+    padding: 5px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-top: 0;
+    border-left: 1px solid var(--board-border);
+  }
+  .narrative-board-inspector :is(label, select, input[type="text"]) { max-width: 100%; }
+  .narrative-board-inspector label { flex-wrap: wrap; }
+  .narrative-board-hint { grid-area: hint; padding: 3px 6px; }
+}

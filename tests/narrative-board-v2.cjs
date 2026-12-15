@@ -99,6 +99,12 @@ const { chromium } = require('playwright');
       const mini = button('서사 보드 열기');
       assert.equal(await mini.locator('rect').count(), 7);
       assert.equal(await mini.locator('circle').count(), 7);
+      const previewRect = await mini.locator('svg').boundingBox();
+      const panelRect = await mini.boundingBox();
+      assert(previewRect.width > panelRect.width * .9 && previewRect.height > panelRect.height * .85);
+      assert(await mini.locator('svg text').evaluateAll(labels =>
+        labels.every(label => parseFloat(getComputedStyle(label).fontSize) >= 11)));
+      assert.equal(await mini.getByText('클라이맥스', { exact: true }).count(), 1);
       assert.equal(await mini.getByText('이 배치를 유지한다').count(), 0);
       assert.equal((await snapshot()).blocks[3].x, free.x);
       await mini.click();
@@ -116,8 +122,14 @@ const { chromium } = require('playwright');
       if (mobile) {
         await page.setViewportSize({ width: 852, height: 393 });
         assert.equal(await directions.inputValue(), 'horizontal');
+        const frame = await popup.boundingBox();
+        assert.equal(frame.width, 852);
+        assert.equal(frame.height, 393);
         const landscape = await popup.locator('.narrative-board-viewport').boundingBox();
-        assert(landscape.width > 800 && landscape.height > 230);
+        assert(landscape.width > 800 && landscape.height > 280);
+        await page.setViewportSize({ width, height: 852 });
+        assert((await popup.boundingBox()).width < width);
+        assert.equal((await snapshot()).blocks.length, 14);
       }
       await context.close();
       console.log('PASS template, directional layouts, story anchors, snap and compact preview:', width);
