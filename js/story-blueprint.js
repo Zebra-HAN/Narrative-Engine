@@ -3,7 +3,12 @@
 
   const upgradeType = 'narrative-v3';
   const upgradePhases = NARRATIVE_BLUEPRINT_V2.phases.map(phase => {
-    if (!phase.groups) return phase;
+    if (!phase.groups) {
+      return { ...phase, items: phase.items.map(item => {
+        const revised = narrativeV2Fields.review.prelude[item.id];
+        return { ...item, question: revised.question, formula: revised.base.sentence };
+      }) };
+    }
     const { titles, items } = narrativeV2Fields.review;
     const groups = phase.groups.map(group => ({
       ...group, title: titles[group.number],
@@ -891,7 +896,18 @@
       hints.loadReferences = () => {
         if (loaded) return;
         if (draft.type === upgradeType) {
-          reopenUsage = narrativeV2Fields.renderUpgradeReferences(hints, item, { element, button, openWork: openWorkReader });
+          const renderPreludeReferences = stepId === 'prelude' ? target => {
+            target.append(
+              renderExampleGroup('발상 후보', 'blueprint-idea-tags', item.ideas.map(idea => element('li', idea)), true),
+              renderExampleGroup('기존 참고 예시', 'blueprint-work-examples', item.example.split(' / ').map(renderWorkExample), true)
+            );
+            if (item.note) target.append(element('p', item.note, 'blueprint-hints'));
+            const related = relatedPrinciples(item.id);
+            if (related) target.append(related);
+          } : undefined;
+          reopenUsage = narrativeV2Fields.renderUpgradeReferences(hints, item, {
+            element, button, openWork: openWorkReader, renderPreludeReferences
+          });
         } else narrativeV2Fields.renderReferences(hints, item, element);
         loaded = true;
       };
@@ -1721,7 +1737,7 @@
     const scroll = body.scrollTop;
     work = narrativeV2Fields.workKey(work);
     const grid = renderReaderShell(narrativeV2Fields.workTitle(work), false, true);
-    const { items, stages, reviewedItems } = narrativeV2Fields.workExamples(work);
+    const { items, stages, reviewedItems, prelude } = narrativeV2Fields.workExamples(work);
     const { stories, statuses } = NARRATIVE_WORK_RESTORE;
     const supplement = Object.hasOwn(stories, work) ? stories[work] : {};
     const annotations = Object.hasOwn(statuses, work) ? statuses[work] : {};
@@ -1745,14 +1761,36 @@
       }
     }
 
-    for (const phase of upgradePhases.filter(phase => phase.groups)) {
+    function workCard(item) {
+      const card = element('section', undefined, 'blueprint-reader-item blueprint-work-reader-item');
+      card.dataset.item = item.id;
+      card.append(element('strong', item.title));
+      if (item.id === itemId) {
+        highlighted = card;
+        card.classList.add('is-work-reader-highlighted');
+      }
+      return card;
+    }
+
+    if (prelude.size) {
+      const setup = upgradePhases[0];
+      grid.append(element('h3', setup.title));
+      for (const item of setup.items) {
+        const example = prelude.get(item.id);
+        if (!example) continue;
+        const card = workCard(item);
+        appendCases(card, [example]);
+        grid.append(card);
+      }
+    }
+    const hasMainStory = Object.keys(supplement).length > 0 || Object.keys(annotations).length > 0
+      || [...items.values(), ...stages.values()].some(entries => entries.length);
+    for (const phase of hasMainStory ? upgradePhases.filter(phase => phase.groups) : []) {
       grid.append(element('h3', phase.title));
       for (const group of phase.groups) {
         grid.append(element('h4', group.number + ' ' + group.title, 'blueprint-reader-wide'));
         for (const item of group.items) {
-          const card = element('section', undefined, 'blueprint-reader-item blueprint-work-reader-item');
-          card.dataset.item = item.id;
-          card.append(element('strong', item.title));
+          const card = workCard(item);
           const note = reviewedItems.has(item.id) ? '' : supplement[item.id];
           const annotation = reviewedItems.has(item.id) ? null : annotations[item.id];
           if (note) {
@@ -1762,10 +1800,6 @@
           if (annotation) card.append(element('p', annotation.join(' · '), 'blueprint-reader-text'));
           appendCases(card, items.get(item.id), false, note);
           if (card.children.length === 1) card.append(element('p', '원본 내용 없음', 'blueprint-reader-text'));
-          if (item.id === itemId) {
-            highlighted = card;
-            card.classList.add('is-work-reader-highlighted');
-          }
           grid.append(card);
         }
         const shared = stages.get(group.number);

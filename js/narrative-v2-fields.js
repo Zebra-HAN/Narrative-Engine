@@ -44,6 +44,7 @@ const narrativeV2Fields = (() => {
 
   function options(item, type) {
     if (type === 'narrative-v3') {
+      if (Object.hasOwn(review.prelude, item.id)) return [review.prelude[item.id].base];
       const { base, stages, formulas } = NARRATIVE_UPGRADE_FORMULAS;
       const revised = review.items[item.id];
       const legacy = { ...formulas[base[item.id]], id: 'base', name: '기존 기본 공식' };
@@ -102,7 +103,7 @@ const narrativeV2Fields = (() => {
       ? /^(base(?:-revised)?|review-[a-f0-9]{16}|S\d{2}-[FN]\d{2}[AB]?)$/.test(id)
       : /^(base|(?:v2|db)-\d+)$/.test(id));
     return record(value) && Object.entries(value).every(([id, slot]) => {
-      const item = items.get(id);
+      const item = items.get(id) ?? (type === 'narrative-v3' && Object.hasOwn(review.prelude, id) ? { id } : undefined);
       if (!item || !record(slot) || !key(slot.active) || !record(slot.answers)) return false;
       const choices = options(item, type);
       const known = id => choices.find(choice => choice.id === id);
@@ -275,7 +276,7 @@ const narrativeV2Fields = (() => {
     if (localStorage.getItem(caseViewKey) === 'work') lastCaseView = 'work';
   } catch {}
 
-  function renderUpgradeReferences(target, item, { element, button, openWork }) {
+  function renderUpgradeReferences(target, item, { element, button, openWork, renderPreludeReferences }) {
     const usage = enableBlueprintReferenceCard(element('details', undefined, 'blueprint-principle blueprint-formula-usage-panel'));
     const content = element('div', undefined, 'blueprint-principle-content blueprint-formula-usage');
     const viewSwitch = element('div', undefined, 'blueprint-case-view-switch');
@@ -361,7 +362,8 @@ const narrativeV2Fields = (() => {
 
     const more = enableBlueprintReferenceCard(element('details', undefined, 'blueprint-principle'));
     const references = element('div', undefined, 'blueprint-principle-content');
-    renderReferences(references, item, element);
+    if (renderPreludeReferences) renderPreludeReferences(references);
+    else renderReferences(references, item, element);
     more.append(element('summary', '예시 더보기'), references);
     target.append(usage, more);
 
@@ -408,7 +410,12 @@ const narrativeV2Fields = (() => {
       }
       byStage.set(group.number, [...shared.values()]);
     }
-    return { items: byItem, stages: byStage, reviewedItems };
+    const prelude = new Map();
+    for (const [id, { base }] of Object.entries(review.prelude)) {
+      const example = base.cases.find(entry => entry.work === work);
+      if (example) prelude.set(id, { ...example, sentence: base.sentence });
+    }
+    return { items: byItem, stages: byStage, reviewedItems, prelude };
   }
 
   function renderReferences(target, item, element) {
