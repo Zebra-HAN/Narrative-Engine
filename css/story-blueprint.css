@@ -1203,14 +1203,42 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-#screen-story-blueprint .narrative-inline-formula .narrative-formula-blank {
-  display: inline-block;
+#screen-story-blueprint .narrative-formula-group {
+  display: inline-flex;
+  align-items: last baseline;
+  max-width: 100%;
+  vertical-align: baseline;
+}
+#screen-story-blueprint .narrative-formula-box {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: var(--blank-size, 10ch);
+  min-width: 0;
+  margin: 2px;
+  font-size: 1rem;
+}
+#screen-story-blueprint .narrative-formula-box > :is(.narrative-formula-blank, .narrative-formula-mirror) {
   box-sizing: border-box;
-  width: min(var(--blank-size, 10ch), calc(100% - 4px));
   min-height: 30px;
   padding: 2px 5px;
-  margin: 2px;
-  vertical-align: baseline;
+  border-width: 1px;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+#screen-story-blueprint .narrative-formula-mirror {
+  visibility: hidden;
+  border: solid transparent;
+}
+#screen-story-blueprint .narrative-formula-box > .narrative-formula-blank {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-color: var(--blueprint-border);
   background: #ebf2fc;
 }
 #screen-story-blueprint :is(.narrative-writing-field input, .narrative-writing-field textarea,
@@ -1689,18 +1717,19 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   font-size: .75rem;
 }
 #screen-story-blueprint .blueprint-v2-formula .narrative-inline-formula { line-height: 1.75; }
-#screen-story-blueprint .blueprint-v2-formula .narrative-formula-blank {
-  min-height: 24px;
-  padding-block: 0;
+#screen-story-blueprint .blueprint-v2-formula .narrative-formula-box {
   margin-block: 1px;
   font-size: inherit;
   line-height: 1.25;
+}
+#screen-story-blueprint .blueprint-v2-formula .narrative-formula-box > :is(.narrative-formula-blank, .narrative-formula-mirror) {
+  min-height: 24px;
+  padding-block: 0;
 }
 #screen-story-blueprint .blueprint-v2-formula :is(.blueprint-v2-picker, .narrative-formula-blank) {
   touch-action: pan-y;
 }
 #screen-story-blueprint .blueprint-v2-formula .narrative-formula-blank:focus {
-  position: relative;
   z-index: 1;
 }
 .blueprint-item-input-row {

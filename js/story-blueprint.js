@@ -557,9 +557,11 @@
     measure.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;height:auto;';
     measure.style.width = getComputedStyle(input).width;
     input.parentElement.append(measure);
-    measure.value = input.value;
     const inset = measure.offsetHeight - measure.clientHeight;
-    input.style.height = Math.ceil(measure.scrollHeight + inset) + 'px';
+    if (!input.matches('.narrative-formula-blank')) {
+      measure.value = input.value;
+      input.style.height = Math.ceil(measure.scrollHeight + inset) + 'px';
+    }
     if (caretOffset !== null) {
       measure.rows = 1;
       measure.value = input.value.slice(0, caretOffset) + '\u200b';
@@ -2386,8 +2388,8 @@
     else suppressFooterClickUntil = 0;
     const reviewControl = event.target.closest('.blueprint-review-item');
     const formulaControl = event.target.closest('.blueprint-v2-formula :is(.blueprint-v2-picker, .narrative-formula-blank)');
-    if (!reviewControl && !formulaControl && event.target.closest('input, select, label, [contenteditable]')) return;
-    const field = event.target.closest('textarea, .blueprint-v2-formula input.narrative-formula-blank');
+    if (!reviewControl && !formulaControl && event.target.closest('input, select, label, [contenteditable], .narrative-formula-blank')) return;
+    const field = event.target.closest('textarea');
     if (field && document.activeElement === field && field.selectionStart !== field.selectionEnd) return;
     const button = page === 'editor' || page === 'research-stage' ? event.target.closest('button') : null;
     view.getAnimations().forEach(animation => animation.cancel());
@@ -2541,6 +2543,12 @@
       caretAnchor = { input: event.target, offset: event.target.selectionEnd };
     }
     fitViewport();
+  });
+  body.addEventListener('input', event => {
+    const input = event.target;
+    if (!input.matches('.narrative-formula-blank') || document.activeElement !== input) return;
+    caretAnchor = { input, offset: input.selectionEnd };
+    queueCaretReveal(caretAnchor);
   });
   body.addEventListener('focusout', event => {
     if (caretAnchor?.input === event.target && !screen.classList.contains('has-keyboard')) {

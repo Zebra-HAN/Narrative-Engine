@@ -51,12 +51,12 @@ const { chromium } = require('playwright');
       }), ['center', true, true]);
       const picker = card.getByRole('combobox', { name: '현재 상태 공식 선택' });
       const blank = () => card.getByRole('textbox', { name: '현재 상태 공식 빈칸 1', exact: true });
-      assert.equal(await card.locator('.narrative-inline-formula input').count(), 2);
+      assert.equal(await card.locator('.narrative-inline-formula textarea').count(), 2);
       const lead = await card.locator('.narrative-inline-formula').evaluate(node => {
         const range = document.createRange();
         range.selectNodeContents(node.firstChild);
         const text = range.getBoundingClientRect();
-        const blank = node.querySelector('input').getBoundingClientRect();
+        const blank = node.querySelector('.narrative-formula-blank').getBoundingClientRect();
         return { x: blank.left - text.left, line: Math.abs(blank.top + blank.height / 2 - text.top - text.height / 2) };
       });
       assert(lead.x > 0 && lead.line < 12, 'formula blank flows with the sentence');
@@ -172,6 +172,26 @@ const { chromium } = require('playwright');
       await picker.selectOption({ value: 'v2-0' });
       assert.equal(await blank().inputValue(), '집으로 돌아가고');
       await picker.selectOption({ value: 'base' });
+      const secondBlank = field('현재 상태 공식 빈칸 2');
+      const initial = await blank().boundingBox();
+      const initialCard = (await card.boundingBox()).height;
+      const longValue = '지도수리공'.repeat(100) + '.\n두 번째 줄.\n';
+      await blank().fill(longValue);
+      await secondBlank.fill('기록을 복원한다. '.repeat(75));
+      const assertExpanded = () => card.locator('.narrative-inline-formula').evaluate(node => {
+        const blanks = [...node.querySelectorAll('textarea')];
+        if (node.scrollWidth > node.clientWidth || blanks.some(blank =>
+          blank.scrollHeight > blank.clientHeight + 1 || blank.scrollWidth > blank.clientWidth + 1 ||
+          blank.getBoundingClientRect().height < 48)) return false;
+        return true;
+      });
+      assert(await assertExpanded());
+      assert((await blank().boundingBox()).width > initial.width);
+      assert((await card.boundingBox()).height > initialCard);
+      await page.setViewportSize({ width: width === 320 ? 852 : 800, height: width === 320 ? 320 : 852 });
+      assert(await assertExpanded());
+      await page.setViewportSize({ width, height: 852 });
+      assert(await assertExpanded());
       await screen.locator('#blueprint-footer').getByRole('button', { name: '현재 설계도 보관함에 저장' }).click();
       await page.reload();
       await enter();
@@ -179,7 +199,15 @@ const { chromium } = require('playwright');
       await button('보관함').click();
       await button('이어서 작성').click();
       await stage('도입');
-      assert.equal(await blank().inputValue(), '지도 수리공');
+      assert.equal(await blank().inputValue(), longValue);
+      assert.equal(await secondBlank.inputValue(), '기록을 복원한다. '.repeat(75));
+      assert(await assertExpanded());
+      await blank().fill('지도 수리공');
+      await secondBlank.fill('낡은 지도를 복원');
+      const shortened = await blank().boundingBox();
+      assert.equal(shortened.width, initial.width);
+      assert.equal(shortened.height, initial.height);
+      assert.equal((await card.boundingBox()).height, initialCard);
 
       if (width === 320) {
         await page.waitForFunction(() => !!navigator.serviceWorker.controller);

@@ -8,7 +8,6 @@ const narrativeV2Fields = (() => {
     D: '추가 창작 유도 질문', F: '작품 사례', G: '관련 창작 원리'
   };
   let research;
-  const formulaTextMetrics = document.createElement('canvas').getContext('2d');
 
   async function load() {
     research ??= await loadNarrativeResearch();
@@ -92,8 +91,8 @@ const narrativeV2Fields = (() => {
     const formula = current(entry, item);
     const answers = entry.formulaEntries[item.id].answers[formula.id];
     if (!answers) return free;
-    let index = 0;
-    const sentence = formula.sentence.replace(/_{3,}/g, () => answers[index++]?.trim() || '___');
+    const parts = narrativeFormulaInput.cleanParts(formula.sentence.split(/_{3,}/));
+    const sentence = parts.map((part, index) => part + (index < parts.length - 1 ? answers[index]?.trim() || '___' : '')).join('');
     return [sentence, free].filter(value => value.trim()).join('\n\n');
   }
 
@@ -129,7 +128,7 @@ const narrativeV2Fields = (() => {
     visibleChoices.forEach(([formula], index) => {
       const option = element('option', formula.name);
       option.value = formula.id;
-      option.title = formula.sentence;
+      option.title = narrativeFormulaInput.cleanParts(formula.sentence.split(/_{3,}/)).join('___');
       (index === 0 ? picker : group).append(option);
     });
     if (group.hasChildNodes()) picker.append(group);
@@ -169,44 +168,26 @@ const narrativeV2Fields = (() => {
       previous.disabled = index === 0;
       next.disabled = index === visibleChoices.length - 1;
       drawSavedPicker(visibleChoices[index], formula.id);
-      const parts = formula.sentence.split(/_{3,}/);
+      const parts = narrativeFormulaInput.cleanParts(formula.sentence.split(/_{3,}/));
       const revisedBase = formula.id === 'base-revised';
       sentence.classList.toggle('has-responsive-hints', revisedBase);
       sentence.replaceChildren(parts[0]);
-      parts.slice(1).forEach((text, index) => {
-        const blank = element('input', undefined, 'narrative-formula-blank');
-        blank.type = 'text';
-        blank.value = entry.formulaEntries?.[item.id]?.answers[formula.id]?.[index] ?? '';
-        if (upgraded) {
-          blank.classList.add('narrative-formula-hint');
-          blank.placeholder = formula.hints[index];
-        }
-        blank.setAttribute('aria-label', item.title + ' 공식 빈칸 ' + (index + 1));
-        function size() {
-          if (!blank.isConnected) return;
-          const style = getComputedStyle(blank);
-          formulaTextMetrics.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-          const textWidth = formulaTextMetrics.measureText(blank.value || blank.placeholder || '가나다').width;
-          const horizontalInsets = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
-            + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
-          blank.style.setProperty('--blank-size', Math.ceil(textWidth + horizontalInsets + 2) + 'px');
-          if (revisedBase && !blank.value && textWidth) {
-            blank.style.setProperty('--hint-scale', parseFloat(style.fontSize) / textWidth);
-            blank.style.setProperty('--hint-insets', (horizontalInsets + 7) + 'px');
+      parts.slice(1).forEach((text, blankIndex) => {
+        narrativeFormulaInput.appendBlank(sentence, {
+          text,
+          value: entry.formulaEntries?.[item.id]?.answers[formula.id]?.[blankIndex] ?? '',
+          label: item.title + ' 공식 빈칸 ' + (blankIndex + 1),
+          placeholder: upgraded ? formula.hints[blankIndex] : '',
+          responsiveHint: revisedBase,
+          onInput(value) {
+            const record = slot();
+            record.active = formula.id;
+            const values = record.answers[formula.id] ??= Array(parts.length - 1).fill('');
+            values[blankIndex] = value;
+            drawSavedPicker(visibleChoices[index], formula.id);
+            save();
           }
-        }
-        blank.addEventListener('input', () => {
-          const record = slot();
-          record.active = formula.id;
-          const values = record.answers[formula.id] ??= Array(parts.length - 1).fill('');
-          values[index] = blank.value;
-          size();
-          drawSavedPicker(visibleChoices[index], formula.id);
-          save();
         });
-        sentence.append(blank, text);
-        requestAnimationFrame(size);
-        if (document.fonts.status === 'loading') document.fonts.ready.then(size);
       });
     }
 

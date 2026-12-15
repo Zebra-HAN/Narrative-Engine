@@ -68,7 +68,7 @@ const { chromium } = require('playwright');
       await blank(2).fill('출입 금지');
       await blank(3).fill('기록을 모은다');
       const flow = await field.locator('.narrative-inline-formula').evaluate(node => {
-        const input = node.querySelector('input');
+        const input = node.querySelector('.narrative-formula-blank');
         const textRange = document.createRange();
         textRange.selectNodeContents(node.firstChild);
         const text = textRange.getBoundingClientRect();
@@ -150,6 +150,8 @@ const { chromium } = require('playwright');
       await field.getByText('긴 빈칸 편집', { exact: true }).click();
       await field.getByRole('textbox', { name: '긴 빈칸 내용', exact: true }).fill('첫 줄\n' + '지도가 흔하다 '.repeat(15));
       assert((await blank(1).boundingBox()).width > previousWidth);
+      assert.match(await blank(1).inputValue(), /^첫 줄\n/);
+      assert(await blank(1).evaluate(node => node.clientHeight > 30 && node.scrollHeight <= node.clientHeight + 1));
       assert(await field.locator('.narrative-inline-formula').evaluate(node => node.scrollWidth <= node.clientWidth));
       await back();
       const settings = root.locator('details').filter({ has: page.getByText('단계 순서와 반복', { exact: true }) });

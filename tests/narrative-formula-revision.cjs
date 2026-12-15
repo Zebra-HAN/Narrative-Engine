@@ -56,7 +56,7 @@ const { chromium } = require('playwright');
       await button('공식별', setupUsage).click();
       await button('설계도 확인').click();
       const ownReader = setupReader.locator('.blueprint-reader-text').first();
-      assert.match(await ownReader.textContent(), /작은 항구에서 ___\.[\s\S]*기존 자유 메모/);
+      assert.match(await ownReader.textContent(), /작은 항구에서 ___\n\n기존 자유 메모/);
       await button('닫기', setupReader).click();
       await stage('도입');
       assert.equal(await blank.getAttribute('placeholder'), '어떤 인물이');

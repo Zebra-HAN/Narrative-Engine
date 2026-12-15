@@ -421,19 +421,14 @@ const narrativeWorkbench = (() => {
           renderEditor();
           editor.querySelector('select').focus();
         }));
-        const { parts } = formulas[item.formula];
+        const parts = narrativeFormulaInput.cleanParts(formulas[item.formula].parts);
         const values = item.blanks[item.formula] ??= Array(parts.length - 1).fill('');
         const assembled = () => parts.map((part, index) => part + (values[index] ?? '')).join('');
         const complete = () => values.every(value => value.trim());
         const sentence = element('p', undefined, 'narrative-inline-formula');
         const preview = element('p', '', 'narrative-writing-answer');
-        const inputs = [];
-        function syncBlank(index, value) {
-          values[index] = value;
-          const input = inputs[index];
-          input.value = value.replace(/\r?\n/g, ' ');
-          const length = [...input.value].reduce((width, char) => width + (/^[\x00-\x7f]$/.test(char) ? 1 : 1.7), 2);
-          input.style.setProperty('--blank-size', Math.min(36, Math.max(10, length)) + 'ch');
+        const setters = [];
+        function updatePreview() {
           preview.textContent = parts.map((part, i) => part + (i in values ? values[i] || '___' : '')).join('');
           saveFormula.disabled = toFree.disabled = !complete();
         }
@@ -445,17 +440,23 @@ const narrativeWorkbench = (() => {
           item.draft = value;
           switchMode('free');
         });
-        for (const [index, text] of parts.entries()) {
-          sentence.append(text);
-          if (index >= values.length) continue;
-          const blank = element('input', undefined, 'narrative-formula-blank');
-          blank.placeholder = '빈칸 ' + (index + 1);
-          blank.setAttribute('aria-label', field.title + ' 빈칸 ' + (index + 1));
-          blank.addEventListener('input', () => { syncBlank(index, blank.value); autosave(); });
-          inputs.push(blank);
-          sentence.append(blank);
-        }
-        values.forEach((value, index) => syncBlank(index, value));
+        sentence.append(parts[0]);
+        parts.slice(1).forEach((text, index) => {
+          setters.push(narrativeFormulaInput.appendBlank(sentence, {
+            text,
+            value: values[index],
+            label: field.title + ' 빈칸 ' + (index + 1),
+            placeholder: '빈칸 ' + (index + 1),
+            workbench: true,
+            onInput(value) {
+              values[index] = value;
+              if (Number(blankPicker.value) === index) longText.value = value;
+              updatePreview();
+              autosave();
+            }
+          }));
+        });
+        updatePreview();
         const longEdit = disclosure('긴 빈칸 편집');
         const blankPicker = element('select');
         for (let index = 0; index < values.length; index++) {
@@ -466,7 +467,10 @@ const narrativeWorkbench = (() => {
         const longText = element('textarea');
         longEdit.content.append(answerField('편집할 빈칸', blankPicker, '0', value => { longText.value = values[value]; }),
           answerField('긴 빈칸 내용', longText, values[0], value => {
-            syncBlank(Number(blankPicker.value), value);
+            const index = Number(blankPicker.value);
+            values[index] = value;
+            setters[index](value);
+            updatePreview();
             autosave();
           }));
         longEdit.details.addEventListener('toggle', () => {
