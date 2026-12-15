@@ -1243,19 +1243,18 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   border-radius: 0 .65rem .65rem 0;
 }
 
-/* The status page remains the intrinsic sizing source for both pages. */
+/* The status page remains the intrinsic sizing source for the carousel. */
 #blueprint-status-main {
   --status-rest: 0%;
   position: relative;
   clip-path: inset(-4px 0);
 }
-#blueprint-status-main.is-curve { --status-rest: -100%; }
-#blueprint-status-main > :is(.blueprint-status-inner, .blueprint-curve-minimap) {
+#blueprint-status-main > :is(.blueprint-status-inner, .blueprint-curve-minimap, .blueprint-board-minimap) {
   translate: calc(var(--status-slide, var(--status-rest)) + var(--status-page-start, 0%)) 0;
   transition: translate .22s ease-out;
 }
 #blueprint-status-main.is-sliding > * { transition: none; }
-#screen-story-blueprint #blueprint-status-main .blueprint-curve-minimap {
+#screen-story-blueprint #blueprint-status-main :is(.blueprint-curve-minimap, .blueprint-board-minimap) {
   --status-page-start: 100%;
   position: absolute;
   inset: 0;
@@ -1267,7 +1266,7 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   background: transparent;
   color: #edf3f9;
 }
-#blueprint-status-main.is-folded:not(.is-dragging) .blueprint-curve-minimap { visibility: hidden; }
+#blueprint-status-main.is-folded:not(.is-dragging) :is(.blueprint-curve-minimap, .blueprint-board-minimap) { visibility: hidden; }
 
 .blueprint-status-switcher {
   grid-column: 2;
@@ -1533,7 +1532,7 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   line-height: 1.12;
 }
 @media (prefers-reduced-motion: reduce) {
-  #blueprint-status-main > :is(.blueprint-status-inner, .blueprint-curve-minimap) { transition: none; }
+  #blueprint-status-main > :is(.blueprint-status-inner, .blueprint-curve-minimap, .blueprint-board-minimap) { transition: none; }
 }
 
 /* Writing owns its scroll position. Both panels float above its scrollport. */
@@ -1596,7 +1595,7 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
 }
 
 /* Keep point placement independent of the app-wide pressed-button transform. */
-#screen-story-blueprint button:is(.narrative-curve-point, .blueprint-curve-minimap):active { transform: none; }
+#screen-story-blueprint button:is(.narrative-curve-point, .blueprint-curve-minimap, .blueprint-board-minimap):active { transform: none; }
 #screen-story-blueprint .narrative-curve-point { z-index: 2; }
 #screen-story-blueprint .narrative-curve-anchor {
   position: absolute;

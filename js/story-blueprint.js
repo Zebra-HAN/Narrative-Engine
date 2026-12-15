@@ -1120,7 +1120,20 @@
     }, 'blueprint-curve-minimap');
     minimap.setAttribute('aria-label', '서사 곡선 상세 열기');
     minimap.setAttribute('aria-haspopup', 'dialog');
-    main.append(inner, minimap);
+    const hasBoard = !custom;
+    const curvePage = hasBoard ? 2 : 1;
+    statusPage = Math.min(statusPage, curvePage);
+    const boardMini = hasBoard ? button('', () => {
+      if (performance.now() < suppressStatusSwipeUntil || main.classList.contains('is-sliding')) return;
+      narrativeBoard.open(draft, { persist, updateMini: board => narrativeBoard.renderMini(boardMini, board), opener: boardMini });
+    }, 'blueprint-board-minimap') : null;
+    if (boardMini) {
+      boardMini.setAttribute('aria-label', '서사 보드 열기');
+      boardMini.setAttribute('aria-haspopup', 'dialog');
+      narrativeBoard.renderMini(boardMini, owner.board);
+      main.append(inner, boardMini, minimap);
+      minimap.style.setProperty('--status-page-start', '200%');
+    } else main.append(inner, minimap);
 
     function updateMinimap(points = narrativeCurve.pointsFor(owner.curve, stages())) {
       narrativeCurve.render(minimap, points, { element, mini: true });
@@ -1171,7 +1184,8 @@
     const tabs = element('div', undefined, 'blueprint-status-tabs');
     tabs.setAttribute('role', 'group');
     tabs.setAttribute('aria-label', '상단 패널 화면');
-    const dots = ['작품 상태창', '서사 곡선 미니맵'].map((label, index) => {
+    const labels = hasBoard ? ['작품 상태창', '서사 보드 미니맵', '서사 곡선 미니맵'] : ['작품 상태창', '서사 곡선 미니맵'];
+    const dots = labels.map((label, index) => {
       const dot = button('', () => selectStatusPage(index), 'blueprint-status-dot');
       dot.setAttribute('aria-label', label);
       tabs.append(dot);
@@ -1197,7 +1211,7 @@
 
     function selectStatusPage(index) {
       statusPage = index;
-      if (index === 1 && !minimap.firstElementChild) updateMinimap();
+      if (index === curvePage && !minimap.firstElementChild) updateMinimap();
       syncPanels();
     }
 
@@ -1209,10 +1223,11 @@
       memoPanel.classList.toggle('is-folded', !memoOpen);
       switcher.classList.toggle('has-tabs', statusOpen);
       tabs.hidden = !statusOpen;
-      expandCurve.hidden = !statusOpen || statusPage !== 1;
-      main.classList.toggle('is-curve', statusPage === 1);
-      inner.inert = statusPage === 1;
-      minimap.inert = statusPage !== 1;
+      expandCurve.hidden = !statusOpen || statusPage !== curvePage;
+      main.style.setProperty('--status-rest', -100 * statusPage + '%');
+      inner.inert = statusPage !== 0;
+      if (boardMini) boardMini.inert = statusPage !== 1;
+      minimap.inert = statusPage !== curvePage;
       dots.forEach((dot, index) => dot.setAttribute('aria-pressed', index === statusPage));
       grip.setAttribute('aria-expanded', statusOpen);
       memoButton.setAttribute('aria-expanded', memoOpen);
@@ -1230,14 +1245,14 @@
     titleRow.append(titleField, reset);
     inner.prepend(titleRow);
     status.append(main, tools, memoPanel);
-    if (statusPage === 1) updateMinimap();
+    if (statusPage === curvePage) updateMinimap();
     syncPanels();
-    enablePanelDrag(main, inner, syncPanels, selectStatusPage, () => {
+    enablePanelDrag(main, inner, syncPanels, selectStatusPage, curvePage, () => {
       if (!minimap.firstElementChild) updateMinimap();
     });
   }
 
-  function enablePanelDrag(panel, content, syncPanels, selectStatusPage, prepareMinimap) {
+  function enablePanelDrag(panel, content, syncPanels, selectStatusPage, lastPage, prepareMinimap) {
     let drag;
     status.onpointerdown = event => {
       if (!event.isPrimary || event.button !== 0) return;
@@ -1270,8 +1285,8 @@
         status.setPointerCapture(event.pointerId);
       }
       if (drag.axis === 'horizontal') {
-        const start = statusPage ? -drag.width : 0;
-        panel.style.setProperty('--status-slide', Math.max(-drag.width, Math.min(0, start + dx)) + 'px');
+        const start = -statusPage * drag.width;
+        panel.style.setProperty('--status-slide', Math.max(-lastPage * drag.width, Math.min(0, start + dx)) + 'px');
       } else {
         panel.style.height = Math.max(0, Math.min(drag.max, drag.height + dy)) + 'px';
       }
@@ -1285,7 +1300,8 @@
       if (gesture.axis === 'horizontal') {
         suppressStatusSwipeUntil = performance.now() + 400;
         const dx = event.clientX - gesture.x;
-        const next = !cancelled && Math.abs(dx) >= Math.min(60, gesture.width * .2) ? Number(dx < 0) : statusPage;
+        const next = !cancelled && Math.abs(dx) >= Math.min(60, gesture.width * .2)
+          ? Math.max(0, Math.min(lastPage, statusPage + (dx < 0 ? 1 : -1))) : statusPage;
         // Commit the drag position before reinstating the transition to its resting page.
         panel.getBoundingClientRect();
         panel.classList.remove('is-sliding');
@@ -2047,11 +2063,13 @@
         !validMap(connections, isText) || !validMap(review, value => settings.reviewStates.includes(value)) ||
         !validMap(pages, validPage) || !requiredPages.every(id => Object.hasOwn(pages, id)) ||
         (entry.curve !== undefined && !narrativeCurve.isValid(entry.curve, new Set(requiredPages))) ||
+        (entry.board !== undefined && !narrativeBoard.isValid(entry.board)) ||
         (isLongBlueprint(type) && entry.formulaEntries !== undefined && !narrativeV2Fields.valid(entry.formulaEntries, type))) {
       throw new Error('설계도 복원에 필요한 정보가 누락되었거나 손상되었습니다.');
     }
     return { id, type, title, version, mode: entry.mode, values, omitted, connections, review, memo, pages, createdAt, updatedAt,
       ...(entry.curve === undefined ? {} : { curve: entry.curve }),
+      ...(entry.board === undefined ? {} : { board: entry.board }),
       ...(isLongBlueprint(type) && entry.formulaEntries !== undefined ? { formulaEntries: entry.formulaEntries } : {}) };
   }
 
@@ -2208,7 +2226,8 @@
 
   async function resetDraft() {
     if (!await confirmAction('현재 설계도를 초기화하시겠습니까?')) return;
-    draft = { ...fresh(), id: draft.id, createdAt: draft.createdAt };
+    const { id, createdAt, board } = draft;
+    draft = { ...fresh(), id, createdAt, ...(board === undefined ? {} : { board }) };
     persistDraft('현재 설계도를 초기화했습니다.');
     activeStep = 0;
     go('editor', { keepNotice: true });
