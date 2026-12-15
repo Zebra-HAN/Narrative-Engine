@@ -330,3 +330,56 @@
   .narrative-board-inspector label { flex-wrap: wrap; }
   .narrative-board-hint { grid-area: hint; padding: 3px 6px; }
 }
+
+.narrative-board-confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: #081324ad;
+}
+.narrative-board-confirm-panel {
+  box-sizing: border-box;
+  width: min(100%, 380px);
+  padding: 15px;
+  border: 1px solid var(--board-border);
+  border-radius: 12px;
+  background: #182d48;
+}
+.narrative-board-confirm-panel p { margin: 0 0 12px; }
+.narrative-board-confirm-panel > div { display: flex; gap: 6px; }
+.narrative-board-confirm-panel button { flex: 1; }
+.narrative-board-confirm-panel button:last-child { background: #ead09b; color: #16243c; }
+
+@media (orientation: portrait) {
+  .narrative-board-dialog.is-board-rotated[open] {
+    inset: 0 auto auto 100vw;
+    margin: 0;
+    width: var(--board-rotated-width, 100dvh);
+    height: 100vw;
+    transform-origin: top left;
+    transform: rotate(90deg);
+    border: 0;
+    border-radius: 0;
+    padding: env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) env(safe-area-inset-top);
+    grid-template: "chrome chrome" auto "canvas inspector" minmax(0, 1fr) "hint hint" auto / minmax(0, 1fr) auto;
+  }
+  .is-board-rotated .narrative-board-window-toggle { display: none; }
+  .is-board-rotated .narrative-board-chrome { display: flex; grid-area: chrome; align-items: stretch; z-index: 2; }
+  .is-board-rotated .narrative-board-header { flex: none; gap: 5px; padding: 4px 6px; }
+  .is-board-rotated .narrative-board-toolbar { flex: 1; gap: 4px; padding: 4px; }
+  .is-board-rotated .narrative-board-viewport { grid-area: canvas; }
+  .is-board-rotated .narrative-board-inspector:not([hidden]) {
+    grid-area: inspector;
+    width: 158px;
+    box-sizing: border-box;
+    align-content: start;
+    overflow: auto;
+    border-top: 0;
+    border-left: 1px solid var(--board-border);
+  }
+  .is-board-rotated .narrative-board-inspector input[type="text"] { max-width: 100%; }
+  .is-board-rotated .narrative-board-hint { grid-area: hint; padding: 3px 6px; }
+}

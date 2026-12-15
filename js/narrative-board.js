@@ -27,6 +27,8 @@ const narrativeBoard = (() => {
         (board.orientation !== undefined && !orientationValid(board.orientation)) ||
         (board.otherCamera !== undefined && !cameraValid(board.otherCamera)) ||
         (board.snap !== undefined && typeof board.snap !== 'boolean') ||
+        (board.slots !== undefined && typeof board.slots !== 'boolean') ||
+        (board.slots && !board.line) ||
         (board.line != null && (!finite(board.line.horizontal) || !finite(board.line.vertical))) ||
         (board.points !== undefined && !Array.isArray(board.points))) return false;
     const blockIds = new Set(board.blocks.map(block => block?.id));
@@ -43,7 +45,10 @@ const narrativeBoard = (() => {
       board.groups.every(group => group && key(group.id) && text(group.title)) &&
       board.blocks.every(block => block && key(block.id) && text(block.title) && text(block.body) && color(block.color) &&
         ['block', 'memo'].includes(block.kind) && sizeValid(block) &&
-        (block.other === undefined || sizeValid(block.other)) && (block.group === null || groupIds.has(block.group))) &&
+        (block.other === undefined || sizeValid(block.other)) &&
+        (block.slotPoint === undefined || pointIds.has(block.slotPoint)) &&
+        (!board.slots || (isStage(block) ? block.stageSlot >= 0 && block.stageSlot < 7
+          : Number.isInteger(block.slot) && block.slot >= 0 && block.slot < 6)) && (block.group === null || groupIds.has(block.group))) &&
       board.links.every(link => link && key(link.id) && endpoint(link.from) && endpoint(link.to) &&
         link.from.id !== link.to.id && color(link.color) && text(link.label) &&
         ['solid', 'dash'].includes(link.style) && ['none', 'one', 'both'].includes(link.direction));
@@ -96,7 +101,31 @@ const narrativeBoard = (() => {
       const from = byId.get(link.from.id), to = byId.get(link.to.id);
       if (!from || !to) continue;
       const start = point(from, link.from.port), end = point(to, link.to.port);
-      const { path, midX, midY } = curve(start, end);
+      const horizontal = board.orientation === 'horizontal';
+      const sameLane = from.w && to.w && (isStage(from) === isStage(to)) && board.slots;
+      let route = curve(start, end);
+      if (sameLane) {
+        const cross = board.line[board.orientation] + (isStage(from) ? -34 : 34);
+        const toward = isStage(from) ? 1 : -1;
+        const waypoint = (position, block) => horizontal
+          ? { x: position.dx ? position.x + position.dx * 12 : position.x,
+            y: position.dy === -toward ? position.y - toward * 12 : cross,
+            outside: position.dy === -toward ? block.x + block.w + 12 : null }
+          : { y: position.dy ? position.y + position.dy * 12 : position.y,
+            x: position.dx === -toward ? position.x - toward * 12 : cross,
+            outside: position.dx === -toward ? block.y + block.h + 12 : null };
+        const A = waypoint(start, from), B = waypoint(end, to);
+        const d = (v, source, reverse) => {
+          const sequence = horizontal
+            ? (v.outside === null ? [[v.x, source.y], [v.x, cross]] : [[source.x, v.y], [v.outside, v.y], [v.outside, cross]])
+            : (v.outside === null ? [[source.x, v.y], [cross, v.y]] : [[v.x, source.y], [v.x, v.outside], [cross, v.outside]]);
+          return (reverse ? sequence.reverse() : sequence).map(([x, y]) => `L${x},${y}`).join(' ');
+        };
+        route = { path: `M${start.x},${start.y} ${d(A,start,false)} ${d(B,end,true)} L${end.x},${end.y}`,
+          midX: horizontal ? (start.x + end.x) / 2 : cross,
+          midY: horizontal ? cross : (start.y + end.y) / 2 };
+      }
+      const { path, midX, midY } = route;
       const group = svg('g', { class: 'narrative-board-link' });
       const attrs = { d: path, fill: 'none', stroke: link.color, 'stroke-width': link.id === active ? 4 : 2.5 };
       if (link.style === 'dash') attrs['stroke-dasharray'] = '8 6';
@@ -146,140 +175,141 @@ const narrativeBoard = (() => {
     return result + '…';
   }
 
+  const stagePhases = () => SHORT_STORY_BLUEPRINT.phases.filter(phase => phase.color);
+  const isStage = block => Number.isInteger(block.stageSlot);
+  const slotAxis = board => board.orientation === 'horizontal' ? 'x' : 'y';
+  const slotExtent = axis => axis === 'x' ? 'w' : 'h';
+
+  function arrangeSlots(board) {
+    const axis = slotAxis(board), cross = axis === 'x' ? 'y' : 'x';
+    const extent = slotExtent(axis), depth = slotExtent(cross);
+    const stages = stagePhases().map((_, index) => board.blocks.find(block => block.stageSlot === index));
+    const lanes = stages.slice(1).map((_, index) => board.blocks.filter(block => !isStage(block) && block.slot === index));
+    function place(block, center, side) {
+      if (!block) return;
+      block[axis] = center - block[extent] / 2;
+      block[cross] = board.line[board.orientation] + (side < 0 ? -72 - block[depth] : 72);
+      const dot = board.points.find(point => point.id === block.slotPoint);
+      if (dot) dot.along = center;
+    }
+    let position = 120;
+    place(stages[0], position, -1);
+    lanes.forEach((blocks, index) => {
+      const widest = Math.max(0, ...blocks.map(block => block[extent]));
+      const edge = Math.max(stages[index]?.[extent] ?? 192, stages[index + 1]?.[extent] ?? 192);
+      const pitch = Math.max(240, (blocks.length + 1) * (Math.max(widest, edge) + 28));
+      blocks.forEach((block, at) => place(block, position + pitch * (at + 1) / (blocks.length + 1), 1));
+      position += pitch;
+      place(stages[index + 1], position, -1);
+    });
+  }
+
   function renderMini(target, board) {
     target.replaceChildren();
-    if (!board || (!board.blocks.length && !board.line)) {
+    if (!board?.blocks.length && !board?.line) {
       target.append(element('span', '서사 보드 열기', 'narrative-board-mini-empty'));
       return;
     }
-
-    // Use the preview's own pixel dimensions to avoid scaling text a second time.
     const size = target.getBoundingClientRect();
     const width = size.width > 20 ? size.width - 14 : 360;
     const height = size.height > 20 ? size.height - 10 : 120;
-    const horizontal = board.orientation === 'horizontal' || !board.line;
-    const fixed = board.line?.[board.orientation];
-    const hasLine = Number.isFinite(fixed);
-    const stages = new Set(SHORT_STORY_BLUEPRINT.phases.filter(phase => phase.color).map(phase => phase.title));
-    const blocks = board.blocks.map(block => {
-      const along = horizontal ? block.x + block.w / 2 : block.y + block.h / 2;
-      const cross = horizontal ? block.y + block.h / 2 : block.x + block.w / 2;
-      const stage = stages.has(block.title);
-      return { ...block, along, cross, stage };
+    const art = svg('svg', { viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' });
+    const phases = stagePhases();
+    const representatives = phases.map((phase, index) => board.blocks.find(block => block.stageSlot === index ||
+      (!board.slots && block.title === phase.title && block.color.toLowerCase() === phase.color.toLowerCase())));
+    const represented = new Set(representatives.filter(Boolean).map(block => block.id));
+    const remaining = board.blocks.filter(block => !represented.has(block.id));
+    const tiles = new Map();
+    const gap = 3, margin = 2;
+    const column = (width - margin * 2 + gap) / phases.length;
+    const axisY = Math.round(height * .51);
+    const topHeight = Math.max(18, axisY - 9);
+    const bottomY = axisY + 7;
+    const bottomHeight = Math.max(15, height - bottomY - 2);
+    const axis = slotAxis(board);
+
+    function tile(block, x, y, w, h) {
+      const box = { ...block, x, y, w, h };
+      tiles.set(block.id, box);
+      return box;
+    }
+    phases.forEach((phase, index) => {
+      const block = representatives[index] ?? { id: 'phase-' + index, title: phase.title, color: phase.color, body: '' };
+      tile(block, margin + index * column, 2, column - gap, topHeight);
     });
-    const points = new Map((board.points ?? []).map(dot => [dot.id, dot]));
+    const capacity = Math.max(1, Math.min(12, Math.floor(width / 48)));
+    const showCount = remaining.length > capacity ? capacity - 1 : remaining.length;
     const degree = new Map();
     for (const link of board.links) {
-      for (const { id } of [link.from, link.to]) degree.set(id, (degree.get(id) ?? 0) + 1);
+      for (const end of [link.from, link.to]) degree.set(end.id, (degree.get(end.id) ?? 0) + 1);
     }
-    const byPosition = (a, b) => a.along - b.along || a.cross - b.cross;
-    const byPriority = (a, b) => Number(b.stage) - Number(a.stage) ||
-      (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0) || byPosition(a, b);
-
-    // Pack labeled rows by story order and reserve space for the overflow count.
-    const capacity = limit(Math.floor((width + 4) / 45), 1, 14);
-    const compactRows = height < 65;
-    const split = hasLine ? fixed : blocks.reduce((sum, block) => sum + block.cross, 0) / (blocks.length || 1);
-    const upper = [], lower = [];
-    for (const block of blocks) (block.stage || block.cross < split ? upper : lower).push(block);
-    const primary = compactRows ? blocks.toSorted(byPriority) : upper.toSorted(byPriority);
-    const secondary = compactRows ? [] : lower.toSorted(byPriority);
-    const topCount = Math.min(capacity, primary.length);
-    const bottomCount = Math.min(capacity, secondary.length);
-    let hidden = blocks.length - topCount - bottomCount;
-    const overflowRow = secondary.length || !compactRows ? secondary : primary;
-    const topVisible = primary.slice(0, topCount - (hidden && overflowRow === primary && topCount === capacity ? 1 : 0));
-    const bottomVisible = secondary.slice(0, bottomCount - (hidden && overflowRow === secondary && bottomCount === capacity ? 1 : 0));
-    hidden = blocks.length - topVisible.length - bottomVisible.length;
-    const top = topVisible.sort(byPosition);
-    const bottom = bottomVisible.sort(byPosition);
-    if (hidden) (compactRows ? top : bottom).push({ title: '+' + hidden, overflow: true });
-
-    const art = svg('svg', { viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' });
-    const tiles = new Map();
-    const rowHeight = compactRows ? 22 : limit(height * .27, 23, 34);
-    const axisY = compactRows ? height - 8 : height / 2;
-    function row(entries, y) {
-      if (!entries.length) return;
-      const gap = 4;
-      const count = entries.length;
-      const desired = entries.map(entry => limit(previewWidth(entry.title || '제목 없음') + 12, 33, 97));
-      const available = width - (count - 1) * gap - 4;
-      const total = desired.reduce((sum, value) => sum + value, 0);
-      const slack = available - total;
-      const unit = Math.max(0, (available - count * 27) / (total - count * 27));
-      const widths = desired.map(value => Math.min(132, slack >= 0
-        ? value + slack / count : 27 + (value - 27) * unit));
-      const packedWidth = widths.reduce((sum, w) => sum + w, 0) + (count - 1) * gap;
-      let x = (width - packedWidth) / 2;
-      entries.forEach((entry, index) => {
-        const tile = { ...entry, x, y, w: widths[index], h: rowHeight };
-        tiles.set(entry.id ?? 'overflow', tile);
-        x += tile.w + gap;
-      });
-    }
-    row(top, compactRows ? Math.max(1, (axisY - rowHeight) / 2) : (axisY - rowHeight) / 2);
-    row(bottom, axisY + (height - axisY - rowHeight) / 2);
-
-    const visible = board.links.filter(link => {
-      const { from, to } = link;
-      return (tiles.has(from.id) || points.has(from.id)) && (tiles.has(to.id) || points.has(to.id)) &&
-        (tiles.has(from.id) || tiles.has(to.id));
+    const visible = remaining.toSorted((a, b) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0))
+      .slice(0, showCount).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0) || a[axis] - b[axis]);
+    if (visible.length < remaining.length) visible.push({ id: 'overflow', title: '+' + (remaining.length - visible.length) });
+    const lowerWidth = Math.min(column - gap, (width - margin * 2) / (visible.length || 1) - gap);
+    let end = margin;
+    visible.forEach((block, index) => {
+      const upperBound = width - margin - (visible.length - index) * (lowerWidth + gap) + gap;
+      const preferred = block.slot === undefined ? margin + index * (lowerWidth + gap)
+        : margin + (block.slot + 1) * column - lowerWidth / 2;
+      const x = limit(preferred, end, Math.max(end, upperBound));
+      tile(block, x, bottomY, lowerWidth, bottomHeight);
+      end = x + lowerWidth + gap;
     });
-    const anchorTiles = new Map();
-    if (hasLine) {
-      art.append(svg('path', { d: `M2 ${axisY} H${width - 2}`, stroke: '#d8b975', 'stroke-width': 2 }));
-      const incident = new Map();
-      for (const link of visible) {
-        const dot = points.has(link.from.id) ? link.from.id : points.has(link.to.id) ? link.to.id : null;
-        const tile = tiles.get(link.from.id) ?? tiles.get(link.to.id);
-        if (!dot) continue;
-        if (!incident.has(dot)) incident.set(dot, []);
-        incident.get(dot).push(tile.x + tile.w / 2);
-      }
-      const displayed = [...points.values()].filter(dot => incident.has(dot.id))
-        .sort((a, b) => incident.get(b.id).length - incident.get(a.id).length)
-        .slice(0, Math.max(7, capacity * 2)).sort((a, b) => a.along - b.along);
-      displayed.forEach((dot, index) => {
-        const centers = incident.get(dot.id);
-        const preferred = centers.reduce((total, x) => total + x, 0) / centers.length;
-        const left = index ? anchorTiles.get(displayed[index - 1].id).x + 5 : 5;
-        const x = limit(preferred, left, width - 5 - (displayed.length - index - 1) * 5);
-        anchorTiles.set(dot.id, { x, y: axisY });
-      });
-      // Keep the axis legible even when all points are unlinked.
-      if (!displayed.length) {
-        const count = Math.min(7, points.size);
-        for (let index = 0; index < count; index++) {
-          art.append(svg('circle', { cx: (index + 1) * width / (count + 1), cy: axisY, r: 3, fill: '#e9c780' }));
-        }
-      }
+
+    const dots = new Map();
+    for (const block of tiles.values()) {
+      if (block.slotPoint) dots.set(block.slotPoint, block.x + block.w / 2);
     }
-    const center = (endpoint, opposite) => {
-      const dot = anchorTiles.get(endpoint.id);
-      if (dot) return dot;
-      const tile = tiles.get(endpoint.id);
+    const knownPoints = new Set((board.points ?? []).map(dot => dot.id));
+    for (const link of board.links) {
+      const block = tiles.get(link.from.id) ?? tiles.get(link.to.id);
+      const dot = knownPoints.has(link.from.id) ? link.from.id : knownPoints.has(link.to.id) ? link.to.id : null;
+      if (block && dot && !dots.has(dot)) dots.set(dot, block.x + block.w / 2);
+    }
+    if (board.line) art.append(svg('path', { d: `M2 ${axisY} H${width - 2}`, stroke: '#d8b975', 'stroke-width': 2 }));
+    function endpoint(end, opposite) {
+      const block = tiles.get(end.id);
+      if (!block) return dots.has(end.id) ? { x: dots.get(end.id), y: axisY } : null;
       const other = tiles.get(opposite.id);
-      const otherY = other ? other.y + other.h / 2 : axisY;
-      return { x: tile.x + tile.w / 2, y: otherY < tile.y + tile.h / 2 ? tile.y : tile.y + tile.h };
-    };
-    for (const link of visible) {
-      if ([link.from.id, link.to.id].some(id => !tiles.has(id) && !anchorTiles.has(id))) continue;
-      const from = center(link.from, link.to), to = center(link.to, link.from);
-      const mid = (from.y + to.y) / 2;
-      const attrs = { d: `M${from.x} ${from.y} C${from.x} ${mid} ${to.x} ${mid} ${to.x} ${to.y}`,
-        fill: 'none', stroke: link.color, 'stroke-width': 1.5 };
+      const targetY = other ? other.y + other.h / 2 : axisY;
+      return { x: block.x + block.w / 2, y: targetY < block.y + block.h / 2 ? block.y : block.y + block.h };
+    }
+    for (const link of board.links) {
+      const a = endpoint(link.from, link.to), b = endpoint(link.to, link.from);
+      if (!a || !b || (!tiles.has(link.from.id) && !tiles.has(link.to.id))) continue;
+      const middle = a.y === b.y ? (a.y + axisY) / 2 : axisY;
+      const attrs = { d: `M${a.x},${a.y} V${middle} H${b.x} V${b.y}`, fill: 'none',
+        stroke: link.color, 'stroke-width': 1.2 };
       if (link.style === 'dash') attrs['stroke-dasharray'] = '3 2';
       art.append(svg('path', attrs));
     }
-    for (const { x, y } of anchorTiles.values()) art.append(svg('circle', { cx: x, cy: y, r: 3, fill: '#e9c780' }));
-    for (const tile of tiles.values()) {
-      const { x, y, w, h } = tile;
-      art.append(svg('rect', { x, y, width: w, height: h, rx: 5, fill: tile.color ?? '#284663' }));
-      const label = svg('text', { x: x + w / 2, y: y + h / 2, 'dominant-baseline': 'central',
-        'text-anchor': 'middle', 'font-size': 11, fill: tile.overflow ? '#e9f1fb' : '#101d32' });
-      label.textContent = previewLabel(tile.title, w - 8);
-      art.append(label);
+    for (const x of dots.values()) art.append(svg('circle', { cx: x, cy: axisY, r: 2.6, fill: '#e9c780' }));
+    for (const block of tiles.values()) {
+      const { x, y, w, h } = block;
+      const titleHeight = 13;
+      art.append(svg('rect', { x, y, width: w, height: h, rx: 3, fill: '#f7f9fc' }));
+      art.append(svg('rect', { x, y, width: w, height: titleHeight, rx: 2, fill: block.color ?? '#b9c9dc' }));
+      const available = (w - 3) * 11;
+      const titleSize = limit(available / Math.max(1, previewWidth(block.title)), 8, 9);
+      const title = svg('text', { x: x + w / 2, y: y + 9.5, 'text-anchor': 'middle',
+        'font-size': titleSize, fill: '#172949' });
+      title.textContent = previewLabel(block.title, available / titleSize + .01);
+      art.append(title);
+      const words = Array.from((block.body ?? '').replace(/\s+/g, ' ').trim());
+      const lines = Math.max(0, Math.min(3, Math.floor((h - titleHeight - 2) / 10)));
+      for (let index = 0; index < lines && words.length; index++) {
+        let available = (w - 5) * 11 / 8.5;
+        let line = '';
+        while (words.length && available >= glyphWidth(words[0])) {
+          const char = words.shift();
+          line += char;
+          available -= glyphWidth(char);
+        }
+        const body = svg('text', { x: x + 2.5, y: y + titleHeight + 8 + index * 10, 'font-size': 8.5, fill: '#263b53' });
+        body.textContent = index === lines - 1 && words.length ? line.slice(0, -1) + '…' : line;
+        art.append(body);
+      }
     }
     target.append(art);
   }
@@ -327,8 +357,19 @@ const narrativeBoard = (() => {
     });
     fullscreen.className = 'narrative-board-window-toggle';
     fullscreen.setAttribute('aria-pressed', false);
+    const rotated = () => dialog.classList.contains('is-board-rotated') && matchMedia('(orientation: portrait)').matches;
+    const landscape = button('가로 작업', () => {
+      const enabled = dialog.classList.toggle('is-board-rotated');
+      landscape.textContent = enabled ? '가로 작업 해제' : '가로 작업';
+      landscape.setAttribute('aria-pressed', enabled);
+      fitKeyboard();
+    });
+    landscape.className = 'narrative-board-landscape-toggle';
+    landscape.hidden = !mobile;
+    landscape.setAttribute('aria-pressed', false);
+    const reset = button('초기화', showReset);
     const actions = element('div');
-    actions.append(fullscreen, close);
+    actions.append(reset, landscape, fullscreen, close);
     header.append(title, actions);
     const chrome = element('div', undefined, 'narrative-board-chrome');
     chrome.append(header, toolbar);
@@ -341,9 +382,49 @@ const narrativeBoard = (() => {
       return control;
     }
 
+    function showReset() {
+      const overlay = element('div', undefined, 'narrative-board-confirm');
+      const panel = element('section', undefined, 'narrative-board-confirm-panel');
+      panel.setAttribute('role', 'alertdialog');
+      panel.setAttribute('aria-modal', 'true');
+      panel.setAttribute('aria-labelledby', 'board-reset-question');
+      const message = element('p', '현재 서사 보드의 작성 내용을 초기화하고 기본 템플릿으로 되돌리겠습니까?');
+      message.id = 'board-reset-question';
+      function finish() {
+        overlay.remove();
+        for (const child of dialog.children) child.inert = false;
+        reset.focus();
+      }
+      const cancel = button('취소', finish);
+      const accept = button('초기화', () => {
+        finish();
+        edit(() => {
+          const { orientation } = board;
+          Object.assign(board, empty(), { orientation, slots: true, line: null, points: [],
+            otherCamera: undefined, snap: true });
+          addTemplate();
+        });
+        fit();
+      });
+      for (const child of dialog.children) child.inert = true;
+      const buttons = element('div');
+      buttons.append(cancel, accept);
+      panel.append(message, buttons);
+      overlay.append(panel);
+      dialog.append(overlay);
+      overlay.addEventListener('keydown', event => {
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(); }
+        if (event.key === 'Tab') {
+          event.preventDefault();
+          (document.activeElement === cancel ? accept : cancel).focus();
+        }
+      });
+      cancel.focus();
+    }
+
     function snapshot() {
-      const { blocks, links, groups, line, points, orientation, camera, otherCamera, snap } = board;
-      return structuredClone({ blocks, links, groups, line, points, orientation, camera, otherCamera, snap });
+      const { blocks, links, groups, line, points, orientation, camera, otherCamera, snap, slots } = board;
+      return structuredClone({ blocks, links, groups, line, points, orientation, camera, otherCamera, snap, slots });
     }
     function remember(previous = snapshot()) {
       undo.push(previous);
@@ -359,6 +440,12 @@ const narrativeBoard = (() => {
     function edit(change) {
       remember();
       change();
+      for (const block of board.blocks) {
+        if (block.slotPoint && !board.links.some(link =>
+          (link.from.id === block.id && link.to.id === block.slotPoint) ||
+          (link.to.id === block.id && link.from.id === block.slotPoint))) delete block.slotPoint;
+      }
+      arrangeSlots(board);
       save();
       render();
     }
@@ -389,6 +476,9 @@ const narrativeBoard = (() => {
       });
     });
     const direction = selectInput('보기 방향', board.orientation, [['horizontal', '가로형'], ['vertical', '세로형']], changeOrientation);
+    const phases = stagePhases();
+    const slotPicker = selectInput('추가할 구간', '0', phases.slice(0, -1).map((phase, index) =>
+      [String(index), phase.title + ' – ' + phases[index + 1].title]), () => {});
     const gridToggle = button('격자 정렬', () => {
       board.snap = !board.snap;
       save();
@@ -407,7 +497,7 @@ const narrativeBoard = (() => {
     zoom.setAttribute('aria-label', '배율');
     const tools = element('details', undefined, 'narrative-board-more');
     tools.append(element('summary', '편집 도구'), multi, group, addPoint, gridToggle, loadTemplate, undoButton, redoButton);
-    toolbar.append(button('+ 블록', () => add('block')), button('+ 메모', () => add('memo')),
+    toolbar.append(slotPicker, button('+ 블록', () => add('block')), button('+ 메모', () => add('memo')),
       ...modes.map(([, control]) => control), tools, direction,
       button('−', () => zoomCenter(.8)), zoom, button('+', () => zoomCenter(1.25)), button('전체 보기', fit));
     toolbar.querySelectorAll('button').forEach(control => {
@@ -453,6 +543,7 @@ const narrativeBoard = (() => {
       if (selectedPoint) {
         edit(() => {
           board.points = board.points.filter(entry => entry.id !== selectedPoint);
+          board.blocks.filter(block => block.slotPoint === selectedPoint).forEach(block => { delete block.slotPoint; });
           board.links = board.links.filter(link => link.from.id !== selectedPoint && link.to.id !== selectedPoint);
           selectedPoint = pending = undefined;
         });
@@ -463,7 +554,15 @@ const narrativeBoard = (() => {
         });
       } else if (selection.size) {
         edit(() => {
+          const removed = board.blocks.filter(block => selection.has(block.id));
+          const privatePoints = new Set(removed.map(block => block.slotPoint).filter(Boolean));
+          for (const link of board.links) {
+            if (privatePoints.has(link.from.id) && !selection.has(link.to.id)) privatePoints.delete(link.from.id);
+            if (privatePoints.has(link.to.id) && !selection.has(link.from.id)) privatePoints.delete(link.to.id);
+          }
+          board.points = board.points.filter(dot => !privatePoints.has(dot.id));
           board.blocks = board.blocks.filter(block => !selection.has(block.id));
+          board.links = board.links.filter(link => !privatePoints.has(link.from.id) && !privatePoints.has(link.to.id));
           board.links = board.links.filter(link => !selection.has(link.from.id) && !selection.has(link.to.id));
           pruneGroups();
           selection.clear();
@@ -484,33 +583,95 @@ const narrativeBoard = (() => {
       return block.other ?? { x: y + (h - w) / 2, y: x + (w - h) / 2, w, h };
     }
 
+    function ensureSlotPoint(block, legacy = false) {
+      if (board.points.some(dot => dot.id === block.slotPoint)) return;
+      const connected = board.links.filter(link => link.from.id === block.id || link.to.id === block.id);
+      const candidates = connected.map(link => link.from.id === block.id ? link.to : link.from)
+        .filter(endpoint => endpoint.port === 'center');
+      const owned = candidates.find(endpoint => board.links.every(link => {
+        if (link.from.id !== endpoint.id && link.to.id !== endpoint.id) return true;
+        return link.from.id === block.id || link.to.id === block.id;
+      }));
+      if (owned) {
+        block.slotPoint = owned.id;
+        return;
+      }
+      // Shared legacy anchors retain their positions and relationships.
+      if (legacy && candidates.length) return;
+      const dot = { id: id(), along: 0 };
+      block.slotPoint = dot.id;
+      board.points.push(dot);
+      board.links.push({ id: id(), from: { id: block.id,
+        port: board.orientation === 'horizontal' ? (isStage(block) ? 's' : 'n') : (isStage(block) ? 'e' : 'w') },
+        to: { id: dot.id, port: 'center' }, color: block.color, style: 'solid', direction: 'none', label: '' });
+    }
+
+    function migrateSlots() {
+      if (board.slots === true) return false;
+      ensureLine();
+      const axis = slotAxis(board), extent = slotExtent(axis);
+      const center = block => block[axis] + block[extent] / 2;
+      const sorted = board.blocks.toSorted((a, b) => center(a) - center(b));
+      const phases = stagePhases();
+      const representatives = new Map();
+      phases.forEach((phase, index) => {
+        const match = sorted.find(block => block.title === phase.title && block.color.toLowerCase() === phase.color.toLowerCase());
+        if (match) {
+          match.stageSlot = index;
+          representatives.set(index, match);
+        }
+      });
+      board.blocks = sorted;
+      const free = sorted.filter(block => !isStage(block));
+      free.forEach((block, index) => {
+        const preceding = [...representatives].filter(([, stage]) => center(stage) <= center(block)).at(-1);
+        block.slot = preceding ? Math.min(5, preceding[0]) : representatives.size ? 0
+          : Math.min(5, Math.floor(6 * index / free.length));
+      });
+      board.slots = true;
+      for (const block of board.blocks) ensureSlotPoint(block, true);
+      arrangeSlots(board);
+      return true;
+    }
+
+    function slotAt(position) {
+      const axis = slotAxis(board), extent = slotExtent(axis);
+      const stages = stagePhases();
+      let edge = 120;
+      for (let index = 0; index < stages.length - 1; index++) {
+        const current = board.blocks.find(block => block.stageSlot === index);
+        const next = board.blocks.find(block => block.stageSlot === index + 1);
+        const blocks = board.blocks.filter(block => block.slot === index && !isStage(block));
+        edge += Math.max(240, (blocks.length + 1) * (Math.max(current?.[extent] ?? 192,
+          next?.[extent] ?? 192, ...blocks.map(block => block[extent])) + 28));
+        if (position < edge) return index;
+      }
+      return 5;
+    }
+
+    function moveIntoSlot(blocks, target, position, axis) {
+      const extent = slotExtent(axis);
+      const ids = new Set(blocks.map(block => block.id));
+      const moved = blocks.toSorted((a, b) => a[axis] - b[axis]);
+      const remaining = board.blocks.filter(block => !ids.has(block.id));
+      const after = remaining.findIndex(block => !isStage(block) && block.slot === target &&
+        block[axis] + block[extent] / 2 > position);
+      moved.forEach(block => { block.slot = target; });
+      remaining.splice(after < 0 ? remaining.length : after, 0, ...moved);
+      board.blocks = remaining;
+    }
+
     function addTemplate() {
       ensureLine();
-      const horizontal = board.orientation === 'horizontal';
-      const templateGap = 240;
-      function startAfter(axis, span, blocks, points) {
-        if (!blocks.length && !points.length) return templateGap / 2;
-        const tail = Math.max(0, ...blocks.map(block => block[axis] + block[span]), ...points);
-        return (Math.ceil(tail / templateGap) + 1) * templateGap;
-      }
-      const offset = startAfter(horizontal ? 'x' : 'y', horizontal ? 'w' : 'h',
-        board.blocks, board.points.map(dot => dot.along));
-      const otherOffset = startAfter(horizontal ? 'y' : 'x', horizontal ? 'h' : 'w',
-        board.blocks.map(otherLayout), board.points.map(dot => dot.other ?? dot.along));
-      const stages = SHORT_STORY_BLUEPRINT.phases.filter(phase => phase.color);
-      stages.forEach((stage, index) => {
-        const at = offset + index * templateGap;
-        const otherAt = otherOffset + index * templateGap;
-        const h = { x: (horizontal ? at : otherAt) - 96, y: board.line.horizontal - 180, w: 192, h: 120 };
-        const v = { x: board.line.vertical - 264, y: (horizontal ? otherAt : at) - 60, w: 192, h: 120 };
+      board.slots = true;
+      stagePhases().forEach((stage, index) => {
+        if (board.blocks.some(block => block.stageSlot === index)) return;
         const block = { id: id(), kind: 'block', title: stage.title, body: '', color: stage.color,
-          ...(horizontal ? h : v), other: horizontal ? v : h, group: null };
-        const dot = { id: id(), along: at, other: otherAt };
+          x: 0, y: 0, w: 192, h: 120, group: null, stageSlot: index };
         board.blocks.push(block);
-        board.points.push(dot);
-        board.links.push({ id: id(), from: { id: block.id, port: horizontal ? 's' : 'e' },
-          to: { id: dot.id, port: 'center' }, color: stage.color, style: 'solid', direction: 'none', label: '' });
+        ensureSlotPoint(block);
       });
+      arrangeSlots(board);
       selection.clear();
       selectedPoint = selectedLink = editingBlock = pending = undefined;
       mode = 'select';
@@ -530,6 +691,7 @@ const narrativeBoard = (() => {
       }
       [board.camera, board.otherCamera] = [board.otherCamera, board.camera];
       board.orientation = next;
+      arrangeSlots(board);
       pending = undefined;
       if (!board.camera) fit();
       else save();
@@ -537,32 +699,27 @@ const narrativeBoard = (() => {
     }
 
     function add(kind) {
-      const { x, y, scale } = board.camera;
-      const cx = (viewport.clientWidth / 2 - x) / scale;
-      const cy = (viewport.clientHeight / 2 - y) / scale;
+      const axis = slotAxis(board);
+      const { scale } = board.camera;
       const block = { id: id(), kind, title: kind === 'memo' ? '메모' : '사건', body: '',
-        color: kind === 'memo' ? palette[0] : palette[1], x: cx - 105, y: cy - 70,
-        w: 210, h: 140, group: null };
-      // Give each new block a clear starting position and space for the ports.
-      const axis = viewport.clientWidth > 640 ? 'x' : 'y';
-      const span = axis === 'x' ? 'w' : 'h';
-      for (const neighbor of board.blocks.toSorted((a, b) => a[axis] - b[axis])) {
-        const overlaps = block.x < neighbor.x + neighbor.w + 32 && block.x + block.w + 32 > neighbor.x &&
-          block.y < neighbor.y + neighbor.h + 32 && block.y + block.h + 32 > neighbor.y;
-        if (overlaps) block[axis] = neighbor[axis] + neighbor[span] + 32;
-      }
+        color: kind === 'memo' ? palette[0] : palette[1], x: 0, y: 0, w: 210, h: 140, group: null };
       edit(() => {
-        board.blocks.push(block);
+        moveIntoSlot([block], Number(slotPicker.value), Infinity, axis);
+        ensureSlotPoint(block);
         selection = new Set([block.id]);
         editingBlock = block.id;
-        selectedLink = pending = undefined;
+        selectedPoint = selectedLink = pending = undefined;
         mode = 'select';
       });
       const node = world.querySelector(`[data-block="${block.id}"]`);
       const viewRect = viewport.getBoundingClientRect();
-      const blockRect = node.getBoundingClientRect();
-      if (blockRect.right > viewRect.right - 18 || blockRect.bottom > viewRect.bottom - 18) fit();
-      if (matchMedia('(pointer: fine)').matches) node.querySelector('textarea').focus({ preventScroll: true });
+      const rect = node.getBoundingClientRect();
+      if (rect.left < viewRect.left || rect.top < viewRect.top || rect.right > viewRect.right || rect.bottom > viewRect.bottom) {
+        board.camera.x = viewport.clientWidth / 2 - (block.x + block.w / 2) * scale;
+        board.camera.y = viewport.clientHeight / 2 - (block.y + block.h / 2) * scale;
+        paintCamera();
+        save();
+      }
     }
 
     function zoomAt(scale, x, y) {
@@ -629,6 +786,11 @@ const narrativeBoard = (() => {
         if (link) Object.assign(link, { from, to });
         else board.links.push({ id: id(), from, to, color: palette[0], style: 'solid', direction: 'one', label: '' });
         selectedLink = link?.id ?? board.links.at(-1).id;
+        const sourceBlock = board.blocks.find(block => block.id === from.id || block.id === to.id);
+        const endpoint = from.port === 'center' ? from : to.port === 'center' ? to : null;
+        if (sourceBlock && endpoint && !sourceBlock.slotPoint && !board.blocks.some(block => block.slotPoint === endpoint.id)) {
+          sourceBlock.slotPoint = endpoint.id;
+        }
         selection.clear();
         editingBlock = pending = undefined;
       });
@@ -718,9 +880,10 @@ const narrativeBoard = (() => {
           world.querySelector(`[data-block="${block.id}"] .narrative-board-block-title`).textContent = block.title || '제목 없음';
         }), colorInput('블록 색상', block.color, value => edit(() => { block.color = value; })),
         button('복제', () => edit(() => {
-          const { other, ...rest } = block;
-          const copy = { ...rest, id: id(), x: block.x + 32, y: block.y + 32 };
-          board.blocks.push(copy);
+          const { other, stageSlot, slotPoint, ...rest } = block;
+          const copy = { ...rest, id: id(), slot: block.slot ?? Math.min(5, stageSlot ?? 0) };
+          board.blocks.splice(board.blocks.indexOf(block) + 1, 0, copy);
+          ensureSlotPoint(copy);
           selection = new Set([copy.id]);
           editingBlock = copy.id;
         })));
@@ -750,7 +913,7 @@ const narrativeBoard = (() => {
           }))
         );
       }
-      inspector.append(button('삭제', removeSelection), button('선택 해제', () => {
+      inspector.append(button(block ? '블록 삭제' : '삭제', removeSelection), button('선택 해제', () => {
         selection.clear();
         selectedPoint = selectedLink = editingBlock = pending = undefined;
         refreshSelection();
@@ -863,7 +1026,8 @@ const narrativeBoard = (() => {
     let drag, pinch, ignoreClick = 0;
     const local = event => {
       const rect = viewport.getBoundingClientRect();
-      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+      return rotated() ? { x: event.clientY - rect.top, y: rect.right - event.clientX }
+        : { x: event.clientX - rect.left, y: event.clientY - rect.top };
     };
     function pinchPoints() {
       const [a, b] = pointers.values();
@@ -897,9 +1061,9 @@ const narrativeBoard = (() => {
       const groupId = event.target.closest('[data-group]')?.dataset.group;
       const port = event.target.closest('[data-port]')?.dataset.port;
       const kind = editing || mode === 'point' ? 'wait' : mode === 'pan' || event.button === 1 ? 'pan'
-        : dot && mode === 'select' ? 'point' : port ? 'port'
+        : dot && mode === 'select' ? (board.blocks.some(entry => entry.slotPoint === dot.id) ? 'wait' : 'point') : port ? 'port'
         : mode === 'link' && block ? 'wait' : event.target.closest('.narrative-board-resize') ? 'resize'
-          : block || groupId ? 'block' : 'pan';
+          : block && isStage(block) ? 'wait' : block || groupId ? 'block' : 'pan';
       drag = { id: event.pointerId, start, kind, block, groupId, port, dot, along: dot?.along, camera: { ...board.camera } };
     });
     viewport.addEventListener('pointermove', event => {
@@ -934,7 +1098,7 @@ const narrativeBoard = (() => {
           else if (!selection.has(drag.block.id)) selection = new Set([drag.block.id]);
           editingBlock = selection.size === 1 ? [...selection][0] : undefined;
           selectedPoint = selectedLink = undefined;
-          drag.origins = new Map(board.blocks.filter(block => selection.has(block.id)).map(block => [block.id, { ...block }]));
+          drag.origins = new Map(board.blocks.filter(block => selection.has(block.id) && (drag.kind === 'resize' || !isStage(block))).map(block => [block.id, { ...block }]));
           refreshSelection();
         }
       }
@@ -960,8 +1124,13 @@ const narrativeBoard = (() => {
             block.w = Math.max(145, origin.w + dx / board.camera.scale);
             block.h = Math.max(95, origin.h + dy / board.camera.scale);
           } else {
-            block.x = origin.x + dx / board.camera.scale;
-            block.y = origin.y + dy / board.camera.scale;
+            const axis = slotAxis(board);
+            block[axis] = origin[axis] + (axis === 'x' ? dx : dy) / board.camera.scale;
+            const dot = board.points.find(entry => entry.id === block.slotPoint);
+            if (dot) {
+              dot.along = block[axis] + block[slotExtent(axis)] / 2;
+              axisLayer.querySelector(`[data-anchor="${dot.id}"]`).style[axis === 'x' ? 'left' : 'top'] = dot.along + 'px';
+            }
           }
           position(world.querySelector(`[data-block="${block.id}"]`), block);
         }
@@ -996,14 +1165,18 @@ const narrativeBoard = (() => {
           finishConnection({ id: to, port: target.dataset.port });
         }
       } else {
-        if (finished.kind === 'block' && board.snap) {
-          const origin = finished.block ?? board.blocks.find(block => finished.origins.has(block.id));
-          const dx = snap(origin.x) - origin.x, dy = snap(origin.y) - origin.y;
-          for (const block of board.blocks) {
-            if (!finished.origins.has(block.id)) continue;
-            block.x += dx;
-            block.y += dy;
-          }
+        if (finished.kind === 'block' && finished.origins.size) {
+          const axis = slotAxis(board);
+          const moving = board.blocks.filter(block => finished.origins.has(block.id));
+          const leader = finished.block ?? moving[0];
+          const position = leader[axis] + leader[slotExtent(axis)] / 2;
+          moveIntoSlot(moving, limit(slotAt(position), Math.max(0, leader.slot - 1), Math.min(5, leader.slot + 1)), position, axis);
+          slotPicker.value = String(leader.slot);
+          arrangeSlots(board);
+          render();
+        }
+        if (finished.kind === 'resize') {
+          arrangeSlots(board);
           render();
         }
         if (finished.kind === 'point' && board.snap) {
@@ -1068,6 +1241,7 @@ const narrativeBoard = (() => {
         document.activeElement.matches('textarea, input[type="text"]');
       const keyboard = input && window.innerHeight - visual.height > 100 && visual.scale < 1.1;
       dialog.classList.toggle('has-board-keyboard', keyboard);
+      dialog.style.setProperty('--board-rotated-width', (keyboard ? visual.height : window.innerHeight) + 'px');
       if (keyboard) {
         dialog.style.setProperty('--board-keyboard-top', visual.offsetTop + 'px');
         dialog.style.setProperty('--board-keyboard-height', visual.height + 'px');
@@ -1086,6 +1260,7 @@ const narrativeBoard = (() => {
     }, { once: true });
     document.body.append(dialog);
     dialog.showModal();
+    if (existing && migrateSlots()) fit();
     if (!existing) {
       addTemplate();
       const first = board.blocks[0];
