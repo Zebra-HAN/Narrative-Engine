@@ -1,11 +1,11 @@
-const SHELL_CACHE = 'narrative-shell-v26.1216.0840';
+const SHELL_CACHE = 'narrative-shell-v26.1216.0857';
 const IMAGE_CACHE = 'narrative-images-v3';
 const SHELL = [
-  './css/narrative-board.css?v=v26.1216.0840',
-  './data/narrative-board-labels.js?v=v26.1216.0840',
-  './js/narrative-board.js?v=v26.1216.0840',
-  './data/narrative-short-long-review.js?v=v26.1216.0840',
-  "./data/narrative-work-stories.js?v=v26.1216.0840",
+  './css/narrative-board.css?v=v26.1216.0857',
+  './data/narrative-board-labels.js?v=v26.1216.0857',
+  './js/narrative-board.js?v=v26.1216.0857',
+  './data/narrative-short-long-review.js?v=v26.1216.0857',
+  "./data/narrative-work-stories.js?v=v26.1216.0857",
   './images/core/blueprint/genres/adventure.webp',
   './images/core/blueprint/genres/all.svg',
   './images/core/blueprint/genres/conflict.webp',
@@ -13,8 +13,8 @@ const SHELL = [
   './images/core/blueprint/genres/horror.webp',
   './images/core/blueprint/genres/mystery.webp',
   './images/core/blueprint/genres/relationship.webp',
-  './data/narrative-formula-revision.js?v=v26.1216.0840', './data/story-blueprint-v2.js?v=v26.1216.0840', './js/narrative-v2-fields.js?v=v26.1216.0840', './docs/narrative-research/18-stage-blueprint-v2.md', './js/narrative-curve.js', './js/narrative-formula-input.js?v=v26.1216.0840', './js/narrative-workbench.js?v=v26.1216.0840', './docs/narrative-research/18-stage-blueprint-v1.md', './data/narrative-research.js', './js/narrative-research.js', './docs/narrative-research/01-creative-data.md', './docs/narrative-research/03-research-handoff.md', './css/story-blueprint.css?v=v26.1216.0840', './data/story-blueprint.js', './data/story-blueprint-ultra.js', './data/story-blueprint-principles.js', './js/story-blueprint.js?v=v26.1216.0840', './images/core/sub-nav/list_close.webp', './images/core/sub-nav/list_open.webp', './data/character.js', './data/narrative-types.js', './data/narrative.js', './data/world.js', './data/compass.js', './images/core/mine/mining_bg-1.jpg', './css/idea-mine-mining.css', './data/idea-mine-appearance.js', './css/idea-mine.css', './data/idea-mine-materials.js', './js/idea-mine.js', './js/idea-mine-core.js', './', './index.html', './css/style.css', './css/creator-notebook.css', './css/layout-3.css',
-  './css/fantasy-bottom-ui.css', './css/fantasy-top-panel.css', './css/deep-blue-gold-theme.css?v=v26.1216.0840', './js/app.js', './js/vendor/html2canvas.min.js', './images/core/buttons/check.webp',
+  './data/narrative-formula-revision.js?v=v26.1216.0857', './data/story-blueprint-v2.js?v=v26.1216.0857', './js/narrative-v2-fields.js?v=v26.1216.0857', './docs/narrative-research/18-stage-blueprint-v2.md', './js/narrative-curve.js', './js/narrative-formula-input.js?v=v26.1216.0857', './js/narrative-workbench.js?v=v26.1216.0857', './docs/narrative-research/18-stage-blueprint-v1.md', './data/narrative-research.js', './js/narrative-research.js', './docs/narrative-research/01-creative-data.md', './docs/narrative-research/03-research-handoff.md', './css/story-blueprint.css?v=v26.1216.0857', './data/story-blueprint.js', './data/story-blueprint-ultra.js', './data/story-blueprint-principles.js', './js/story-blueprint.js?v=v26.1216.0857', './images/core/sub-nav/list_close.webp', './images/core/sub-nav/list_open.webp', './data/character.js', './data/narrative-types.js', './data/narrative.js', './data/world.js', './data/compass.js', './images/core/mine/mining_bg-1.jpg', './css/idea-mine-mining.css', './data/idea-mine-appearance.js', './css/idea-mine.css', './data/idea-mine-materials.js', './js/idea-mine.js', './js/idea-mine-core.js', './', './index.html', './css/style.css', './css/creator-notebook.css', './css/layout-3.css',
+  './css/fantasy-bottom-ui.css', './css/fantasy-top-panel.css', './css/deep-blue-gold-theme.css?v=v26.1216.0857', './js/app.js', './js/vendor/html2canvas.min.js', './images/core/buttons/check.webp',
   './images/core/buttons/cancel.webp', './images/core/buttons/lock.webp', './images/core/sub-nav/title_divider.webp', './images/core/sub-nav/list_page_new2.webp'];
 
 self.addEventListener('install', event => {

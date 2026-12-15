@@ -1213,10 +1213,19 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  width: var(--blank-size, 10ch);
+  width: max-content;
   min-width: 0;
   margin: 2px;
   font-size: 1rem;
+}
+#screen-story-blueprint .narrative-formula-box-workbench {
+  max-width: 36ch;
+}
+#screen-story-blueprint .narrative-formula-box-workbench::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 10ch;
+  max-width: 100%;
 }
 #screen-story-blueprint .narrative-formula-box > :is(.narrative-formula-blank, .narrative-formula-mirror) {
   box-sizing: border-box;
@@ -1224,11 +1233,14 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   padding: 2px 5px;
   border-width: 1px;
   font: inherit;
+  letter-spacing: inherit;
+  word-spacing: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: normal;
 }
 #screen-story-blueprint .narrative-formula-mirror {
+  grid-area: 1 / 1;
   visibility: hidden;
   border: solid transparent;
 }
@@ -1839,10 +1851,6 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
 }
 
 #screen-story-blueprint .narrative-formula-hint::placeholder { color: #596f87; opacity: .72; }
-.narrative-inline-formula.has-responsive-hints { container-type: inline-size; }
-#screen-story-blueprint .has-responsive-hints .narrative-formula-hint::placeholder {
-  font-size: min(1em, calc((100cqi - var(--hint-insets)) * var(--hint-scale)));
-}
 #screen-story-blueprint .narrative-formula-hint:focus::placeholder { opacity: 0; }
 .blueprint-formula-usage {
   display: grid;

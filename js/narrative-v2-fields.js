@@ -169,8 +169,6 @@ const narrativeV2Fields = (() => {
       next.disabled = index === visibleChoices.length - 1;
       drawSavedPicker(visibleChoices[index], formula.id);
       const parts = narrativeFormulaInput.cleanParts(formula.sentence.split(/_{3,}/));
-      const revisedBase = formula.id === 'base-revised';
-      sentence.classList.toggle('has-responsive-hints', revisedBase);
       sentence.replaceChildren(parts[0]);
       parts.slice(1).forEach((text, blankIndex) => {
         narrativeFormulaInput.appendBlank(sentence, {
@@ -178,7 +176,6 @@ const narrativeV2Fields = (() => {
           value: entry.formulaEntries?.[item.id]?.answers[formula.id]?.[blankIndex] ?? '',
           label: item.title + ' 공식 빈칸 ' + (blankIndex + 1),
           placeholder: upgraded ? formula.hints[blankIndex] : '',
-          responsiveHint: revisedBase,
           onInput(value) {
             const record = slot();
             record.active = formula.id;
