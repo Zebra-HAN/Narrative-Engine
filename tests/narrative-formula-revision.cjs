@@ -43,7 +43,7 @@ const { chromium } = require('playwright');
       assert.equal(await screen.locator('.blueprint-progress-count').textContent(), '0/37');
       await button('핵심 발상 예시', setup).click();
       const setupUsage = setup.locator('.blueprint-formula-usage-panel');
-      assert.equal(await setupUsage.locator('.blueprint-formula-case').count(), 18);
+      assert.equal(await setupUsage.locator('.blueprint-formula-case').count(), 21);
       await button('작품별', setupUsage).click();
       await button('모험·도전', setupUsage).click();
       const romance = setupUsage.locator('section').filter({ has: page.getByRole('heading', { name: 'ROMANCE DAWN' }) });
@@ -234,7 +234,7 @@ const { chromium } = require('playwright');
         return [works.size, base, additional, narrativeV2Fields.valid(legacy, entry.type),
           narrativeV2Fields.writtenText(entry, item, '')];
       });
-      assert.deepEqual(reviewedTotals, [18, 626, 36, true, '주인공은 견습 기사이며 평소 순찰하며 살아간다.']);
+      assert.deepEqual(reviewedTotals, [21, 737, 36, true, '주인공은 견습 기사이며 평소 순찰하며 살아간다.']);
       await page.reload();
       await enterMenu();
       await button('장편 18단계').click();
