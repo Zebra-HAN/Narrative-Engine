@@ -2,7 +2,11 @@
 
 const narrativeBoard = (() => {
   const svgNS = 'http://www.w3.org/2000/svg';
-  const ports = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
+  const ports = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0], center: [0, 0] };
+  const transposedPort = { n: 'w', w: 'n', s: 'e', e: 's', center: 'center' };
+  const gridSize = 24;
+  const snap = value => Math.round(value / gridSize) * gridSize;
+  const flipped = orientation => orientation === 'horizontal' ? 'vertical' : 'horizontal';
   const palette = ['#e7bd6c', '#7dcbd9', '#a8d7a0', '#c8acf0', '#f2a4aa', '#d1dfef'];
   const limit = (value, min, max) => Math.min(max, Math.max(min, value));
   const empty = () => ({ version: 1, blocks: [], links: [], groups: [], camera: { x: 0, y: 0, scale: 1 } });
@@ -12,19 +16,34 @@ const narrativeBoard = (() => {
   const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
   const key = value => typeof value === 'string' && /^[\w-]{1,128}$/.test(value);
 
+  const coordinates = value => value && finite(value.x) && finite(value.y);
+  const cameraValid = value => coordinates(value) && finite(value.scale) && value.scale >= .08 && value.scale <= 3;
+  const orientationValid = value => ['horizontal', 'vertical'].includes(value);
+  const sizeValid = value => coordinates(value) && finite(value.w) && finite(value.h) && value.w >= 145 && value.h >= 95;
+
   function isValid(board) {
     if (!board || board.version !== 1 || !Array.isArray(board.blocks) || !Array.isArray(board.links) ||
-        !Array.isArray(board.groups) || !board.camera || !finite(board.camera.x) || !finite(board.camera.y) ||
-        !finite(board.camera.scale) || board.camera.scale < .08 || board.camera.scale > 3) return false;
+        !Array.isArray(board.groups) || !cameraValid(board.camera) ||
+        (board.orientation !== undefined && !orientationValid(board.orientation)) ||
+        (board.otherCamera !== undefined && !cameraValid(board.otherCamera)) ||
+        (board.snap !== undefined && typeof board.snap !== 'boolean') ||
+        (board.line != null && (!finite(board.line.horizontal) || !finite(board.line.vertical))) ||
+        (board.points !== undefined && !Array.isArray(board.points))) return false;
     const blockIds = new Set(board.blocks.map(block => block?.id));
     const groupIds = new Set(board.groups.map(group => group?.id));
     const linkIds = new Set(board.links.map(link => link?.id));
-    const endpoint = value => value && blockIds.has(value.id) && Object.hasOwn(ports, value.port);
+    const points = board.points ?? [];
+    const pointIds = new Set(points.map(point => point?.id));
+    if (pointIds.size !== points.length || (points.length && !board.line) ||
+        !points.every(point => point && key(point.id) && !blockIds.has(point.id) && finite(point.along) &&
+          (point.other === undefined || finite(point.other)))) return false;
+    const endpoint = value => value && (value.port === 'center'
+      ? pointIds.has(value.id) : blockIds.has(value.id) && Object.hasOwn(ports, value.port));
     return blockIds.size === board.blocks.length && groupIds.size === board.groups.length && linkIds.size === board.links.length &&
       board.groups.every(group => group && key(group.id) && text(group.title)) &&
       board.blocks.every(block => block && key(block.id) && text(block.title) && text(block.body) && color(block.color) &&
-        ['block', 'memo'].includes(block.kind) && finite(block.x) && finite(block.y) && finite(block.w) && finite(block.h) &&
-        block.w >= 145 && block.h >= 95 && (block.group === null || groupIds.has(block.group))) &&
+        ['block', 'memo'].includes(block.kind) && sizeValid(block) &&
+        (block.other === undefined || sizeValid(block.other)) && (block.group === null || groupIds.has(block.group))) &&
       board.links.every(link => link && key(link.id) && endpoint(link.from) && endpoint(link.to) &&
         link.from.id !== link.to.id && color(link.color) && text(link.label) &&
         ['solid', 'dash'].includes(link.style) && ['none', 'one', 'both'].includes(link.direction));
@@ -64,8 +83,14 @@ const narrativeBoard = (() => {
       midY: (start.y + 3 * a.y + 3 * b.y + end.y) / 8 };
   }
 
+  function anchor(board, entry) {
+    const horizontal = board.orientation === 'horizontal';
+    const fixed = board.line[board.orientation];
+    return { id: entry.id, x: horizontal ? entry.along : fixed, y: horizontal ? fixed : entry.along, w: 0, h: 0 };
+  }
+
   function drawLinks(target, board, onPick, active) {
-    const byId = new Map(board.blocks.map(block => [block.id, block]));
+    const byId = new Map([...board.blocks, ...(board.points ?? []).map(entry => anchor(board, entry))].map(block => [block.id, block]));
     target.replaceChildren();
     for (const link of board.links) {
       const from = byId.get(link.from.id), to = byId.get(link.to.id);
@@ -107,29 +132,77 @@ const narrativeBoard = (() => {
 
   function renderMini(target, board) {
     target.replaceChildren();
-    if (!board?.blocks.length) {
-      target.append(element('span', '빈 보드 열기', 'narrative-board-mini-empty'));
+    if (!board || (!board.blocks.length && !board.line)) {
+      target.append(element('span', '서사 보드 열기', 'narrative-board-mini-empty'));
       return;
     }
-    const { left, top, width, height } = bounds(board.blocks);
-    const pad = Math.max(16, Math.max(width, height) * .04);
-    const art = svg('svg', { viewBox: `${left - pad} ${top - pad} ${width + pad * 2} ${height + pad * 2}`,
-      'aria-hidden': 'true' });
-    const lines = svg('g');
-    drawLinks(lines, board);
-    art.append(lines);
-    for (const block of board.blocks) {
+    const transpose = board.line && board.orientation === 'vertical';
+    const project = (x, y) => transpose ? [y, x] : [x, y];
+    const blocks = board.blocks.map(block => {
+      const [x, y] = project(block.x + block.w / 2, block.y + block.h / 2);
+      return { ...block, x, y };
+    });
+    const dots = (board.points ?? []).map(entry => {
+      const center = anchor(board, entry);
+      const [x, y] = project(center.x, center.y);
+      return { ...center, x, y };
+    });
+    const fixed = board.line?.[board.orientation];
+    const height = 126;
+    const { clientWidth, clientHeight } = target;
+    const width = clientHeight > 20 && clientWidth > 30
+      ? limit(Math.round(height * (clientWidth - 24) / (clientHeight - 14)), 240, 1200) : 420;
+    const nodes = [...blocks, ...dots];
+    // Map independent coordinates with bounded gaps so remote nodes can't shrink the rest.
+    function compact(axis, extent, padding, gap, additional) {
+      const coordinates = [...new Set([...nodes.map(node => node[axis]), ...additional])].sort((a, b) => a - b);
+      const offsets = [0];
+      coordinates.slice(1).forEach((value, index) => offsets.push(offsets[index] + Math.min(gap, value - coordinates[index])));
+      const span = offsets.at(-1);
+      return new Map(coordinates.map((value, index) => [value,
+        span ? padding + offsets[index] / span * (extent - padding * 2) : extent / 2]));
+    }
+    const hasLine = Number.isFinite(fixed);
+    const labelWidth = Math.min(76, Math.max(22, (width - 12) / Math.max(1, new Set(blocks.map(block => block.x)).size) - 5));
+    const labelHeight = Math.min(20, Math.max(9, (height - 8) / Math.max(1, new Set(blocks.map(block => block.y)).size) - 3));
+    const xMap = compact('x', width, labelWidth / 2 + 4, 215, []);
+    const yMap = compact('y', height, labelHeight / 2 + 4, 135, hasLine ? [fixed] : []);
+    const place = node => ({ ...node, x: xMap.get(node.x), y: yMap.get(node.y) });
+    const tiles = blocks.map(place).map(block => ({ ...block, x: block.x - labelWidth / 2, y: block.y - labelHeight / 2,
+      w: labelWidth, h: labelHeight }));
+    const anchors = dots.map(place);
+    const links = transpose ? board.links.map(link => ({ ...link,
+      from: { ...link.from, port: transposedPort[link.from.port] }, to: { ...link.to, port: transposedPort[link.to.port] } })) : board.links;
+    const art = svg('svg', { viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' });
+    if (hasLine) art.append(svg('path', { d: `M4 ${yMap.get(fixed)} H${width - 4}`,
+      stroke: '#d8b975', 'stroke-width': 2 }));
+    const edges = svg('g');
+    drawLinks(edges, { blocks: [...tiles, ...anchors], links });
+    art.append(edges);
+    anchors.forEach(dot => art.append(svg('circle', { cx: dot.x, cy: dot.y, r: 3.4, fill: '#e9c780' })));
+    for (const block of tiles) {
       art.append(svg('rect', { x: block.x, y: block.y, width: block.w, height: block.h,
-        rx: 12, fill: block.color, 'fill-opacity': .8, stroke: '#142940', 'stroke-width': 3 }));
-      const title = svg('text', { x: block.x + 10, y: block.y + 23, 'font-size': 16, fill: '#101d32' });
-      title.textContent = block.title.slice(0, 12);
+        rx: 4, fill: block.color, stroke: '#142940' }));
+      const chars = Array.from(block.title);
+      const fontSize = Math.min(10, labelHeight - 2, Math.max(7, (labelWidth - 4) / Math.max(1, chars.length)));
+      const max = Math.max(1, Math.floor((labelWidth - 4) / fontSize + .001));
+      const title = svg('text', { x: block.x + block.w / 2, y: block.y + block.h / 2,
+        'dominant-baseline': 'central', 'text-anchor': 'middle', 'font-size': fontSize, fill: '#101d32' });
+      title.textContent = chars.length > max ? chars.slice(0, max).join('') + '…' : block.title;
       art.append(title);
     }
     target.append(art);
   }
 
   function open(owner, { persist, updateMini, opener }) {
-    let board = owner.board ? structuredClone(owner.board) : empty();
+    const existing = !!owner.board;
+    const mobile = matchMedia('(pointer: coarse), (max-width: 600px)').matches;
+    const board = owner.board ? structuredClone(owner.board) : empty();
+    board.orientation ??= mobile ? 'horizontal' : 'vertical';
+    board.snap ??= true;
+    board.points ??= [];
+    board.line ??= null;
+    let selectedPoint;
     let selection = new Set();
     let selectedLink;
     let mode = 'select';
@@ -176,8 +249,8 @@ const narrativeBoard = (() => {
     }
 
     function snapshot() {
-      const { blocks, links, groups } = board;
-      return structuredClone({ blocks, links, groups });
+      const { blocks, links, groups, line, points, orientation, camera, otherCamera, snap } = board;
+      return structuredClone({ blocks, links, groups, line, points, orientation, camera, otherCamera, snap });
     }
     function remember(previous = snapshot()) {
       undo.push(previous);
@@ -201,7 +274,7 @@ const narrativeBoard = (() => {
       to.push(snapshot());
       Object.assign(board, from.pop());
       selection.clear();
-      selectedLink = editingBlock = pending = undefined;
+      selectedPoint = selectedLink = editingBlock = pending = undefined;
       save();
       render();
     }
@@ -222,12 +295,27 @@ const narrativeBoard = (() => {
         pruneGroups();
       });
     });
+    const direction = selectInput('보기 방향', board.orientation, [['horizontal', '가로형'], ['vertical', '세로형']], changeOrientation);
+    const gridToggle = button('격자 정렬', () => {
+      board.snap = !board.snap;
+      save();
+      syncTools();
+    });
+    const addPoint = button('+ 접점', () => {
+      tools.open = false;
+      setMode('point');
+    });
+    const loadTemplate = button('템플릿 추가', () => {
+      tools.open = false;
+      edit(addTemplate);
+      fit();
+    });
     const zoom = element('span', '', 'narrative-board-zoom');
     zoom.setAttribute('aria-label', '배율');
     const tools = element('details', undefined, 'narrative-board-more');
-    tools.append(element('summary', '편집 도구'), multi, group, undoButton, redoButton);
+    tools.append(element('summary', '편집 도구'), multi, group, addPoint, gridToggle, loadTemplate, undoButton, redoButton);
     toolbar.append(button('+ 블록', () => add('block')), button('+ 메모', () => add('memo')),
-      ...modes.map(([, control]) => control), tools,
+      ...modes.map(([, control]) => control), tools, direction,
       button('−', () => zoomCenter(.8)), zoom, button('+', () => zoomCenter(1.25)), button('전체 보기', fit));
     toolbar.querySelectorAll('button').forEach(control => {
       if (control.textContent === '−') control.setAttribute('aria-label', '축소');
@@ -236,6 +324,8 @@ const narrativeBoard = (() => {
 
     function syncTools() {
       undoButton.disabled = !undo.length;
+      direction.value = board.orientation;
+      gridToggle.setAttribute('aria-pressed', board.snap);
       redoButton.disabled = !redo.length;
       group.disabled = selection.size < 2;
       multi.setAttribute('aria-pressed', multiple);
@@ -243,7 +333,8 @@ const narrativeBoard = (() => {
       viewport.dataset.mode = mode;
       hint.textContent = pending?.rewire ? '새로 연결할 접점을 선택하세요.'
         : pending ? '도착 블록의 접점을 선택하세요.'
-          : mode === 'link' ? '블록의 접점 두 곳을 차례로 선택하거나 접점 사이를 드래그하세요.'
+          : mode === 'point' ? '스토리 라인에 접점을 놓을 위치를 누르세요.'
+            : mode === 'link' ? '블록의 접점 두 곳을 차례로 선택하거나 접점 사이를 드래그하세요.'
             : !board.blocks.length ? '블록이나 메모를 추가해 시작하세요.'
               : mode === 'pan' ? '캔버스를 드래그해 이동하세요.'
                 : selection.size ? `${selection.size}개 선택됨` : '빈 공간을 드래그해 이동할 수 있어요.';
@@ -254,7 +345,7 @@ const narrativeBoard = (() => {
       render();
     }
     function choose(block, additive = multiple) {
-      selectedLink = undefined;
+      selectedPoint = selectedLink = undefined;
       if (!additive) selection.clear();
       if (additive && selection.has(block)) selection.delete(block);
       else selection.add(block);
@@ -266,7 +357,13 @@ const narrativeBoard = (() => {
       board.groups = board.groups.filter(entry => board.blocks.some(block => block.group === entry.id));
     }
     function removeSelection() {
-      if (selectedLink) {
+      if (selectedPoint) {
+        edit(() => {
+          board.points = board.points.filter(entry => entry.id !== selectedPoint);
+          board.links = board.links.filter(link => link.from.id !== selectedPoint && link.to.id !== selectedPoint);
+          selectedPoint = pending = undefined;
+        });
+      } else if (selectedLink) {
         edit(() => {
           board.links = board.links.filter(link => link.id !== selectedLink);
           selectedLink = pending = undefined;
@@ -281,6 +378,71 @@ const narrativeBoard = (() => {
         });
       }
     }
+    function ensureLine() {
+      if (board.line) return;
+      const frame = board.blocks.length ? bounds(board.blocks) : null;
+      const horizontal = board.orientation === 'horizontal';
+      const offset = frame ? Math.ceil((horizontal ? frame.top + frame.height : frame.left + frame.width) / gridSize) * gridSize : 0;
+      board.line = horizontal ? { horizontal: offset + 240, vertical: 288 } : { horizontal: 240, vertical: offset + 288 };
+    }
+
+    function otherLayout(block) {
+      const { x, y, w, h } = block;
+      return block.other ?? { x: y + (h - w) / 2, y: x + (w - h) / 2, w, h };
+    }
+
+    function addTemplate() {
+      ensureLine();
+      const horizontal = board.orientation === 'horizontal';
+      const templateGap = 240;
+      function startAfter(axis, span, blocks, points) {
+        if (!blocks.length && !points.length) return templateGap / 2;
+        const tail = Math.max(0, ...blocks.map(block => block[axis] + block[span]), ...points);
+        return (Math.ceil(tail / templateGap) + 1) * templateGap;
+      }
+      const offset = startAfter(horizontal ? 'x' : 'y', horizontal ? 'w' : 'h',
+        board.blocks, board.points.map(dot => dot.along));
+      const otherOffset = startAfter(horizontal ? 'y' : 'x', horizontal ? 'h' : 'w',
+        board.blocks.map(otherLayout), board.points.map(dot => dot.other ?? dot.along));
+      const stages = SHORT_STORY_BLUEPRINT.phases.filter(phase => phase.color);
+      stages.forEach((stage, index) => {
+        const at = offset + index * templateGap;
+        const otherAt = otherOffset + index * templateGap;
+        const h = { x: (horizontal ? at : otherAt) - 96, y: board.line.horizontal - 180, w: 192, h: 120 };
+        const v = { x: board.line.vertical - 264, y: (horizontal ? otherAt : at) - 60, w: 192, h: 120 };
+        const block = { id: id(), kind: 'block', title: stage.title, body: '', color: stage.color,
+          ...(horizontal ? h : v), other: horizontal ? v : h, group: null };
+        const dot = { id: id(), along: at, other: otherAt };
+        board.blocks.push(block);
+        board.points.push(dot);
+        board.links.push({ id: id(), from: { id: block.id, port: horizontal ? 's' : 'e' },
+          to: { id: dot.id, port: 'center' }, color: stage.color, style: 'solid', direction: 'none', label: '' });
+      });
+      selection.clear();
+      selectedPoint = selectedLink = editingBlock = pending = undefined;
+      mode = 'select';
+    }
+
+    function changeOrientation(next) {
+      if (next !== flipped(board.orientation)) return;
+      for (const block of board.blocks) {
+        const { x, y, w, h } = block;
+        const other = otherLayout(block);
+        Object.assign(block, other, { other: { x, y, w, h } });
+      }
+      for (const dot of board.points) [dot.along, dot.other] = [dot.other ?? dot.along, dot.along];
+      for (const link of board.links) {
+        link.from.port = transposedPort[link.from.port];
+        link.to.port = transposedPort[link.to.port];
+      }
+      [board.camera, board.otherCamera] = [board.otherCamera, board.camera];
+      board.orientation = next;
+      pending = undefined;
+      if (!board.camera) fit();
+      else save();
+      render();
+    }
+
     function add(kind) {
       const { x, y, scale } = board.camera;
       const cx = (viewport.clientWidth / 2 - x) / scale;
@@ -324,9 +486,10 @@ const narrativeBoard = (() => {
       save();
     }
     function fit() {
-      if (!board.blocks.length) board.camera = empty().camera;
+      const subjects = [...board.blocks, ...board.points.map(entry => anchor(board, entry))];
+      if (!subjects.length) board.camera = empty().camera;
       else {
-        const { left, top, width, height } = bounds(board.blocks);
+        const { left, top, width, height } = bounds(subjects);
         const scale = limit(Math.min((viewport.clientWidth - 64) / width, (viewport.clientHeight - 54) / height), .08, 1);
         board.camera = { scale, x: (viewport.clientWidth - width * scale) / 2 - left * scale,
           y: (viewport.clientHeight - height * scale) / 2 - top * scale };
@@ -340,7 +503,14 @@ const narrativeBoard = (() => {
       const transform = `translate(${x} ${y}) scale(${scale})`;
       links.setAttribute('transform', transform);
       preview.setAttribute('transform', transform);
-      const grid = limit(24 * scale, 12, 64);
+      const line = axisLayer.querySelector('.narrative-board-story-line');
+      if (line) {
+        const horizontal = board.orientation === 'horizontal';
+        line.style[horizontal ? 'left' : 'top'] = -(horizontal ? x : y) / scale + 'px';
+        line.style[horizontal ? 'width' : 'height'] = (horizontal ? viewport.clientWidth : viewport.clientHeight) / scale + 'px';
+      }
+      const unit = gridSize * scale;
+      const grid = unit * Math.max(1, Math.ceil(10 / unit));
       viewport.style.backgroundSize = `${grid}px ${grid}px`;
       viewport.style.backgroundPosition = `${x % grid}px ${y % grid}px`;
       zoom.textContent = Math.round(scale * 100) + '%';
@@ -372,6 +542,7 @@ const narrativeBoard = (() => {
     }
     function selectLink(linkId) {
       if (mode === 'pan' || pending) return;
+      selectedPoint = undefined;
       selectedLink = linkId;
       selection.clear();
       editingBlock = undefined;
@@ -430,8 +601,9 @@ const narrativeBoard = (() => {
       const link = board.links.find(entry => entry.id === selectedLink);
       const selected = board.blocks.filter(entry => selection.has(entry.id));
       inspector.replaceChildren();
-      inspector.hidden = !block && !link && !selected.length;
+      inspector.hidden = !block && !link && !selected.length && !selectedPoint;
       if (inspector.hidden) return;
+      if (selectedPoint) inspector.append(element('span', '스토리 라인 접점'));
       if (block) {
         const menu = selectInput('기본 명칭', '', [['', '기본 명칭']], value => {
           if (value === '직접 입력') {
@@ -453,7 +625,8 @@ const narrativeBoard = (() => {
           world.querySelector(`[data-block="${block.id}"] .narrative-board-block-title`).textContent = block.title || '제목 없음';
         }), colorInput('블록 색상', block.color, value => edit(() => { block.color = value; })),
         button('복제', () => edit(() => {
-          const copy = { ...block, id: id(), x: block.x + 32, y: block.y + 32 };
+          const { other, ...rest } = block;
+          const copy = { ...rest, id: id(), x: block.x + 32, y: block.y + 32 };
           board.blocks.push(copy);
           selection = new Set([copy.id]);
           editingBlock = copy.id;
@@ -486,11 +659,12 @@ const narrativeBoard = (() => {
       }
       inspector.append(button('삭제', removeSelection), button('선택 해제', () => {
         selection.clear();
-        selectedLink = editingBlock = pending = undefined;
+        selectedPoint = selectedLink = editingBlock = pending = undefined;
         refreshSelection();
       }));
     }
 
+    const axisLayer = element('div', undefined, 'narrative-board-axis');
     const groupLayer = element('div', undefined, 'narrative-board-groups');
     world.append(groupLayer);
     function paintGroups() {
@@ -515,8 +689,38 @@ const narrativeBoard = (() => {
     function position(node, block) {
       Object.assign(node.style, { left: block.x + 'px', top: block.y + 'px', width: block.w + 'px', height: block.h + 'px' });
     }
+    function paintAxis() {
+      axisLayer.replaceChildren();
+      if (!board.line) return;
+      const horizontal = board.orientation === 'horizontal';
+      const line = element('div', undefined, 'narrative-board-story-line');
+      line.classList.toggle('is-horizontal', horizontal);
+      line.style[horizontal ? 'top' : 'left'] = board.line[board.orientation] + 'px';
+      axisLayer.append(line);
+      for (const [index, entry] of board.points.entries()) {
+        const center = anchor(board, entry);
+        const dot = button('', () => {
+          if (mode === 'link') finishConnection({ id: entry.id, port: 'center' });
+          else if (mode === 'select') {
+            selectedPoint = entry.id;
+            selectedLink = editingBlock = undefined;
+            selection.clear();
+            refreshSelection();
+          }
+        });
+        dot.className = 'narrative-board-anchor';
+        dot.dataset.anchor = entry.id;
+        dot.dataset.port = 'center';
+        dot.setAttribute('aria-label', '스토리 라인 접점 ' + (index + 1));
+        dot.style.left = center.x + 'px';
+        dot.style.top = center.y + 'px';
+        axisLayer.append(dot);
+      }
+    }
+
     function render() {
-      world.replaceChildren(groupLayer);
+      world.replaceChildren(axisLayer, groupLayer);
+      paintAxis();
       for (const block of board.blocks) {
         const node = element('article', undefined, 'narrative-board-block');
         node.dataset.block = block.id;
@@ -553,6 +757,9 @@ const narrativeBoard = (() => {
         node.classList.toggle('is-selected', selection.has(node.dataset.block));
         node.classList.toggle('is-link-source', pending?.endpoint.id === node.dataset.block);
       }
+      for (const dot of axisLayer.querySelectorAll('[data-anchor]')) {
+        dot.classList.toggle('is-selected', dot.dataset.anchor === (pending?.endpoint.id ?? selectedPoint));
+      }
       preview.removeAttribute('d');
       paintLinks();
       inspect();
@@ -574,6 +781,7 @@ const narrativeBoard = (() => {
     }
     viewport.addEventListener('pointerdown', event => {
       if (event.button !== 0 && event.button !== 1) return;
+      if (!pointers.size) ignoreClick = 0;
       const editing = mode !== 'pan' && event.target.closest('textarea, .narrative-board-link-hit');
       if (editing && event.pointerType !== 'touch') return;
       const start = local(event);
@@ -590,14 +798,16 @@ const narrativeBoard = (() => {
         return;
       }
       if (pointers.size > 1 || pinch) return;
+      const dot = board.points.find(entry => entry.id === event.target.closest('[data-anchor]')?.dataset.anchor);
       const node = event.target.closest('[data-block]');
       const block = board.blocks.find(entry => entry.id === node?.dataset.block);
       const groupId = event.target.closest('[data-group]')?.dataset.group;
       const port = event.target.closest('[data-port]')?.dataset.port;
-      const kind = editing ? 'wait' : mode === 'pan' || event.button === 1 ? 'pan' : port ? 'port'
+      const kind = editing || mode === 'point' ? 'wait' : mode === 'pan' || event.button === 1 ? 'pan'
+        : dot && mode === 'select' ? 'point' : port ? 'port'
         : mode === 'link' && block ? 'wait' : event.target.closest('.narrative-board-resize') ? 'resize'
           : block || groupId ? 'block' : 'pan';
-      drag = { id: event.pointerId, start, kind, block, groupId, port, camera: { ...board.camera } };
+      drag = { id: event.pointerId, start, kind, block, groupId, port, dot, along: dot?.along, camera: { ...board.camera } };
     });
     viewport.addEventListener('pointermove', event => {
       if (!pointers.has(event.pointerId)) return;
@@ -618,12 +828,19 @@ const narrativeBoard = (() => {
         if (Math.hypot(dx, dy) < 5) return;
         drag.moved = true;
         capture(event);
+        if (drag.kind === 'point') {
+          drag.previous = snapshot();
+          selection.clear();
+          selectedPoint = drag.dot.id;
+          selectedLink = editingBlock = undefined;
+          refreshSelection();
+        }
         if (['block', 'resize'].includes(drag.kind)) {
           drag.previous = snapshot();
           if (drag.groupId) selection = new Set(board.blocks.filter(block => block.group === drag.groupId).map(block => block.id));
           else if (!selection.has(drag.block.id)) selection = new Set([drag.block.id]);
           editingBlock = selection.size === 1 ? [...selection][0] : undefined;
-          selectedLink = undefined;
+          selectedPoint = selectedLink = undefined;
           drag.origins = new Map(board.blocks.filter(block => selection.has(block.id)).map(block => [block.id, { ...block }]));
           refreshSelection();
         }
@@ -635,7 +852,13 @@ const narrativeBoard = (() => {
       } else if (drag.kind === 'port') {
         const camera = board.camera;
         const end = { x: (current.x - camera.x) / camera.scale, y: (current.y - camera.y) / camera.scale, dx: 0, dy: 0 };
-        preview.setAttribute('d', curve(point(drag.block, drag.port), end).path);
+        const source = drag.dot ? anchor(board, drag.dot) : drag.block;
+        preview.setAttribute('d', curve(point(source, drag.port), end).path);
+      } else if (drag.kind === 'point') {
+        const horizontal = board.orientation === 'horizontal';
+        drag.dot.along = drag.along + (horizontal ? dx : dy) / board.camera.scale;
+        axisLayer.querySelector(`[data-anchor="${drag.dot.id}"]`).style[horizontal ? 'left' : 'top'] = drag.dot.along + 'px';
+        paintLinks();
       } else {
         for (const block of board.blocks) {
           const origin = drag.origins.get(block.id);
@@ -673,12 +896,28 @@ const narrativeBoard = (() => {
       if (finished.kind === 'port') {
         preview.removeAttribute('d');
         const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-port]');
-        const block = target?.closest('[data-block]');
-        if (block && block.dataset.block !== finished.block.id) {
-          pending = { endpoint: { id: finished.block.id, port: finished.port } };
-          finishConnection({ id: block.dataset.block, port: target.dataset.port });
+        const to = target?.dataset.anchor ?? target?.closest('[data-block]')?.dataset.block;
+        const from = finished.dot?.id ?? finished.block.id;
+        if (to && to !== from) {
+          pending = { endpoint: { id: from, port: finished.port } };
+          finishConnection({ id: to, port: target.dataset.port });
         }
       } else {
+        if (finished.kind === 'block' && board.snap) {
+          const origin = finished.block ?? board.blocks.find(block => finished.origins.has(block.id));
+          const dx = snap(origin.x) - origin.x, dy = snap(origin.y) - origin.y;
+          for (const block of board.blocks) {
+            if (!finished.origins.has(block.id)) continue;
+            block.x += dx;
+            block.y += dy;
+          }
+          render();
+        }
+        if (finished.kind === 'point' && board.snap) {
+          finished.dot.along = snap(finished.dot.along);
+          paintAxis();
+          refreshSelection();
+        }
         if (finished.previous) remember(finished.previous);
         save();
       }
@@ -692,6 +931,23 @@ const narrativeBoard = (() => {
       if (event.detail && performance.now() < ignoreClick) {
         event.preventDefault();
         event.stopImmediatePropagation();
+      } else if (mode === 'point') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const at = local(event);
+        const horizontal = board.orientation === 'horizontal';
+        const along = horizontal ? (at.x - board.camera.x) / board.camera.scale : (at.y - board.camera.y) / board.camera.scale;
+        const newLine = !board.line;
+        edit(() => {
+          ensureLine();
+          const dot = { id: id(), along: board.snap ? snap(along) : along };
+          board.points.push(dot);
+          selection.clear();
+          selectedPoint = dot.id;
+          selectedLink = editingBlock = pending = undefined;
+          mode = 'select';
+        });
+        if (newLine) fit();
       }
     }, true);
     viewport.addEventListener('wheel', event => {
@@ -711,6 +967,8 @@ const narrativeBoard = (() => {
     });
     // Keep the canvas and its controls inside the visual viewport while typing.
     const visual = window.visualViewport;
+    const viewportSize = new ResizeObserver(paintCamera);
+    viewportSize.observe(viewport);
     function fitKeyboard() {
       if (!visual) return;
       const input = dialog.contains(document.activeElement) &&
@@ -727,6 +985,7 @@ const narrativeBoard = (() => {
     dialog.addEventListener('focusin', fitKeyboard);
     dialog.addEventListener('focusout', () => requestAnimationFrame(fitKeyboard));
     dialog.addEventListener('close', () => {
+      viewportSize.disconnect();
       visual?.removeEventListener('resize', fitKeyboard);
       visual?.removeEventListener('scroll', fitKeyboard);
       dialog.remove();
@@ -734,6 +993,13 @@ const narrativeBoard = (() => {
     }, { once: true });
     document.body.append(dialog);
     dialog.showModal();
+    if (!existing) {
+      addTemplate();
+      const first = board.blocks[0];
+      const scale = mobile ? .72 : .85;
+      board.camera = { scale, x: 24 - first.x * scale, y: 32 - first.y * scale };
+      save();
+    }
     render();
     close.focus({ preventScroll: true });
   }

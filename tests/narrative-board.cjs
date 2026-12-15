@@ -21,6 +21,17 @@ const { chromium } = require('playwright');
       await page.locator('#btn-story-blueprint').click();
       await button('단편 7단계', screen).click();
       await screen.getByRole('textbox', { name: '작품 제목' }).fill('보드 검수 작품');
+      // Exercise an existing workspace that intentionally has no blocks.
+      await page.evaluate(() => {
+        const key = Object.keys(localStorage).find(key => key.startsWith('narrative_blueprint_draft_v1:'));
+        const work = JSON.parse(localStorage.getItem(key));
+        work.board = { version: 1, blocks: [], links: [], groups: [], camera: { x: 0, y: 0, scale: 1 } };
+        localStorage.setItem(key, JSON.stringify(work));
+      });
+      await page.reload();
+      await page.locator('#btn-story-blueprint').click();
+      await button('단편 7단계', screen).click();
+
       const progress = await screen.locator('.blueprint-progress-count').textContent();
       await button('서사 보드 미니맵', screen).click();
       const mini = button('서사 보드 열기', screen);

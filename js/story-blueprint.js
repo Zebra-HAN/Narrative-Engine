@@ -285,6 +285,7 @@
     view.getAnimations().forEach(animation => animation.cancel());
     inputObserver.disconnect();
     percentObserver.disconnect();
+    boardMiniObserver.disconnect();
     page = next;
     const editing = page === 'editor' || page === 'research-stage';
     const roomMenu = roomPages.includes(page);
@@ -1103,6 +1104,10 @@
     };
   }
 
+  const boardMiniObserver = new ResizeObserver(entries => {
+    for (const { target } of entries) narrativeBoard.renderMini(target, draft?.board);
+  });
+
   function renderStatus(title, count, meter, totalLabel, allocationUI, custom) {
     const main = element('div', undefined, 'blueprint-status-panel');
     main.id = 'blueprint-status-main';
@@ -1132,6 +1137,7 @@
       boardMini.setAttribute('aria-haspopup', 'dialog');
       narrativeBoard.renderMini(boardMini, owner.board);
       main.append(inner, boardMini, minimap);
+      boardMiniObserver.observe(boardMini);
       minimap.style.setProperty('--status-page-start', '200%');
     } else main.append(inner, minimap);
 
