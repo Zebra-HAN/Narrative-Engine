@@ -7,6 +7,7 @@ const narrativeBoard = (() => {
   const gridSize = 24;
   const snap = value => Math.round(value / gridSize) * gridSize;
   const flipped = orientation => orientation === 'horizontal' ? 'vertical' : 'horizontal';
+  const summary = block => block.body || block.plot?.name || block.plot?.outcome || '';
   const palette = ['#e7bd6c', '#7dcbd9', '#a8d7a0', '#c8acf0', '#f2a4aa', '#d1dfef'];
   const limit = (value, min, max) => Math.min(max, Math.max(min, value));
   const empty = () => ({ version: 1, blocks: [], links: [], groups: [], camera: { x: 0, y: 0, scale: 1 } });
@@ -44,7 +45,9 @@ const narrativeBoard = (() => {
     return blockIds.size === board.blocks.length && groupIds.size === board.groups.length && linkIds.size === board.links.length &&
       board.groups.every(group => group && key(group.id) && text(group.title)) &&
       board.blocks.every(block => block && key(block.id) && text(block.title) && text(block.body) && color(block.color) &&
-        ['block', 'memo'].includes(block.kind) && sizeValid(block) &&
+        (block.plotRole === undefined || Object.hasOwn(plotStructure.roles, block.plotRole)) &&
+        (block.plot === undefined || (block.plot && typeof block.plot === 'object' && !Array.isArray(block.plot) &&
+          Object.values(block.plot).every(text))) && ['block', 'memo'].includes(block.kind) && sizeValid(block) &&
         (block.other === undefined || sizeValid(block.other)) &&
         (block.slotPoint === undefined || pointIds.has(block.slotPoint)) &&
         (!board.slots || (isStage(block) ? block.stageSlot >= 0 && block.stageSlot < 7
@@ -94,7 +97,7 @@ const narrativeBoard = (() => {
     return { id: entry.id, x: horizontal ? entry.along : fixed, y: horizontal ? fixed : entry.along, w: 0, h: 0 };
   }
 
-  function drawLinks(target, board, onPick, active) {
+  function drawLinks(target, board, onPick, active, editing) {
     const byId = new Map([...board.blocks, ...(board.points ?? []).map(entry => anchor(board, entry))].map(block => [block.id, block]));
     target.replaceChildren();
     for (const link of board.links) {
@@ -127,7 +130,8 @@ const narrativeBoard = (() => {
       }
       const { path, midX, midY } = route;
       const group = svg('g', { class: 'narrative-board-link' });
-      const attrs = { d: path, fill: 'none', stroke: link.color, 'stroke-width': link.id === active ? 4 : 2.5 };
+      const related = (from.id === editing || to.id === editing) && plotStructure.evidence(from,to).length;
+      const attrs = { d: path, fill: 'none', stroke: link.color, 'stroke-width': link.id === active || related ? 4 : 2.5 };
       if (link.style === 'dash') attrs['stroke-dasharray'] = '8 6';
       if (onPick && link.direction !== 'none') {
         const markerId = 'board-arrow-' + link.id;
@@ -180,11 +184,18 @@ const narrativeBoard = (() => {
   const slotAxis = board => board.orientation === 'horizontal' ? 'x' : 'y';
   const slotExtent = axis => axis === 'x' ? 'w' : 'h';
 
+  function coreBlocks() {
+    return Object.entries(plotStructure.roles).map(([plotRole,[title,color,index]]) => ({
+      id:id(), kind:'block', title, color, body:'', group:null, x:0, y:0, w:192, h:120,
+      slot:Math.min(index,5), plotRole, plotAnchor:true
+    }));
+  }
+
   function arrangeSlots(board) {
     const axis = slotAxis(board), cross = axis === 'x' ? 'y' : 'x';
     const extent = slotExtent(axis), depth = slotExtent(cross);
     const stages = stagePhases().map((_, index) => board.blocks.find(block => block.stageSlot === index));
-    const lanes = stages.slice(1).map((_, index) => board.blocks.filter(block => !isStage(block) && block.slot === index));
+    const lanes = stages.slice(1).map((_, index) => board.blocks.filter(block => !isStage(block) && !block.plotAnchor && block.slot === index));
     function place(block, center, side) {
       if (!block) return;
       block[axis] = center - block[extent] / 2;
@@ -202,11 +213,22 @@ const narrativeBoard = (() => {
       position += pitch;
       place(stages[index + 1], position, -1);
     });
+    for (const block of board.blocks.filter(b => b.plotAnchor && plotStructure.roles[b.plotRole])) {
+      const [, , index, side] = plotStructure.roles[block.plotRole];
+      const stage = stages[index];
+      const center = stage ? stage[axis] + stage[extent] / 2 : 120 + index * 240;
+      place(block, center, side);
+      if (side < 0) block[cross] -= (stage?.[depth] || 120) + 28;
+    }
   }
 
   function renderMini(target, board) {
     target.replaceChildren();
-    if (!board?.blocks.length && !board?.line) {
+    if (!board) {
+      const blocks = stagePhases().map((stage, stageSlot) => ({...stage, stageSlot, id:'phase-'+stageSlot}));
+      board = {...empty(), orientation:'horizontal', line:{horizontal:0,vertical:0}, blocks:[...blocks,...coreBlocks()]};
+    }
+    if (!board.blocks.length && !board.line) {
       target.append(element('span', '서사 보드 열기', 'narrative-board-mini-empty'));
       return;
     }
@@ -218,12 +240,14 @@ const narrativeBoard = (() => {
     const representatives = phases.map((phase, index) => board.blocks.find(block => block.stageSlot === index ||
       (!board.slots && block.title === phase.title && block.color.toLowerCase() === phase.color.toLowerCase())));
     const represented = new Set(representatives.filter(Boolean).map(block => block.id));
-    const remaining = board.blocks.filter(block => !represented.has(block.id));
+    const remaining = board.blocks.filter(block => !represented.has(block.id) && !block.plotAnchor);
+    const hasCore = board.blocks.some(block => block.plotAnchor);
     const tiles = new Map();
     const gap = 3, margin = 2;
     const column = (width - margin * 2 + gap) / phases.length;
-    const axisY = Math.round(height * .51);
-    const topHeight = Math.max(18, axisY - 9);
+    const row = (height - 9) / 3;
+    const axisY = 2 * row + 5;
+    const topHeight = row;
     const bottomY = axisY + 7;
     const bottomHeight = Math.max(15, height - bottomY - 2);
     const axis = slotAxis(board);
@@ -233,11 +257,15 @@ const narrativeBoard = (() => {
       tiles.set(block.id, box);
       return box;
     }
-    phases.forEach((phase, index) => {
-      const block = representatives[index] ?? { id: 'phase-' + index, title: phase.title, color: phase.color, body: '' };
-      tile(block, margin + index * column, 2, column - gap, topHeight);
+    representatives.forEach((block, index) => {
+      if (block) tile(block, margin + index * column, row + 3, column - gap, topHeight);
     });
-    const capacity = Math.max(1, Math.min(12, Math.floor(width / 48)));
+    for (const block of board.blocks.filter(b => b.plotAnchor && plotStructure.roles[b.plotRole])) {
+      const [, , index, side] = plotStructure.roles[block.plotRole];
+      tile(block, margin + index * column, side < 0 ? 0 : bottomY, column - gap, side < 0 ? row : bottomHeight);
+    }
+    const freeStart = hasCore ? 2 * column : margin, freeWidth = hasCore ? 4 * column : width - margin * 2;
+    const capacity = Math.max(1, Math.min(12, Math.floor(freeWidth / 48)));
     const showCount = remaining.length > capacity ? capacity - 1 : remaining.length;
     const degree = new Map();
     for (const link of board.links) {
@@ -246,10 +274,10 @@ const narrativeBoard = (() => {
     const visible = remaining.toSorted((a, b) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0))
       .slice(0, showCount).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0) || a[axis] - b[axis]);
     if (visible.length < remaining.length) visible.push({ id: 'overflow', title: '+' + (remaining.length - visible.length) });
-    const lowerWidth = Math.min(column - gap, (width - margin * 2) / (visible.length || 1) - gap);
-    let end = margin;
+    const lowerWidth = Math.min(column - gap, freeWidth / (visible.length || 1) - gap);
+    let end = freeStart;
     visible.forEach((block, index) => {
-      const upperBound = width - margin - (visible.length - index) * (lowerWidth + gap) + gap;
+      const upperBound = freeStart + freeWidth - (visible.length - index) * (lowerWidth + gap) + gap;
       const preferred = block.slot === undefined ? margin + index * (lowerWidth + gap)
         : margin + (block.slot + 1) * column - lowerWidth / 2;
       const x = limit(preferred, end, Math.max(end, upperBound));
@@ -296,7 +324,7 @@ const narrativeBoard = (() => {
         'font-size': titleSize, fill: '#172949' });
       title.textContent = previewLabel(block.title, available / titleSize + .01);
       art.append(title);
-      const words = Array.from((block.body ?? '').replace(/\s+/g, ' ').trim());
+      const words = Array.from(summary(block).replace(/\s+/g, ' ').trim());
       const lines = Math.max(0, Math.min(3, Math.floor((h - titleHeight - 2) / 10)));
       for (let index = 0; index < lines && words.length; index++) {
         let available = (w - 5) * 11 / 8.5;
@@ -318,10 +346,11 @@ const narrativeBoard = (() => {
     const existing = !!owner.board;
     const mobile = matchMedia('(pointer: coarse), (max-width: 600px)').matches;
     const board = owner.board ? structuredClone(owner.board) : empty();
-    board.orientation ??= mobile ? 'horizontal' : 'vertical';
+    board.orientation ??= 'horizontal';
     board.snap ??= true;
     board.points ??= [];
     board.line ??= null;
+    let focusCamera;
     let selectedPoint;
     let selection = new Set();
     let selectedLink;
@@ -433,7 +462,7 @@ const narrativeBoard = (() => {
       syncTools();
     }
     function save() {
-      owner.board = structuredClone(board);
+      owner.board = structuredClone(focusCamera ? {...board, camera:focusCamera} : board);
       persist();
       updateMini(owner.board);
     }
@@ -641,7 +670,7 @@ const narrativeBoard = (() => {
       for (let index = 0; index < stages.length - 1; index++) {
         const current = board.blocks.find(block => block.stageSlot === index);
         const next = board.blocks.find(block => block.stageSlot === index + 1);
-        const blocks = board.blocks.filter(block => block.slot === index && !isStage(block));
+        const blocks = board.blocks.filter(block => block.slot === index && !isStage(block) && !block.plotAnchor);
         edge += Math.max(240, (blocks.length + 1) * (Math.max(current?.[extent] ?? 192,
           next?.[extent] ?? 192, ...blocks.map(block => block[extent])) + 28));
         if (position < edge) return index;
@@ -654,11 +683,18 @@ const narrativeBoard = (() => {
       const ids = new Set(blocks.map(block => block.id));
       const moved = blocks.toSorted((a, b) => a[axis] - b[axis]);
       const remaining = board.blocks.filter(block => !ids.has(block.id));
-      const after = remaining.findIndex(block => !isStage(block) && block.slot === target &&
+      const after = remaining.findIndex(block => !isStage(block) && !block.plotAnchor && block.slot === target &&
         block[axis] + block[extent] / 2 > position);
-      moved.forEach(block => { block.slot = target; });
+      moved.forEach(block => { block.slot = target; delete block.plotAnchor; });
       remaining.splice(after < 0 ? remaining.length : after, 0, ...moved);
       board.blocks = remaining;
+    }
+
+    function addCore() {
+      for (const block of coreBlocks()) {
+        if (!board.blocks.some(b => b.plotRole === block.plotRole)) board.blocks.push(block);
+      }
+      board.plotVersion = 1;
     }
 
     function addTemplate() {
@@ -671,6 +707,7 @@ const narrativeBoard = (() => {
         board.blocks.push(block);
         ensureSlotPoint(block);
       });
+      addCore();
       arrangeSlots(board);
       selection.clear();
       selectedPoint = selectedLink = editingBlock = pending = undefined;
@@ -678,6 +715,7 @@ const narrativeBoard = (() => {
     }
 
     function changeOrientation(next) {
+      if (focusCamera) { board.camera = focusCamera; focusCamera = undefined; }
       if (next !== flipped(board.orientation)) return;
       for (const block of board.blocks) {
         const { x, y, w, h } = block;
@@ -736,6 +774,7 @@ const narrativeBoard = (() => {
       save();
     }
     function fit() {
+      focusCamera = undefined;
       const subjects = [...board.blocks, ...board.points.map(entry => anchor(board, entry))];
       if (!subjects.length) board.camera = empty().camera;
       else {
@@ -804,7 +843,7 @@ const narrativeBoard = (() => {
       refreshSelection();
     }
     function paintLinks() {
-      drawLinks(links, board, selectLink, selectedLink);
+      drawLinks(links, board, selectLink, selectedLink, editingBlock);
     }
 
     function textInput(value, label, apply, live) {
@@ -855,11 +894,26 @@ const narrativeBoard = (() => {
       const block = board.blocks.find(entry => entry.id === editingBlock);
       const link = board.links.find(entry => entry.id === selectedLink);
       const selected = board.blocks.filter(entry => selection.has(entry.id));
+      const lastSettings = inspector.querySelector('details[data-settings-for]');
+      const openSettings = lastSettings?.open ? lastSettings.dataset.settingsFor : undefined;
       inspector.replaceChildren();
       inspector.hidden = !block && !link && !selected.length && !selectedPoint;
       if (inspector.hidden) return;
       if (selectedPoint) inspector.append(element('span', '스토리 라인 접점'));
       if (block) {
+        const content = plotStructure.editor(block, board, {element, button, selectInput, labelControl,
+          apply: (draft, body) => edit(() => { if (block.plotRole) block.plot = draft; block.body = body; })});
+        const settings = element('details');
+        settings.dataset.settingsFor = block.id;
+        settings.open = openSettings === block.id;
+        settings.append(element('summary','블록 설정'));
+        inspector.append(button('집중 보기', () => {
+          focusCamera ??= {...board.camera};
+          const scale = Math.min(1.3, (viewport.clientWidth - 24) / block.w, (viewport.clientHeight - 12) / block.h);
+          board.camera = {scale:limit(scale,.08,3), x:viewport.clientWidth/2-(block.x+block.w/2)*scale,
+            y:viewport.clientHeight/2-(block.y+block.h/2)*scale};
+          paintCamera();
+        }), content, settings);
         const menu = selectInput('기본 명칭', '', [['', '기본 명칭']], value => {
           if (value === '직접 입력') {
             inspector.querySelector('[aria-label="블록 제목"]').focus();
@@ -876,11 +930,11 @@ const narrativeBoard = (() => {
           });
           menu.append(section);
         });
-        inspector.append(menu, textInput(block.title, '블록 제목', value => { block.title = value; }, () => {
+        settings.append(menu, textInput(block.title, '블록 제목', value => { block.title = value; }, () => {
           world.querySelector(`[data-block="${block.id}"] .narrative-board-block-title`).textContent = block.title || '제목 없음';
         }), colorInput('블록 색상', block.color, value => edit(() => { block.color = value; })),
         button('복제', () => edit(() => {
-          const { other, stageSlot, slotPoint, ...rest } = block;
+          const { other, stageSlot, slotPoint, plotAnchor, ...rest } = block;
           const copy = { ...rest, id: id(), slot: block.slot ?? Math.min(5, stageSlot ?? 0) };
           board.blocks.splice(board.blocks.indexOf(block) + 1, 0, copy);
           ensureSlotPoint(copy);
@@ -989,9 +1043,13 @@ const narrativeBoard = (() => {
         title.className = 'narrative-board-block-title';
         const body = element('textarea');
         body.value = block.body;
-        body.placeholder = '자유롭게 작성하세요';
+        body.placeholder = summary(block) || '자유롭게 작성하세요';
         body.setAttribute('aria-label', block.title + ' 본문');
-        bindText(body, value => { block.body = value; });
+        bindText(body, value => {
+          block.body = value;
+          const field = inspector.querySelector('[aria-label="작품 맥락 직접 입력"]');
+          if (field && editingBlock === block.id) field.value = value;
+        });
         const resize = element('span', '⌟', 'narrative-board-resize');
         resize.title = '크기 조절';
         node.append(title, body, resize);
@@ -1010,6 +1068,9 @@ const narrativeBoard = (() => {
     }
     function refreshSelection() {
       for (const node of world.querySelectorAll('[data-block]')) {
+        const selected = board.blocks.find(b => b.id === editingBlock);
+        const other = board.blocks.find(b => b.id === node.dataset.block);
+        node.classList.toggle('plot-related', Boolean(selected && plotStructure.evidence(selected,other).length));
         node.classList.toggle('is-selected', selection.has(node.dataset.block));
         node.classList.toggle('is-link-source', pending?.endpoint.id === node.dataset.block);
       }
@@ -1260,13 +1321,14 @@ const narrativeBoard = (() => {
     }, { once: true });
     document.body.append(dialog);
     dialog.showModal();
-    if (existing && migrateSlots()) fit();
+    if (existing) {
+      const migrated = migrateSlots();
+      if (!board.plotVersion) { addCore(); arrangeSlots(board); save(); }
+      if (migrated) fit();
+    }
     if (!existing) {
       addTemplate();
-      const first = board.blocks[0];
-      const scale = mobile ? .72 : .85;
-      board.camera = { scale, x: 24 - first.x * scale, y: 32 - first.y * scale };
-      save();
+      fit();
     }
     render();
     close.focus({ preventScroll: true });

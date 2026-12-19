@@ -383,3 +383,19 @@
   .is-board-rotated .narrative-board-inspector input[type="text"] { max-width: 100%; }
   .is-board-rotated .narrative-board-hint { grid-area: hint; padding: 3px 6px; }
 }
+
+.narrative-board-inspector:not([hidden]) { max-height: 38dvh; overflow: auto; overscroll-behavior: contain; }
+.plot-editor { flex: 1 1 100%; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.plot-editor > div, .plot-editor > section { flex-basis: 100%; }
+.plot-editor button[aria-pressed="true"] { outline: 2px solid var(--board-gold); }
+.plot-editor .plot-choices { display: flex; flex-wrap: wrap; gap: 4px; max-height: 10em; overflow: auto; }
+.plot-editor small { display: block; }
+.plot-editor p { margin: 3px 0; }
+.plot-editor input, .plot-editor textarea { max-width: 100%; box-sizing: border-box; font: inherit; }
+.plot-editor textarea { font-size: 16px; }
+.plot-related { outline: 2px dashed #f2d699; outline-offset: 3px; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .narrative-board-inspector:not([hidden]) { max-height: 100%; }
+}
+.plot-editor input[type="search"] { width: min(12em, 100%); }
+.plot-editor details { cursor: pointer; }
