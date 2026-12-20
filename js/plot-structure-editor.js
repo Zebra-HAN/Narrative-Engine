@@ -45,11 +45,13 @@ const plotStructure = (() => {
     const header = element('header'), heading = element('h2', block.title);
     heading.id = 'plot-workroom-title'; popup.setAttribute('aria-labelledby', heading.id);
     header.append(heading, button('닫기', () => popup.close()));
+    if (isNeed || isWant) popup.classList.add('plot-motive');
     const diagram = element('div', undefined, 'plot-design');
     const root = element('div', undefined, 'plot-root');
     const branches = element('div', undefined, 'plot-branches');
     const line = css => element('div',undefined,'plot-wire '+css);
     const body = element('textarea',undefined,'plot-body');
+    if (isNeed || isWant) body.rows = 1;
     body.value = block.body || ''; body.setAttribute('aria-label','작품 맥락 직접 입력');
     body.placeholder = isStage ? '이 단계에서 일어나는 일을 작성하세요.' : '완성된 문장을 직접 작성하거나 선택지를 조합하세요.';
     const previewBox = element('div',undefined,'plot-result');
@@ -70,7 +72,9 @@ const plotStructure = (() => {
     const currentRow = () => menu.find(r=>r.id===active.id) || (isNeed ? menu.find(r=>oldIds(active.id).includes(r.id)) : undefined);
     const rowOld = () => isNeed && !menu.some(r=>r.id===active.id) ? data.need.find(r=>r.id===active.id) : undefined;
     category = currentRow()?.group || categories[0];
-    const query=element('input');query.type='search';query.placeholder='항목 검색';query.setAttribute('aria-label','메뉴 검색');
+    const query=element('input');query.type='search';query.setAttribute('aria-label','메뉴 검색');
+    const searchBox = element('div', undefined, 'plot-search');
+    searchBox.append(query);
     const costList=element('div',undefined,'plot-cost-list');
     const directions = () => {
       const row=currentRow();
@@ -86,16 +90,16 @@ const plotStructure = (() => {
         if(!name) return '';
         if(isNeed) {
           const id=currentRow()?.id;
-          if(id==='C01' && t) return '주인공은 '+t+'에게 '+particle(a.subtype||'인정','을','를')+' '+(verb[d]||'받고')+' 싶다.';
-          if(id==='C06' && t) return '주인공은 '+t+'와 관련된 '+particle(name,'을','를')+' '+(verb[d]||'얻고')+' 싶다.';
-          if(id==='A01')return '주인공은 '+(d==='늘리기'?'수명을 늘리고':'살아남고')+' 싶다.';
-          if(id==='G01' && t)return '주인공은 '+particle(t,'을','를')+' 안전하게 지키고 싶다.';
-          if(id==='H07' && t)return '주인공은 '+t+'에게 앙갚음하고 싶다.';
-          if(d==='벗어나기'||d==='해소') return '주인공은 '+(t?particle(t,'에서','에서')+' ':'')+'벗어나 '+particle(name,'을','를')+' 되찾고 싶다.';
-          return '주인공은 '+(t?t+'에 관해 ':'')+particle(name,'을','를')+' '+(verb[d]||'충족하고')+' 싶다.';
+          if(id==='C01' && t) return t+'에게 '+particle(a.subtype||'인정','을','를')+' '+(verb[d]||'받고')+' 싶다.';
+          if(id==='C06' && t) return t+'와 관련된 '+particle(name,'을','를')+' '+(verb[d]||'얻고')+' 싶다.';
+          if(id==='A01')return (d==='늘리기'?'수명을 늘리고':'살아남고')+' 싶다.';
+          if(id==='G01' && t)return particle(t,'을','를')+' 안전하게 지키고 싶다.';
+          if(id==='H07' && t)return t+'에게 앙갚음하고 싶다.';
+          if(d==='벗어나기'||d==='해소') return (t?particle(t,'에서','에서')+' ':'')+'벗어나 '+particle(name,'을','를')+' 되찾고 싶다.';
+          return (t?t+'에 관해 ':'')+particle(name,'을','를')+' '+(verb[d]||'충족하고')+' 싶다.';
         }
         if(isValue) return [a.name,a.direction,a.target,a.detail].filter(Boolean).join(' · ');
-        return '주인공은 '+(t?t+'을 대상으로 ':'')+name+'를 목표로 한다.';
+        return (t?t+'을 대상으로 ':'')+name+'를 목표로 한다.';
       };
       if(role==='cost') return [draft.outcome,...[draft,...entries].map(one)].filter(Boolean).join(' / ');
       return one(draft);
@@ -113,12 +117,26 @@ const plotStructure = (() => {
     }
     function boxEdit(label,key,container) {
       const box=element('label',undefined,'plot-node');
-      const input=element('input');input.type='text';input.value=active[key]||'';input.placeholder='직접 입력';
+      const input=element(isNeed || isWant ? 'textarea' : 'input');
+      if (input.tagName === 'TEXTAREA') input.rows = 1;
+      else input.type = 'text';
+      input.value=active[key]||'';input.placeholder='직접 입력';
       input.setAttribute('aria-label',label);
       input.addEventListener('input',()=>{active[key]=input.value;if(key==='name'&&currentRow()?.name!==input.value)delete active.id;sync();});
       box.append(element('span',label),input);container.append(box);
     }
-    function sync(){if(!manual&&!isStage)body.value=compose();regenerate.hidden=!manual||isStage;}
+    function fitText() {
+      if (!(isNeed || isWant) || !popup.open) return;
+      for (const field of diagram.querySelectorAll('textarea')) {
+        field.style.height = 'auto';
+        field.style.height = field.scrollHeight + 'px';
+      }
+    }
+    function sync(){
+      if(!manual&&!isStage)body.value=compose();
+      regenerate.hidden=!manual||isStage;
+      fitText();
+    }
     function refresh(){root.replaceChildren();branches.replaceChildren();
       if(isStage){root.append(element('strong',block.title));}
       else {
@@ -208,7 +226,7 @@ const plotStructure = (() => {
       right.append(element('p',prompt));content.classList.add('plot-stage-content');content.append(right);
     } else {
       diagram.append(root,line('down'),branches,line('up'),previewBox);
-      right.append(query,choices,detail,costList,controls,examples);
+      right.append(searchBox,choices,detail,costList,controls,examples);
       content.append(sidebar,right);
     }
     footer.append(button('취소',()=>popup.close()),button('블록에 적용',()=>{
@@ -218,13 +236,24 @@ const plotStructure = (() => {
       popup.close();apply(isStage?block.plot:draft,body.value,role==='reward'?need:null,needResult);
     }));
     paint();popup.append(header,diagram,content,footer);
-    popup.addEventListener('close',()=>popup.remove(),{once:true});
+    popup.addEventListener('close',()=>{
+      window.removeEventListener('resize',fitText);
+      popup.remove();
+    },{once:true});
     document.body.append(popup);popup.showModal();
+    fitText();
+    window.addEventListener('resize',fitText);
   }
+  function displayBody(block) {
+    const body = block.body || '';
+    return ['need', 'want'].includes(block.plotRole) && body === block.plot?.generatedBody
+      ? body.replace(/^주인공은\s+/, '') : body;
+  }
+
   function costSummary(plot) {
     if (!plot?.additionalCosts) return plot?.name;
     try { return [plot.name,...JSON.parse(plot.additionalCosts).map(entry=>entry.name)].filter(Boolean).join(' · '); }
     catch { return plot.name; }
   }
-  return {roles,colors,editor,evidence,costSummary};
+  return {roles,colors,editor,evidence,costSummary,displayBody};
 })();

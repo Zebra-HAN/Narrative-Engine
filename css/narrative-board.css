@@ -514,3 +514,30 @@
 }
 .plot-compact .plot-case-selectable { cursor: pointer; }
 .plot-compact .plot-case-selectable:hover,.plot-compact .plot-case-selectable:focus-visible { border-color: var(--plot-accent); outline: none; }
+
+.plot-compact .plot-search { position: relative; color: var(--work-text); }
+.plot-compact .plot-search::before,
+.plot-compact .plot-search::after { content: ""; position: absolute; pointer-events: none; }
+.plot-compact .plot-search::before {
+  width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 50%;
+  left: 9px; top: calc(50% - 6px);
+}
+.plot-compact .plot-search::after {
+  width: 6px; height: 1.5px; background: currentColor;
+  left: 17px; top: calc(50% + 4px); transform: rotate(45deg);
+}
+.plot-compact .plot-search input { padding: 4px 8px 4px 28px; min-height: 28px; }
+.plot-compact.plot-motive .plot-design { padding-block: 3px; max-height: 58dvh; overflow-y: auto; }
+.plot-motive .plot-node { padding-block: 1px; }
+.plot-motive .plot-wire { height: 4px; }
+.plot-motive .plot-result { padding-block: 1px 2px; }
+.plot-motive .plot-result-head span { order: 1; margin-left: auto; text-align: right; }
+.plot-motive :is(.plot-node textarea, .plot-body) {
+  min-height: 0; max-height: none; height: auto; resize: none;
+  padding: 1px 2px; border: 0; background: transparent; text-align: center;
+  font-size: 12px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden;
+}
+.plot-motive .plot-node textarea { color: var(--plot-accent); }
+@media (max-width: 600px) {
+  .plot-compact .plot-search input { font-size: 16px; }
+}

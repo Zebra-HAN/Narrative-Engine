@@ -7,7 +7,7 @@ const narrativeBoard = (() => {
   const gridSize = 24;
   const snap = value => Math.round(value / gridSize) * gridSize;
   const flipped = orientation => orientation === 'horizontal' ? 'vertical' : 'horizontal';
-  const summary = block => block.body || plotStructure.costSummary(block.plot) || block.plot?.outcome || '';
+  const summary = block => plotStructure.displayBody(block) || plotStructure.costSummary(block.plot) || block.plot?.outcome || '';
   const legacyColors = {need:'#e3be74', want:'#83b9e6', reward:'#ead798', cost:'#9daed8'};
   const titleColor = block => block.plotRole && legacyColors[block.plotRole] === block.color?.toLowerCase()
     ? plotStructure.roles[block.plotRole][1] : block.color;
@@ -1067,7 +1067,7 @@ const narrativeBoard = (() => {
         });
         title.className = 'narrative-board-block-title';
         const body = element('textarea');
-        body.value = block.body;
+        body.value = plotStructure.displayBody(block);
         body.placeholder = summary(block) || '자유롭게 작성하세요';
         body.setAttribute('aria-label', block.title + ' 본문');
         if (block.plotRole || isStage(block)) {

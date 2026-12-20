@@ -55,9 +55,20 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       assert.equal(await editor.locator('.plot-categories button').count(),8);
       assert.equal(await editor.locator('.plot-branches .plot-node').count(),3);
       assert.equal(await editor.evaluate(node => getComputedStyle(node).color),'rgb(225, 231, 241)');
-      assert(await editor.locator('.plot-options-pane').evaluate(node => node.scrollHeight > node.clientHeight));
+      assert.equal(await editor.locator('.plot-options-pane').evaluate(node => getComputedStyle(node).overflowY),'auto');
       await editor.getByLabel('메뉴 검색').fill('N03-01');
       await editor.getByRole('button',{name:'인정·명예',exact:true}).click();
+      const completed = editor.getByLabel('작품 맥락 직접 입력');
+      assert(!((await completed.inputValue()).startsWith('주인공은')));
+      assert.equal(await completed.evaluate(node=>getComputedStyle(node).textAlign),'center');
+      assert.equal(await editor.getByLabel('메뉴 검색').getAttribute('placeholder'),null);
+      const target = editor.getByLabel('대상',{exact:true}).filter({visible:true});
+      const targetField = target.and(editor.locator('textarea'));
+      await targetField.fill('오랫동안 연락하지 못했던 가족과 마을의 동료들 '.repeat(8));
+      for (const field of [targetField,completed]) {
+        assert(await field.evaluate(node => node.scrollHeight <= node.clientHeight + 1));
+      }
+      await targetField.fill('');
       await editor.getByLabel('작품 맥락 직접 입력').fill('마을 사람들의 인정을 바란다');
       await button('블록에 적용').click();
       assert.deepEqual((await board()).camera,initial.camera);
