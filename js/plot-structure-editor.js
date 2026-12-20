@@ -3,8 +3,8 @@
 const plotStructure = (() => {
   const data = PLOT_STRUCTURE_V1;
   const roles = {
-    need: ['Need', '#e3be74', 0, -1], want: ['Want', '#83b9e6', 1, 1],
-    reward: ['보상', '#ead798', 6, -1], cost: ['대가/실패', '#9daed8', 6, 1]
+    need: ['Need', '#E8C477', 0, -1], want: ['Want', '#96C3E8', 1, 1],
+    reward: ['보상', '#A8D3A2', 6, -1], cost: ['대가/실패', '#E5A39D', 6, 1]
   };
   const rows = role => data[role] || data.values;
   const works = (id, role) => data.cases.filter(c => c.ids.includes(id) && (!c.side || c.side === role));
@@ -22,95 +22,216 @@ const plotStructure = (() => {
     return works(result.plot.id, result.plotRole).filter(c => titles.has(workKey(c.title)))
       .map(c => c.ref + ' · 같은 작품의 결과 후보 · ' + c.title + ' · ' + c.status);
   }
-  const directions = {
-    need: ['획득(충족)','유지','회복','해소','변화','강화'],
-    reward: ['획득','회복','향상','유지·보호','해소·완화'],
-    cost: ['상실','훼손·약화','소모','부담 발생·증가']
+  const colors = { need:'#FFF9E9', want:'#F0F7FF', reward:'#F1F9EF', cost:'#FFF2F0' };
+  const questions = {
+    need:'근본적 욕구 — 주인공이 근본적으로 원하는 것은 무엇인가?',
+    want:'표면적 욕망 — 주인공은 구체적으로 무엇을 이루고자 하는가?',
+    reward:'보상 — 이야기의 결과로 무엇을 얻는가?',
+    cost:'대가·실패 — 무엇을 잃었으며, 목표는 어떻게 되었는가?'
   };
-  function editor(block, board, {element,button,selectInput,labelControl,apply}) {
-    const role = block.plotRole, draft = {...block.plot};
-    const panel = element('div', undefined, 'plot-editor');
-    const menu = rows(role);
-    const recommended = new Map();
-    if (role) for (const row of menu) {
-      const reasons = board.blocks.flatMap(other => evidence(other, {plotRole:role, plot:row}));
-      if (['reward', 'cost'].includes(role) && board.blocks.some(b => b.plotRole==='need' && b.plot?.id==='N03-01') &&
-          board.blocks.some(b => b.plotRole==='want' && b.plot?.id==='W02-01')) {
-        for (const prompt of data.outcomePrompts.filter(p => p[role].includes(row.id))) {
-          reasons.unshift('가상 변주 · 가족의 인정과 대회 우승 · '+prompt.condition);
-        }
+  const fulfillment = ['충족','부분 충족','미충족','미정'];
+  const outcomes = ['달성','실패','포기','달성 후 내려놓음','부분 달성','미정','목표 없음·미명시'];
+  function editor(block, board, {element, button, labelControl, apply}) {
+    const role = block.plotRole;
+    const draft = {...block.plot};
+    const need = board.blocks.find(b => b.plotRole === 'need' && b.plotAnchor) ??
+      board.blocks.find(b => b.plotRole === 'need');
+    let needResult = (role === 'need' ? draft : need?.plot)?.fulfillment || '';
+    const popup = element('dialog', undefined, 'plot-workroom');
+    popup.style.setProperty('--plot-accent', roles[role][1]);
+    popup.style.setProperty('--plot-paper', colors[role]);
+    const heading = element('h2', block.title);
+    heading.id = 'plot-workroom-title';
+    popup.setAttribute('aria-labelledby', heading.id);
+    const header = element('header');
+    header.append(heading, button('닫기', () => popup.close()));
+    const content = element('div', undefined, 'plot-workroom-content');
+    content.append(element('p', questions[role]));
+    if (role === 'want') content.append(element('p', '현재 Need · ' + (need?.body || need?.plot?.name || '미정')));
+    let number = 0;
+    function section(title) {
+      const area = element('section');
+      area.append(element('h3', String(++number).padStart(2,'0') + '. ' + title));
+      content.append(area);
+      return area;
+    }
+    function buttons(label, values, current, choose) {
+      const group = element('div', undefined, 'plot-buttons');
+      group.setAttribute('role','group');
+      group.setAttribute('aria-label',label);
+      for (const [value,name] of values) {
+        const item = button(name, () => {
+          for (const child of group.children) child.setAttribute('aria-pressed', String(child === item));
+          choose(value);
+        });
+        item.setAttribute('aria-pressed', String(current === value));
+        group.append(item);
       }
-      if (reasons.length) recommended.set(row.id,reasons);
+      return group;
     }
-    let related = recommended.size > 0, alternatives = false, category = '', search = '';
-    const current = element('small', '적용된 값 · ' + (block.plot?.name || '미선택'));
-    const groups = element('div'), choices = element('div'), detail = element('section');
-    function choice(label, key, options) {
-      const pairs = [['','미선택'], ...options.map(v => [v,v])];
-      return labelControl(label, selectInput(label,draft[key] || '',pairs,v => { draft[key] = v; }));
+    function options(label, values, current, choose) {
+      const box = element('div', undefined, 'plot-option');
+      box.append(element('strong',label),buttons(label,[['','미선택'],...values.map(v=>[v,v])],current,choose));
+      return box;
     }
-    function field(label,key) {
-      const input = element('input'); input.type = 'text'; input.value = draft[key] || '';
-      input.addEventListener('input', () => { draft[key] = input.value; });
+    function field(label, model, key) {
+      const input = element('input');
+      input.type = 'text';
+      input.value = model[key] || '';
+      input.oninput = () => { model[key] = input.value; updatePreview(); };
       return labelControl(label,input);
     }
+    if (role === 'cost') section('표면적 욕망의 결과').append(options('Want 결과',outcomes,draft.outcome,v => {
+      draft.outcome = v;
+      updatePreview();
+    }));
+    const isValue = role === 'reward' || role === 'cost';
+    const menu = rows(role);
+    const categories = [...new Set(menu.map(row => row.group))];
+    const classification = section({need:'욕구 분류',want:'욕망 분류',reward:'보상의 가치 분류',cost:'대가의 가치 분류'}[role]);
+    const selection = section({need:'대표 욕구 선택',want:'대표 욕망 선택',reward:'보상 선택',cost:'잃어버린 가치'}[role]);
+    const detail = element('div', undefined, 'plot-detail');
+    const choices = element('div');
+    const fields = section(isValue ? '가치의 변화' : role === 'need' ? '욕구 구체화' : '욕망 구체화');
+    const relation = role === 'need' || role === 'want'
+      ? section(role === 'need' ? '연관된 표면적 욕망' : 'Need와의 연결') : null;
+    const query = element('input');
+    query.type = 'search';
+    query.placeholder = '이름·정의·연구 ID 검색';
+    query.setAttribute('aria-label','메뉴 검색');
+    let entries = [];
+    if (role === 'cost' && draft.additionalCosts) {
+      try { entries = JSON.parse(draft.additionalCosts).filter(entry => entry && typeof entry === 'object' && !Array.isArray(entry) && Object.values(entry).every(value=>typeof value==='string')); } catch {}
+    }
+    let active = draft;
+    let category = menu.find(row => row.id === active.id)?.group || categories[0];
+    const categoryButtons = element('div');
+    const costList = element('div');
+    const recommendations = new Map();
+    for (const row of menu) {
+      const reasons = board.blocks.filter(other => other !== block).flatMap(other => evidence(other,{plotRole:role,plot:row}));
+      if (isValue && need?.plot?.id === 'N03-01' && board.blocks.some(b => b.plotRole === 'want' && b.plot?.id === 'W02-01')) {
+        for (const prompt of data.outcomePrompts.filter(p => p[role].includes(row.id))) reasons.push('가상 변주 · '+prompt.condition);
+      }
+      if (reasons.length) recommendations.set(row.id,reasons);
+    }
+    let filter = recommendations.size && !draft.id ? 'related' : 'category';
+    const categoryControls = () => categoryButtons.replaceChildren(buttons('탐색 분류',categories.map(v=>[v,v]),
+      filter === 'category' ? category : '',v => { category=v; filter='category'; query.value=''; categoryControls(); paint(); }));
+    classification.append(categoryButtons,query);
+    categoryControls();
+    query.oninput = () => {filter=query.value.trim() ? 'search' : 'category'; categoryControls(); paint();};
+    selection.append(button('연관 추천',()=>{filter='related';query.value='';categoryControls();paint();}),
+      button('다른 후보 보기',()=>{filter='alternative';query.value='';categoryControls();paint();}),choices,detail);
+    if (role === 'cost') selection.prepend(costList);
+    if (role === 'reward' && need) section('근본적 욕구의 결과').append(
+      element('p',need.body || need.plot?.name || 'Need 미정'),
+      options('충족 여부',fulfillment,needResult,v=>{needResult=v;}));
+    const writing = section('최종 내용 작성');
+    const body = element('textarea');
+    body.value = block.body;
+    body.setAttribute('aria-label','작품 맥락 직접 입력');
+    const preview = element('p',undefined,'plot-preview');
+    writing.append(labelControl('직접 입력',body),element('strong','블록 미리보기'),preview);
+    function updatePreview() {
+      const costs = role === 'cost' ? [draft,...entries].map(entry=>entry.name).filter(Boolean).join(' · ') : draft.name;
+      preview.textContent = body.value || costs || draft.outcome || '아직 작성된 내용이 없습니다.';
+    }
+    body.oninput = updatePreview;
     function paint() {
-      choices.replaceChildren(); detail.replaceChildren();
-      const items = menu.filter(row => (!related || recommended.has(row.id)) && (!category || row.group === category) &&
-        (!alternatives || row.id !== block.plot?.id) &&
-        [row.name,row.id,row.info,row.detail,row[role]].join(' ').includes(search));
-      for (const row of related ? items.slice(0,4) : items) {
-        const pick = button(row.status ? row.name + ' (조건부)' : row.name, () => { if (draft.id !== row.id) { delete draft.subtype; if (['reward', 'cost'].includes(role)) delete draft.direction; }
-          draft.id=row.id; draft.name=row.name; paint(); });
-        pick.setAttribute('aria-pressed', String(draft.id === row.id)); choices.append(pick);
+      const row = menu.find(item => item.id === active.id);
+      const search = query.value.trim().toLowerCase();
+      let found = menu.filter(item => filter === 'related' ? recommendations.has(item.id)
+        : filter === 'search' ? [item.id,item.name,item.info,item.detail,item[role]].join(' ').toLowerCase().includes(search)
+        : item.group === category && (filter !== 'alternative' || item.id !== active.id));
+      if (filter === 'related') found = found.slice(0,4);
+      choices.replaceChildren(buttons('대표 항목',found.map(item=>[item.id,item.name+(item.status?' (조건부)':'')]),active.id,id=>{
+        const picked = menu.find(item=>item.id === id);
+        if (active.id !== id) { delete active.subtype; if (isValue) delete active.direction; }
+        active.id = id;
+        active.name = picked.name;
+        paint();
+      }));
+      if (!found.length) choices.append(element('p','표시할 후보가 없습니다.'));
+      detail.replaceChildren();
+      if (row) {
+        detail.append(element('strong',row.name),element('p',row.info || row[role]));
+        for (const reason of recommendations.get(row.id) || []) detail.append(element('p',reason));
+        const extra = element('details');
+        extra.append(element('summary','세부 자료 · 작품 사례 보기'));
+        if (row.detail) extra.append(element('p',row.detail));
+        for (const c of works(row.id,role)) extra.append(element('p',c.ref+' · '+c.title+' — '+c.summary+' ('+c.status+')'));
+        for (const c of data.cards.filter(c=>c[role]===row.id)) {
+          extra.append(element('p',c.id+' · 가상 발상 · '+c.tag+' — '+c.idea+' / '+c.conflict));
+          for (const v of data.variants.filter(v=>v[2].startsWith(c.id))) extra.append(element('p',v.join(' · ')));
+        }
+        detail.append(extra,button('선택값 비우기',()=>{
+          delete active.id; delete active.name; delete active.subtype;
+          if (isValue) delete active.direction;
+          paint();
+        }));
       }
-      if (!items.length) choices.append(element('small','해당 후보가 없습니다.'));
-      const row = menu.find(r => r.id === draft.id);
-      if (!row) return;
-      if (['reward', 'cost'].includes(role)) {
-        const options = [...row[role + 'Directions']];
-        if (draft.direction && !options.includes(draft.direction)) options.push(draft.direction);
-        detail.append(choice('방향','direction',options));
+      const controls = element('div');
+      if (row?.details) controls.append(options('세부 선택',row.details,active.subtype,v=>{active.subtype=v;}));
+      const directions = role === 'need' ? ['획득(충족)','유지','회복','해소','변화','강화'] : row?.[role+'Directions'];
+      if (directions) controls.append(options('방향',[...new Set([...directions,...(active.direction?[active.direction]:[])])],active.direction,v=>{active.direction=v;}));
+      controls.append(field(role==='reward'?'수혜자':role==='cost'?'비용 부담자':'대상',active,'target'));
+      if (role==='want') controls.append(field('달성 기준',draft,'criterion'));
+      if (role==='need') controls.append(field('세부·보조 욕구',draft,'secondary'),options('충족 여부',fulfillment,needResult,v=>{needResult=v;}));
+      if (isValue) controls.append(field('구체값',active,'detail'));
+      fields.replaceChildren(fields.firstChild,controls);
+      if (relation) {
+        const opposite = role === 'need' ? 'want' : 'need';
+        const paired = role === 'want' ? need : board.blocks.find(b=>b.plotRole==='want' && b.plotAnchor);
+        const cards = data.cards.filter(c=>c[role]===draft.id)
+          .sort((a,b)=>Number(b[opposite]===paired?.plot?.id)-Number(a[opposite]===paired?.plot?.id));
+        const list = element('div');
+        const show = (all = false) => {
+          list.replaceChildren();
+          for (const card of all ? cards : cards.slice(0,4)) {
+            const match = rows(opposite).find(item=>item.id===card[opposite]);
+            const selected = card[opposite] === paired?.plot?.id ? '현재 연결 후보 · ' : '';
+            list.append(element('p',selected+match.name+' · '+card.tag+' · '+card.idea));
+          }
+          if (!cards.length) list.append(element('p','선택한 항목에 연결된 연구 후보가 없습니다.'));
+        };
+        show();
+        relation.replaceChildren(relation.firstChild,list);
+        if (cards.length > 4) relation.append(button('연결 후보 더 보기',()=>show(true)));
       }
-      if (row.details) detail.append(choice('세부 선택','subtype',row.details));
-      if (row.status) detail.append(element('small',row.status));
-      detail.append(element('strong',row.name), element('p',row.info || row[role]));
-      for (const reason of recommended.get(row.id) || []) detail.append(element('small',reason));
-      const extra = element('details'); extra.append(element('summary','세부 자료 · 작품 사례 보기'));
-      if (row.detail) extra.append(element('p',row.detail));
-      const examples = works(row.id,role);
-      if (!examples.length) extra.append(element('p','연결된 작품 사례 없음'));
-      for (const c of examples) extra.append(element('p',c.ref+' · '+c.title+' — '+c.summary+' ('+c.status+')'));
-      for (const c of data.cards.filter(c => c[role] === row.id)) {
-        extra.append(element('p',c.id+' · 가상 발상 · '+c.tag+' — '+c.idea+' / '+c.conflict));
-        for (const v of data.variants.filter(v => v[2].startsWith(c.id))) extra.append(element('small',v.join(' · ')));
+      if (role==='cost') {
+        const switchTo = entry => {
+          active = entry;
+          category = menu.find(item=>item.id===entry.id)?.group || categories[0];
+          filter='category'; query.value=''; categoryControls(); paint();
+        };
+        costList.replaceChildren(buttons('대가 기록',[draft,...entries].map((entry,i)=>[entry,entry.name || '대가 '+(i+1)]),active,switchTo),
+          button('대가 추가',()=>{const entry={};entries.push(entry);switchTo(entry);}));
+        if(active!==draft) costList.append(button('이 대가 지우기',()=>{entries=entries.filter(entry=>entry!==active);switchTo(draft);}));
       }
-      detail.append(extra);
+      updatePreview();
     }
-    if (role) {
-      const query = element('input'); query.type='search'; query.placeholder='이름·정의 검색'; query.setAttribute('aria-label','메뉴 검색');
-      query.oninput=() => {search=query.value.trim(); alternatives=false; related=false; category=''; paint();};
-      const groupMenu=selectInput('탐색 분류','',[['','모든 분류'], ...Array.from(new Set(menu.map(r=>r.group)),v=>[v,v])],v=>{
-        category=v; alternatives=false; related=false; paint();
-      });
-      query.addEventListener('input',()=>{ groupMenu.value=''; });
-      function show(onlyRelated, other = false) {alternatives=other; related=onlyRelated; category=search=query.value=groupMenu.value=''; paint();}
-      groups.append(button('연관 추천',()=>show(true)),button('전체 메뉴',()=>show(false)),groupMenu,query);
-      if (block.plot?.id) {
-        groups.append(button('다른 후보 보기', () => show(false, true)));
+    paint();
+    const footer = element('footer');
+    footer.append(button('취소',()=>popup.close()),button('블록에 적용',()=>{
+      if (role === 'need') draft.fulfillment = needResult;
+      if (role === 'cost') {
+        const extra = entries.filter(entry=>Object.values(entry).some(Boolean));
+        if (extra.length) draft.additionalCosts = JSON.stringify(extra);
+        else delete draft.additionalCosts;
       }
-      choices.className='plot-choices';
-      panel.append(element('strong',block.title+' · 내용'),current,groups,choices,detail,button('선택값 비우기',()=>{delete draft.id;delete draft.name;delete draft.subtype;if (['reward', 'cost'].includes(role)) delete draft.direction;paint();}));
-      if (role==='need') panel.append(choice('방향','direction',directions[role]));
-      panel.append(field(role==='reward'?'수혜자':role==='cost'?'비용 부담자':'대상','target'));
-      if (role==='want') panel.append(field('달성 기준','criterion'));
-      if (role==='need') panel.append(choice('충족 여부','fulfillment',['충족','부분 충족','미충족','미정']),field('세부·보조 욕구','secondary'));
-      if (role==='cost') panel.append(choice('Want 결과','outcome',['달성','실패','포기','달성 후 내려놓음','부분 달성','미정','목표 없음·미명시']));
-      paint();
-    }
-    const body = element('textarea'); body.value=block.body; body.setAttribute('aria-label','작품 맥락 직접 입력');
-    panel.append(labelControl('직접 입력',body),button('적용',()=>apply(draft,body.value)));
-    return panel;
+      popup.close();
+      apply(draft,body.value,role==='reward' ? need : null,needResult);
+    }));
+    popup.append(header,content,footer);
+    popup.addEventListener('close',()=>popup.remove(),{once:true});
+    document.body.append(popup);
+    popup.showModal();
   }
-  return {roles,editor,evidence};
+  function costSummary(plot) {
+    if (!plot?.additionalCosts) return plot?.name;
+    try { return [plot.name,...JSON.parse(plot.additionalCosts).map(entry=>entry.name)].filter(Boolean).join(' · '); }
+    catch { return plot.name; }
+  }
+  return {roles,colors,editor,evidence,costSummary};
 })();

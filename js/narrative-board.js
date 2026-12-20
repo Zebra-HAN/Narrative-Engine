@@ -7,7 +7,11 @@ const narrativeBoard = (() => {
   const gridSize = 24;
   const snap = value => Math.round(value / gridSize) * gridSize;
   const flipped = orientation => orientation === 'horizontal' ? 'vertical' : 'horizontal';
-  const summary = block => block.body || block.plot?.name || block.plot?.outcome || '';
+  const summary = block => block.body || plotStructure.costSummary(block.plot) || block.plot?.outcome || '';
+  const legacyColors = {need:'#e3be74', want:'#83b9e6', reward:'#ead798', cost:'#9daed8'};
+  const titleColor = block => block.plotRole && legacyColors[block.plotRole] === block.color?.toLowerCase()
+    ? plotStructure.roles[block.plotRole][1] : block.color;
+  const paper = block => plotStructure.colors[block.plotRole] || '#f7f9fc';
   const palette = ['#e7bd6c', '#7dcbd9', '#a8d7a0', '#c8acf0', '#f2a4aa', '#d1dfef'];
   const limit = (value, min, max) => Math.min(max, Math.max(min, value));
   const empty = () => ({ version: 1, blocks: [], links: [], groups: [], camera: { x: 0, y: 0, scale: 1 } });
@@ -316,12 +320,12 @@ const narrativeBoard = (() => {
     for (const block of tiles.values()) {
       const { x, y, w, h } = block;
       const titleHeight = 13;
-      art.append(svg('rect', { x, y, width: w, height: h, rx: 3, fill: '#f7f9fc' }));
-      art.append(svg('rect', { x, y, width: w, height: titleHeight, rx: 2, fill: block.color ?? '#b9c9dc' }));
+      art.append(svg('rect', { x, y, width: w, height: h, rx: 3, fill: paper(block) }));
+      art.append(svg('rect', { x, y, width: w, height: titleHeight, rx: 2, fill: titleColor(block) ?? '#b9c9dc' }));
       const available = (w - 3) * 11;
       const titleSize = limit(available / Math.max(1, previewWidth(block.title)), 8, 9);
       const title = svg('text', { x: x + w / 2, y: y + 9.5, 'text-anchor': 'middle',
-        'font-size': titleSize, fill: '#172949' });
+        'font-size': titleSize, fill: '#111111' });
       title.textContent = previewLabel(block.title, available / titleSize + .01);
       art.append(title);
       const words = Array.from(summary(block).replace(/\s+/g, ' ').trim());
@@ -334,7 +338,7 @@ const narrativeBoard = (() => {
           line += char;
           available -= glyphWidth(char);
         }
-        const body = svg('text', { x: x + 2.5, y: y + titleHeight + 8 + index * 10, 'font-size': 8.5, fill: '#263b53' });
+        const body = svg('text', { x: x + 2.5, y: y + titleHeight + 8 + index * 10, 'font-size': 8.5, fill: '#111111' });
         body.textContent = index === lines - 1 && words.length ? line.slice(0, -1) + '…' : line;
         art.append(body);
       }
@@ -890,6 +894,24 @@ const narrativeBoard = (() => {
       field.append(control);
       return field;
     }
+    function openContent(block) {
+      plotStructure.editor(block, board, { element, button, labelControl,
+        apply: (draft, body, need, fulfillment) => {
+          remember();
+          block.plot = draft;
+          block.body = body;
+          if (need && (need.plot?.fulfillment || '') !== fulfillment) {
+            need.plot = { ...need.plot, fulfillment };
+          }
+          const field = world.querySelector(`[data-block="${block.id}"] textarea`);
+          field.value = body;
+          field.placeholder = summary(block) || '내용을 편집하려면 누르세요';
+          save();
+          refreshSelection();
+        }
+      });
+    }
+
     function inspect() {
       const block = board.blocks.find(entry => entry.id === editingBlock);
       const link = board.links.find(entry => entry.id === selectedLink);
@@ -901,8 +923,6 @@ const narrativeBoard = (() => {
       if (inspector.hidden) return;
       if (selectedPoint) inspector.append(element('span', '스토리 라인 접점'));
       if (block) {
-        const content = plotStructure.editor(block, board, {element, button, selectInput, labelControl,
-          apply: (draft, body) => edit(() => { if (block.plotRole) block.plot = draft; block.body = body; })});
         const settings = element('details');
         settings.dataset.settingsFor = block.id;
         settings.open = openSettings === block.id;
@@ -913,7 +933,8 @@ const narrativeBoard = (() => {
           board.camera = {scale:limit(scale,.08,3), x:viewport.clientWidth/2-(block.x+block.w/2)*scale,
             y:viewport.clientHeight/2-(block.y+block.h/2)*scale};
           paintCamera();
-        }), content, settings);
+        }), settings);
+        if (block.plotRole) inspector.prepend(button('내용 편집', () => openContent(block)));
         const menu = selectInput('기본 명칭', '', [['', '기본 명칭']], value => {
           if (value === '직접 입력') {
             inspector.querySelector('[aria-label="블록 제목"]').focus();
@@ -1035,21 +1056,28 @@ const narrativeBoard = (() => {
         const node = element('article', undefined, 'narrative-board-block');
         node.dataset.block = block.id;
         node.dataset.kind = block.kind;
-        node.style.setProperty('--block-color', block.color);
+        node.style.setProperty('--block-color', titleColor(block));
+        node.style.setProperty('--block-paper', paper(block));
         position(node, block);
         const title = button(block.title || '제목 없음', event => {
-          if (mode === 'select') choose(block.id, multiple || event.shiftKey);
+          if (mode !== 'select') return;
+          const additive = multiple || event.shiftKey;
+          choose(block.id, additive);
+          if (block.plotRole && !additive) openContent(block);
         });
         title.className = 'narrative-board-block-title';
         const body = element('textarea');
         body.value = block.body;
         body.placeholder = summary(block) || '자유롭게 작성하세요';
         body.setAttribute('aria-label', block.title + ' 본문');
-        bindText(body, value => {
-          block.body = value;
-          const field = inspector.querySelector('[aria-label="작품 맥락 직접 입력"]');
-          if (field && editingBlock === block.id) field.value = value;
-        });
+        if (block.plotRole) {
+          body.readOnly = true;
+          body.addEventListener('click', event => {
+            if (mode !== 'select' || multiple || event.shiftKey) return;
+            choose(block.id);
+            openContent(block);
+          });
+        } else bindText(body, value => { block.body = value; });
         const resize = element('span', '⌟', 'narrative-board-resize');
         resize.title = '크기 조절';
         node.append(title, body, resize);

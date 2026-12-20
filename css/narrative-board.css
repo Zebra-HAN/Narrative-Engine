@@ -385,17 +385,57 @@
 }
 
 .narrative-board-inspector:not([hidden]) { max-height: 38dvh; overflow: auto; overscroll-behavior: contain; }
-.plot-editor { flex: 1 1 100%; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.plot-editor > div, .plot-editor > section { flex-basis: 100%; }
-.plot-editor button[aria-pressed="true"] { outline: 2px solid var(--board-gold); }
-.plot-editor .plot-choices { display: flex; flex-wrap: wrap; gap: 4px; max-height: 10em; overflow: auto; }
-.plot-editor small { display: block; }
-.plot-editor p { margin: 3px 0; }
-.plot-editor input, .plot-editor textarea { max-width: 100%; box-sizing: border-box; font: inherit; }
-.plot-editor textarea { font-size: 16px; }
 .plot-related { outline: 2px dashed #f2d699; outline-offset: 3px; }
 @media (orientation: landscape) and (max-height: 600px) {
   .narrative-board-inspector:not([hidden]) { max-height: 100%; }
 }
-.plot-editor input[type="search"] { width: min(12em, 100%); }
-.plot-editor details { cursor: pointer; }
+
+.narrative-board-block,
+.narrative-board-block[data-kind="memo"] { background: var(--block-paper, #f7f9fc); color: #111; }
+.narrative-board-dialog .narrative-board-block-title { color: #111; }
+.narrative-board-block textarea::placeholder { color: #414141; opacity: 1; }
+.narrative-board-block textarea[readonly] { cursor: pointer; }
+.plot-workroom {
+  box-sizing: border-box;
+  width: min(920px, calc(100% - 24px));
+  height: min(820px, calc(100dvh - 24px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #625c53;
+  border-radius: 18px;
+  background: var(--plot-paper);
+  color: #111;
+  overflow: hidden;
+}
+.plot-workroom[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.plot-workroom :is(header, footer) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px clamp(12px, 4vw, 30px);
+  background: var(--plot-accent);
+}
+.plot-workroom footer { justify-content: flex-end; background: #fff; border-top: 1px solid #aaa; }
+.plot-workroom h2, .plot-workroom h3 { margin: 0; }
+.plot-workroom h3 { font-size: 1.12rem; margin-bottom: 14px; }
+.plot-workroom-content { overflow: auto; overscroll-behavior: contain; padding: 0 clamp(12px, 4vw, 30px); }
+.plot-workroom-content > p { font-weight: 650; }
+.plot-workroom section { border-top: 1px solid #a49c91; padding: 18px 0; }
+.plot-workroom .plot-detail { margin-top: 10px; overflow-wrap: anywhere; }
+.plot-workroom .plot-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.plot-workroom :is(button, input, textarea) { box-sizing: border-box; font: inherit; color: #111; background: #fff; border: 1px solid #716c65; border-radius: 8px; }
+.plot-workroom button { min-height: 42px; padding: 6px 12px; max-width: 100%; white-space: normal; }
+.plot-workroom button[aria-pressed="true"], .plot-workroom footer button:last-child { background: var(--plot-accent); font-weight: 750; border-color: #111; }
+.plot-workroom :is(button,input,textarea,summary):focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+.plot-workroom label { display: grid; gap: 5px; margin: 10px 0; }
+.plot-workroom :is(input,textarea) { width: 100%; padding: 9px; font-size: 16px; }
+.plot-workroom textarea { min-height: 130px; resize: vertical; }
+.plot-workroom .plot-option { margin-block: 12px; }
+.plot-workroom .plot-preview { background: #fff; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 600px), (max-height: 500px) {
+  .plot-workroom { width: calc(100% - 8px); height: calc(100dvh - 8px); border-radius: 12px; }
+  .plot-workroom :is(header,footer) { padding-block: 6px; }
+}

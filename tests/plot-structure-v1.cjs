@@ -23,9 +23,9 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
-    for (const width of [393, 1100]) {
-      const page = await browser.newPage({ viewport: {width,height:852}, hasTouch:width===393,
-        isMobile:width===393, permissions:['clipboard-read','clipboard-write'], serviceWorkers:'block' });
+    for (const width of [393, 852, 1100]) {
+      const page = await browser.newPage({ viewport: {width,height:width===852?393:852}, hasTouch:width!==1100,
+        isMobile:width!==1100, permissions:['clipboard-read','clipboard-write'], serviceWorkers:'block' });
       page.setDefaultTimeout(10000);
       await page.route(/fonts\.(googleapis|gstatic)\.com/,route=>route.abort());
       await page.goto(process.env.PERF_TEST_URL || 'http://localhost:8000');
@@ -36,6 +36,7 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       const mini = button('서사 보드 열기');
       await mini.click();
       const dialog = page.locator('.narrative-board-dialog');
+      const editor = page.locator('.plot-workroom');
       const board = () => page.evaluate(() => {
         const key = Object.keys(localStorage).find(k=>k.startsWith('narrative_blueprint_draft_v1:'));
         const value = JSON.parse(localStorage[key]).board;
@@ -47,37 +48,47 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
         await dialog.locator('.narrative-board-block-title').filter({hasText:new RegExp('^'+name+'$')}).click();
       };
       await select('Need');
-      assert.equal(await dialog.locator('.plot-choices button').count(),58);
-      await dialog.getByLabel('메뉴 검색').fill('N03-01');
+      const initial = await board();
+      assert.equal(await editor.locator('h3').count(),5);
+      assert.equal(await editor.evaluate(node => getComputedStyle(node).color),'rgb(17, 17, 17)');
+      assert(await editor.locator('.plot-workroom-content').evaluate(node => node.scrollHeight > node.clientHeight));
+      await editor.getByLabel('메뉴 검색').fill('N03-01');
       await button('인정').click();
-      await dialog.getByLabel('작품 맥락 직접 입력').fill('마을 사람들의 인정을 바란다');
-      await button('집중 보기').click();
-      await button('적용').click();
+      await editor.getByLabel('작품 맥락 직접 입력').fill('마을 사람들의 인정을 바란다');
+      await button('블록에 적용').click();
+      assert.deepEqual((await board()).camera,initial.camera);
       await select('Want');
-      assert.equal(await dialog.locator('.plot-choices button').count(),4);
+      assert.equal(await editor.getByRole('group',{name:'대표 항목'}).getByRole('button').count(),4);
       await button('이기기').click();
-      await button('적용').click();
+      await button('블록에 적용').click();
       await select('Need');
-      assert(await dialog.locator('.plot-choices').getByRole('button',{name:'인정',exact:true}).count());
-      await button('전체 메뉴').click();
-      await dialog.getByLabel('메뉴 검색').fill('자유');
+      const prior = await board();
+      await button('다른 후보 보기').click();
+      await editor.getByLabel('메뉴 검색').fill('자유');
       await button('자유').click();
+      await button('취소').click();
+      assert.deepEqual(await board(),prior);
       await select('보상');
-      await dialog.getByLabel('메뉴 검색').fill('V10');
+      await editor.getByLabel('메뉴 검색').fill('V10');
       await button('인정·평판').click();
-      await dialog.getByLabel('방향',{exact:true}).selectOption('회복');
-      await dialog.getByText('세부 자료 · 작품 사례 보기',{exact:true}).click();
-      assert((await dialog.locator('.plot-editor details').textContent()).includes('C'));
-      await button('적용').click();
+      await button('회복').click();
+      await editor.getByText('세부 자료 · 작품 사례 보기',{exact:true}).click();
+      await button('충족').click();
+      await button('블록에 적용').click();
       await select('대가/실패');
-      await dialog.getByLabel('Want 결과').selectOption('실패');
-      await button('적용').click();
+      await button('실패').click();
+      await button('대가 추가').click();
+      await editor.getByLabel('메뉴 검색').fill('V19');
+      await editor.getByRole('group',{name:'대표 항목'}).getByRole('button').first().click();
+      await button('블록에 적용').click();
       await button('닫기').click();
       const saved = await board();
       assert.equal(saved.blocks.length,11);
       assert.equal(saved.blocks.find(b=>b.plotRole==='reward').plot.direction,'회복');
       assert.equal(saved.blocks.find(b=>b.plotRole==='need').plot.name,'인정');
       assert.equal(saved.blocks.find(b=>b.plotRole==='cost').plot.id,undefined);
+      assert.equal(saved.blocks.find(b=>b.plotRole==='need').plot.fulfillment,'충족');
+      assert.equal(JSON.parse(saved.blocks.find(b=>b.plotRole==='cost').plot.additionalCosts)[0].id,'V19');
       assert((await mini.textContent()).includes('마을'));
       await mini.click();
       assert.deepEqual((await board()).blocks,saved.blocks);
