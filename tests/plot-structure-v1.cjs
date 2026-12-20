@@ -59,6 +59,14 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       await editor.getByLabel('메뉴 검색').fill('N03-01');
       await editor.getByRole('button',{name:'인정·명예',exact:true}).click();
       const completed = editor.getByLabel('작품 맥락 직접 입력');
+      const original=await completed.inputValue();
+      await editor.getByRole('button',{name:'관계·유대',exact:true}).click();
+      assert.equal(await editor.getByRole('group',{name:'세부 욕구'}).count(),0);
+      assert.equal(await completed.inputValue(),original);
+      await editor.getByRole('button',{name:'자아·존중·자유',exact:true}).click();
+      await editor.getByRole('button',{name:'인정·명예',exact:true}).click();
+      assert.equal(await completed.inputValue(),'');
+      await editor.getByRole('button',{name:'인정·명예',exact:true}).click();
       assert(!((await completed.inputValue()).startsWith('주인공은')));
       assert.equal(await completed.evaluate(node=>getComputedStyle(node).textAlign),'center');
       assert.equal(await editor.getByLabel('메뉴 검색').getAttribute('placeholder'),null);
@@ -84,10 +92,10 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       assert.deepEqual(await board(),prior);
       await select('보상');
       await editor.getByLabel('메뉴 검색').fill('V10');
-      await button('인정·평판').click();
+      await button('명예·외부 인정 획득').click();
       await button('회복').click();
       await editor.getByRole('button',{name:'실제 작품',exact:true}).click();
-      await button('충족').click();
+      assert.equal(await editor.getByRole('button',{name:'충족',exact:true}).count(),0);
       await button('블록에 적용').click();
       await select('대가/실패');
       await button('실패').click();
@@ -101,7 +109,6 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       assert.equal(saved.blocks.find(b=>b.plotRole==='reward').plot.direction,'회복');
       assert.equal(saved.blocks.find(b=>b.plotRole==='need').plot.name,'인정·명예');
       assert.equal(saved.blocks.find(b=>b.plotRole==='cost').plot.id,undefined);
-      assert.equal(saved.blocks.find(b=>b.plotRole==='need').plot.fulfillment,'충족');
       assert.equal(JSON.parse(saved.blocks.find(b=>b.plotRole==='cost').plot.additionalCosts)[0].id,'V19');
       assert((await mini.textContent()).includes('마을'));
       await mini.click();
