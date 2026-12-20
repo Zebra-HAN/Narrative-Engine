@@ -934,7 +934,7 @@ const narrativeBoard = (() => {
             y:viewport.clientHeight/2-(block.y+block.h/2)*scale};
           paintCamera();
         }), settings);
-        if (block.plotRole) inspector.prepend(button('내용 편집', () => openContent(block)));
+        if (block.plotRole || isStage(block)) inspector.prepend(button('내용 편집', () => openContent(block)));
         const menu = selectInput('기본 명칭', '', [['', '기본 명칭']], value => {
           if (value === '직접 입력') {
             inspector.querySelector('[aria-label="블록 제목"]').focus();
@@ -1063,14 +1063,14 @@ const narrativeBoard = (() => {
           if (mode !== 'select') return;
           const additive = multiple || event.shiftKey;
           choose(block.id, additive);
-          if (block.plotRole && !additive) openContent(block);
+          if ((block.plotRole || isStage(block)) && !additive) openContent(block);
         });
         title.className = 'narrative-board-block-title';
         const body = element('textarea');
         body.value = block.body;
         body.placeholder = summary(block) || '자유롭게 작성하세요';
         body.setAttribute('aria-label', block.title + ' 본문');
-        if (block.plotRole) {
+        if (block.plotRole || isStage(block)) {
           body.readOnly = true;
           body.addEventListener('click', event => {
             if (mode !== 'select' || multiple || event.shiftKey) return;
