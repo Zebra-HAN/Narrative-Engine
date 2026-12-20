@@ -550,3 +550,29 @@
 .plot-compact footer .plot-reset { margin-right: auto; color: #d3c3a6; }
 .plot-compact .plot-linked-results { margin: 6px 0; padding: 7px; border: 1px solid #40516a; border-radius: 6px; background: #17263b; }
 .plot-compact .plot-linked-results > button { display: block; width: 100%; margin-top: 4px; text-align: left; font-size: 12px; }
+
+dialog.plot-replace-confirm {
+  box-sizing: border-box;
+  inline-size: min(420px, calc(100% - 24px));
+  max-block-size: calc(100dvh - 24px);
+  margin: auto;
+  padding: 16px;
+  color: #e1e7f1;
+  background: #172338;
+  border: 1px solid #92794d;
+  border-radius: 12px;
+  overflow: auto;
+}
+.plot-replace-confirm .plot-replace-preview {
+  max-block-size: 32dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.plot-replace-confirm .plot-replace-preview p { margin-block: 6px; }
+.plot-workroom .plot-replace-confirm footer {
+  margin-top: 12px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}

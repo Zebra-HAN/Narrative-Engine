@@ -907,7 +907,12 @@ const narrativeBoard = (() => {
             const target = board.blocks.find(b=>b.id===linkedResult.id && b.plotRole===(block.plotRole==='need'?'reward':'cost'));
             if(target){
               target.body=linkedResult.body;
-              target.plot={name:linkedResult.label,generatedBody:linkedResult.body,...(linkedResult.outcome?{outcome:linkedResult.outcome}:{})};
+              const additionalCosts = target.plot?.additionalCosts;
+              target.plot = {
+                name:linkedResult.label, generatedBody:linkedResult.body,
+                ...(linkedResult.outcome ? {outcome:linkedResult.outcome} : {}),
+                ...(additionalCosts !== undefined ? {additionalCosts} : {})
+              };
               const resultField=world.querySelector(`[data-block="${target.id}"] textarea`);
               if(resultField){resultField.value=target.body;resultField.placeholder=summary(target);}
             }

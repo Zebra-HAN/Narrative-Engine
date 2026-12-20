@@ -307,11 +307,42 @@ const plotStructure = (() => {
       const reset=button('초기화',()=>{active=draft;clearSelection(true);entries=[];filter='전체';category=categories[0];query.value='';paint();});
       reset.classList.add('plot-reset');footer.append(reset);
     }
-    footer.append(button('취소',()=>popup.close()),button('블록에 적용',()=>{
+    function commit(linkedResult) {
       if(role==='cost'){const extra=entries.filter(e=>Object.values(e).some(Boolean));if(extra.length)draft.additionalCosts=JSON.stringify(extra);else delete draft.additionalCosts;}
       if(!isStage){if(manual)delete draft.generatedBody;else draft.generatedBody=body.value;}
-      popup.close();apply(isStage?block.plot:draft,body.value,null,undefined,pendingResult&&linkedBlock?{id:linkedBlock.id,...pendingResult}:null);
-    }));
+      popup.close();
+      apply(isStage?block.plot:draft,body.value,null,undefined,linkedResult);
+    }
+    const applyButton = button('블록에 적용', () => {
+      const linkedResult = pendingResult && linkedBlock ? {id:linkedBlock.id,...pendingResult} : null;
+      const existing = linkedBlock?.body?.trim();
+      if (!linkedResult || !existing || existing === linkedResult.body.trim()) {
+        commit(linkedResult);
+        return;
+      }
+      const confirm = element('dialog', undefined, 'plot-replace-confirm');
+      const title = element('h3', '기존 문장을 변경하시겠습니까?');
+      title.id = 'plot-replace-confirm-title';
+      confirm.setAttribute('aria-labelledby', title.id);
+      const preview = element('div', undefined, 'plot-replace-preview');
+      preview.append(element('strong', isNeed ? '보상' : '대가·실패'),
+        element('p', '기존: ' + existing), element('p', '변경: ' + linkedResult.body));
+      const actions = element('footer');
+      const cancel = button('취소', () => confirm.close());
+      cancel.autofocus = true;
+      actions.append(cancel, button('변경', () => {
+        confirm.close();
+        commit(linkedResult);
+      }));
+      confirm.append(title, preview, actions);
+      confirm.addEventListener('close', () => {
+        confirm.remove();
+        if (popup.open) applyButton.focus();
+      }, {once:true});
+      popup.append(confirm);
+      confirm.showModal();
+    });
+    footer.append(button('취소',()=>popup.close()), applyButton);
     paint();popup.append(header,diagram,content,footer);
     popup.addEventListener('close',()=>{
       window.removeEventListener('resize',fitText);
