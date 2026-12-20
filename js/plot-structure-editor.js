@@ -30,15 +30,55 @@ const plotStructure = (() => {
     reward:'보상 — 이야기의 결과로 무엇을 얻는가?',
     cost:'대가·실패 — 무엇을 잃었으며, 목표는 어떻게 되었는가?'
   };
-  const fulfillment = ['충족','부분 충족','미충족','미정'];
+  const motiveGroups = {
+    need: [
+      ['생존과 생활',['생존·생활']],
+      ['관계와 자아',['관계·유대','자아·존중·자유']],
+      ['성장과 경험',['능력·성취·꿈','탐구·경험·즐거움']],
+      ['내면과 가치',['마음·상실·의미','가치·공동체']],
+      ['소유와 힘',['소유·권력·대립']]
+    ],
+    want: [
+      ['생활과 확보',['일상·경험','획득·처분','안전·회복']],
+      ['이동과 발견',['이동·이탈','탐색·진실']],
+      ['관계와 사회',['관계·교류','교섭·지위']],
+      ['도전과 창조',['성취·성장','창조·변화']],
+      ['대립과 갈등',['대립·사회']]
+    ]
+  };
+  const primary = (board, role) => board.blocks.find(b=>b.plotRole===role && b.plotAnchor) || board.blocks.find(b=>b.plotRole===role);
+  // Result prompts derive from the author's current motive; these are suggestions, not claims about real works.
+  function resultOptions(role, plot={}, body='') {
+    const text=(body || [plot.target,plot.subtype||plot.name].filter(Boolean).join(' · ')).trim().replace(/[.!?。]+$/,'');
+    if(!text)return [];
+    const food=role==='reward' && (plot.id==='A02'||/먹고\s*싶다|마시고\s*싶다/.test(text));
+    const ending=text.match(/^(.*?)(먹고|마시고|되고|얻고|되찾고|이기고|만나고|지키고|하고|받고|살고|쉬고)\s*싶다$/);
+    const past={'먹고':'먹었다','마시고':'마셨다','되고':'되었다','얻고':'얻었다','되찾고':'되찾았다','이기고':'이겼다','만나고':'만났다','지키고':'지켰다','하고':'했다','받고':'받았다','살고':'살았다','쉬고':'쉬었다'};
+    const failed={'먹고':'먹지 못했다','마시고':'마시지 못했다','되고':'되지 못했다','얻고':'얻지 못했다','되찾고':'되찾지 못했다','이기고':'이기지 못했다','만나고':'만나지 못했다','지키고':'지키지 못했다','하고':'하지 못했다','받고':'받지 못했다','살고':'살지 못했다','쉬고':'쉬지 못했다'};
+    const success=ending?ending[1]+past[ending[2]]:'바라던 것(“'+text+'”)을 이루었다.';
+    const failure=ending?ending[1]+failed[ending[2]]:'목표(“'+text+'”)를 이루지 못했다.';
+    if(role==='reward'){
+      if(food){
+        const target=plot.target || (ending && ending[1].trim().replace(/[을를]$/,'')) || '원하던 음식';
+        const clean=plot.target?target:target.replace(/[을를]$/,'');
+        const object=clean+(clean.charCodeAt(clean.length-1)>=0xAC00 && clean.charCodeAt(clean.length-1)<=0xD7A3 && (clean.charCodeAt(clean.length-1)-0xAC00)%28?'을':'를');
+        return [{label:'직접 충족',body:ending?success:object+' 먹었다.'},{label:'획득',body:object+' 얻었다.'},{label:'뜻밖의 보상',body:'원하던 것보다 더 맛있는 것을 얻었다.'}];
+      }
+      return [{label:'직접 충족',body:success},{label:'다른 방식으로 충족',body:'“'+text+'”라는 바람을 예상하지 못한 방식으로 이루었다.'},{label:'부분 충족',body:'바라던 것(“'+text+'”)의 일부를 얻었다.'}];
+    }
+    return [{label:'실패',body:failure,outcome:'실패'},{label:'포기',body:'목표(“'+text+'”)를 스스로 포기했다.',outcome:'포기'},{label:'달성 후 대가',body:success+' 그러나 소중한 것을 잃었다.',outcome:'달성'},{label:'부분 달성',body:'목표(“'+text+'”)의 일부만 이루었다.',outcome:'부분 달성'}];
+  }
   const outcomes = ['달성','실패','포기','달성 후 내려놓음','부분 달성','미정','목표 없음·미명시'];
   function editor(block, board, {element, button, labelControl, apply}) {
     const role = block.plotRole, isValue = role === 'reward' || role === 'cost';
     const isNeed = role === 'need', isWant = role === 'want', isStage = !role;
-    const draft = {...block.plot}, need = board.blocks.find(b => b.plotRole === 'need' && b.plotAnchor) ??
-      board.blocks.find(b => b.plotRole === 'need');
-    let needResult = (isNeed ? draft : need?.plot)?.fulfillment || '';
-    const menu = isNeed ? NEED_CREATOR_V2.rows : isStage ? [] : rows(role).filter(r => !r.status);
+    const draft = {...block.plot}, need = primary(board,'need'), want = primary(board,'want');
+    const source = role==='reward'?need:role==='cost'?want:null;
+    const linkedRole = isNeed?'reward':isWant?'cost':null;
+    const linkedBlock = linkedRole && primary(board,linkedRole);
+    let pendingResult = null;
+    const menu = isNeed ? NEED_CREATOR_V2.rows.map(r=>r.id==='A02'?{...r,details:[...new Set([...r.details,'먹고 싶은 음식'])],targets:[...new Set([...r.targets,'아이스크림','밥','간식','좋아하는 음식'])]}:r) : isStage ? [] : rows(role).filter(r => !r.status);
+    const valueLabel = row => isValue ? row[role] || row.name : row.name;
     const categories = [...new Set(menu.map(r => r.group))];
     const popup = element('dialog', undefined, 'plot-workroom plot-compact');
     popup.style.setProperty('--plot-accent', roles[role]?.[1] || block.color || '#E8C477');
@@ -57,7 +97,7 @@ const plotStructure = (() => {
     const previewBox = element('div',undefined,'plot-result');
     const resultHead = element('div',undefined,'plot-result-head');
     const resultLabel = element('span', isStage ? '단계 내용' : isNeed ? '완성된 욕구' : isWant ? '완성된 목표' : '완성된 내용');
-    const regenerate = button('조합 반영',()=>{body.value=compose();manual=false;refresh();});
+    const regenerate = button('조합 반영',()=>{body.value=compose();manual=false;pendingResult=null;refresh();drawLinked();});
     resultHead.append(resultLabel, regenerate); previewBox.append(resultHead,body);
     const content = element('div',undefined,'plot-workroom-content');
     const footer = element('footer');
@@ -66,6 +106,7 @@ const plotStructure = (() => {
     const right = element('div',undefined,'plot-options-pane');
     const choices = element('div'), detail = element('div',undefined,'plot-detail'), controls = element('div');
     const examples = element('div',undefined,'plot-examples');
+    const linked = element('section',undefined,'plot-linked-results');
     let category, active = draft, entries = [], filter = '전체', manual = Boolean(body.value && body.value !== draft.generatedBody);
     if(role==='cost' && draft.additionalCosts) try { entries=JSON.parse(draft.additionalCosts).filter(x=>x && typeof x==='object' && !Array.isArray(x) && Object.values(x).every(v=>typeof v==='string')); } catch {}
     const oldIds = id => NEED_CREATOR_V2.legacy[id] || [id];
@@ -92,6 +133,7 @@ const plotStructure = (() => {
           const id=currentRow()?.id;
           if(id==='C01' && t) return t+'에게 '+particle(a.subtype||'인정','을','를')+' '+(verb[d]||'받고')+' 싶다.';
           if(id==='C06' && t) return t+'와 관련된 '+particle(name,'을','를')+' '+(verb[d]||'얻고')+' 싶다.';
+          if(id==='A02' && t && !/갈망하는 맛/.test(t))return particle(t,'을','를')+' '+(a.subtype==='갈증 해소'||/^(물|음료|주스)$/.test(t)?'마시고':'먹고')+' 싶다.';
           if(id==='A01')return (d==='늘리기'?'수명을 늘리고':'살아남고')+' 싶다.';
           if(id==='G01' && t)return particle(t,'을','를')+' 안전하게 지키고 싶다.';
           if(id==='H07' && t)return t+'에게 앙갚음하고 싶다.';
@@ -112,7 +154,7 @@ const plotStructure = (() => {
     }
     function option(label, values, current, choose, allowEmpty=true) {
       const wrap=element('section',undefined,'plot-option');
-      wrap.append(element('h3',label),pickGroup(label,[...(allowEmpty?[['','미선택']]:[]),...values.map(v=>[v,v])],current,choose));
+      wrap.append(element('h3',label),pickGroup(label,[...(allowEmpty?[['','미선택']]:[]),...values.map(v=>[v,v])],current,v=>choose(v===current?'':v)));
       return wrap;
     }
     function boxEdit(label,key,container) {
@@ -122,7 +164,7 @@ const plotStructure = (() => {
       else input.type = 'text';
       input.value=active[key]||'';input.placeholder='직접 입력';
       input.setAttribute('aria-label',label);
-      input.addEventListener('input',()=>{active[key]=input.value;if(key==='name'&&currentRow()?.name!==input.value)delete active.id;sync();});
+      input.addEventListener('input',()=>{active[key]=input.value;if(key==='name'&&currentRow()?.name!==input.value)delete active.id;pendingResult=null;sync();drawLinked();});
       box.append(element('span',label),input);container.append(box);
     }
     function fitText() {
@@ -147,22 +189,51 @@ const plotStructure = (() => {
       }
       sync();
     }
-    body.addEventListener('input',()=>{manual=true;sync();});
+    body.addEventListener('input',()=>{manual=true;pendingResult=null;sync();drawLinked();});
+    function clearSelection(all=false){
+      const keep=all?[]:['fulfillment','outcome','additionalCosts'];
+      for(const k of Object.keys(active))if(!keep.includes(k))delete active[k];
+      body.value='';manual=false;pendingResult=null;
+    }
     function selectRow(row){
-      if(active.id!==row.id){
-        active.id=row.id;active.name=row.name;delete active.subtype;delete active.direction;delete active.target;
+      if(currentRow()?.id===row.id){clearSelection();}
+      else {
+        clearSelection();
+        active.id=row.id;active.name=valueLabel(row);category=row.group;
       }
-      paint();
+      query.value='';paint();
     }
     function paintCategories(){
       sidebar.replaceChildren();
       if(isStage)return;
-      for(const name of categories){
-        const b=button(name,()=>{category=name;query.value='';paint();});b.setAttribute('aria-pressed',String(name===category&&!query.value));sidebar.append(b);
+      const groups=motiveGroups[role]||[['',categories]];
+      for(const [label,names] of groups){
+        if(label)sidebar.append(element('div',label,'plot-category-heading'));
+        for(const name of names.filter(n=>categories.includes(n))){
+          const b=button(name,()=>{category=name;query.value='';paint();});b.setAttribute('aria-pressed',String(name===category&&!query.value));sidebar.append(b);
+        }
+      }
+    }
+    function drawLinked(){
+      linked.replaceChildren();
+      if(!(linkedRole||source))return;
+      const resultRole=linkedRole||role, options=resultOptions(resultRole,linkedRole?draft:source.plot,linkedRole?body.value:source.body);
+      if(linkedRole && (!linkedBlock||!options.length))return;
+      linked.append(element('h3',linkedRole?(isNeed?'보상 연결':'대가·실패 연결'):(role==='reward'?'Need에서 이어지는 보상':'Want에서 이어지는 대가·실패')));
+      if(source)linked.append(element('p',source.body||source.plot?.name||'앞의 항목을 먼저 작성해 줘.'));
+      if(!options.length)return;
+      if(linkedRole)linked.append(element('small','선택 후 블록에 적용하면 '+(isNeed?'보상':'대가·실패')+'도 함께 채워집니다.'));
+      for(const item of options){
+        const selected=linkedRole ? pendingResult?.body===item.body : body.value===item.body;
+        const b=button(item.label+' · '+item.body,()=>{
+          if(linkedRole){pendingResult=selected?null:item;drawLinked();}
+          else {active=draft;clearSelection();if(selected){delete draft.outcome;}else{draft.name=item.label;body.value=item.body;manual=true;if(item.outcome)draft.outcome=item.outcome;}sync();paint();}
+        });
+        b.setAttribute('aria-pressed',String(selected));linked.append(b);
       }
     }
     function applySample(row,sample,exampleBody){
-      active.id=row.id;active.name=row.name;active.subtype=sample.subtype||'';active.direction=sample.direction||'';active.target=sample.target||'';
+      clearSelection();active.id=row.id;active.name=row.name;active.subtype=sample.subtype||'';active.direction=sample.direction||'';active.target=sample.target||'';category=row.group;query.value='';
       if(exampleBody && !manual){body.value=exampleBody;manual=false;}
       paint();
     }
@@ -179,7 +250,7 @@ const plotStructure = (() => {
     }
     function drawExamples(row){
       examples.replaceChildren(element('h3','창작 발상 사례'));
-      examples.append(pickGroup('사례 종류',['전체','가상 발상','실제 작품'].map(x=>[x,x]),filter,v=>{filter=v;drawExamples(row);}));
+      examples.append(pickGroup('사례 종류',['전체','가상 발상','실제 작품'].map(x=>[x,x]),filter,v=>{filter=v===filter?'전체':v;drawExamples(row);}));
       if(!row){examples.append(element('p','대표 항목을 선택하세요.'));return;}
       const fake=[], real=[];
       if(isNeed){
@@ -188,7 +259,7 @@ const plotStructure = (() => {
         for(const c of NEED_CREATOR_V2.cases.filter(c=>c.id===row.id))real.push(caseCard('실제 작품',c.title,c.summary,[c.sample.subtype,c.sample.direction,c.sample.target].filter(Boolean).join(' · '),()=>applySample(row,c.sample),c.url));
       }
       if(isWant){
-        for(const c of data.cards.filter(c=>c.want===row.id))fake.push(caseCard('가상 발상','',c.idea+' / '+c.conflict,row.name+' · '+c.tag,()=>{selectRow(row);body.value=c.idea;manual=true;sync();}));
+        for(const c of data.cards.filter(c=>c.want===row.id))fake.push(caseCard('가상 발상','',c.idea+' / '+c.conflict,row.name+' · '+c.tag,()=>{if(currentRow()?.id!==row.id)selectRow(row);body.value=c.idea;manual=true;pendingResult=null;sync();drawLinked();}));
       }
       if(!isNeed)for(const c of works(row.id,role).filter(c=>c.status==='기존' && !/작은 거인|서큐버스|마루하다카|카츠|오리지널/.test(c.title)))real.push(caseCard('실제 작품',c.title,c.summary,null,null));
       const list=[...(filter!=='실제 작품'?fake:[]),...(filter!=='가상 발상'?real:[])];
@@ -198,26 +269,29 @@ const plotStructure = (() => {
     function paint(){
       paintCategories();
       if(isStage){refresh();return;}
-      const row=currentRow(), search=query.value.trim().toLowerCase();
+      const selected=currentRow(), search=query.value.trim().toLowerCase();
       const found=menu.filter(r=>search?[r.name,r.info,r.id,...(r.details||[]),...(isNeed?Object.entries(NEED_CREATOR_V2.legacy).filter(([k,v])=>v.includes(r.id)).map(([k])=>k):[])].join(' ').toLowerCase().includes(search):r.group===category);
-      choices.replaceChildren(pickGroup('대표 항목',found.map(r=>[r.id,r.name]),row?.id,id=>selectRow(menu.find(r=>r.id===id))));
+      choices.replaceChildren(pickGroup('대표 항목',found.map(r=>[r.id,valueLabel(r)]),selected?.id,id=>selectRow(menu.find(r=>r.id===id))));
+      const row=found.some(r=>r.id===selected?.id)?selected:undefined;
       detail.replaceChildren();
       if(row)detail.append(element('strong',row.name),element('p',row.info||row[role]||''));
-      if(rowOld())detail.append(element('small','기존 기록: '+rowOld().name+' · 새 항목을 선택하기 전까지 보존됩니다.'));
+      if(row && rowOld())detail.append(element('small','기존 기록: '+rowOld().name+' · 새 항목을 선택하기 전까지 보존됩니다.'));
       controls.replaceChildren();
-      if(row?.details?.length)controls.append(option(isWant?'세부 목표':'세부 욕구',row.details,active.subtype,v=>{active.subtype=v;paint();}));
-      const ds=directions();
-      if(ds.length)controls.append(option('방향',ds,active.direction,v=>{active.direction=v;paint();}));
+      if(row?.details?.length)controls.append(option(isWant?'세부 목표':'세부 욕구',row.details,active.subtype,v=>{active.subtype=v;pendingResult=null;paint();}));
+      const ds=row?directions():[];
+      if(ds.length)controls.append(option('방향',ds,active.direction,v=>{active.direction=v;pendingResult=null;paint();}));
       if(isNeed && active.direction && row?.directionHints?.[active.direction])controls.append(element('small',row.directionHints[active.direction]));
-      if(row?.targets?.length)controls.append(option('대상',row.targets,active.target,v=>{active.target=v;paint();}));
-      if(isWant && need?.body)controls.append(element('small','현재 Need · '+need.body));
-      if(isNeed||role==='reward'&&need)controls.append(option('충족 여부',fulfillment,needResult,v=>{needResult=v;paint();}));
+      if(row?.targets?.length)controls.append(option('대상',row.targets,active.target,v=>{active.target=v;pendingResult=null;paint();}));
+      if(isWant && row && need?.body)controls.append(element('small','현재 Need · '+need.body));
       if(role==='cost'){
         controls.prepend(option('목표 결과',outcomes,draft.outcome,v=>{draft.outcome=v;paint();}));
         costList.replaceChildren(pickGroup('대가 기록',[draft,...entries].map((e,i)=>[e,e.name||'대가 '+(i+1)]),active,e=>{active=e;category=currentRow()?.group||categories[0];paint();}),button('대가 추가',()=>{active={};entries.push(active);paint();}));
         if(active!==draft)costList.append(button('이 대가 지우기',()=>{entries=entries.filter(e=>e!==active);active=draft;paint();}));
       }
-      drawExamples(row);refresh();
+      examples.hidden=!row;
+      if(row)drawExamples(row);else examples.replaceChildren();
+      refresh();drawLinked();
+      if(linkedRole)linked.hidden=!row||!body.value;
     }
     query.oninput=paint;
     if(isStage){
@@ -226,14 +300,17 @@ const plotStructure = (() => {
       right.append(element('p',prompt));content.classList.add('plot-stage-content');content.append(right);
     } else {
       diagram.append(root,line('down'),branches,line('up'),previewBox);
-      right.append(searchBox,choices,detail,costList,controls,examples);
+      right.append(searchBox,...(isValue?[linked]:[]),choices,detail,costList,controls,examples,...(linkedRole?[linked]:[]));
       content.append(sidebar,right);
     }
+    if(isNeed||isWant){
+      const reset=button('초기화',()=>{active=draft;clearSelection(true);entries=[];filter='전체';category=categories[0];query.value='';paint();});
+      reset.classList.add('plot-reset');footer.append(reset);
+    }
     footer.append(button('취소',()=>popup.close()),button('블록에 적용',()=>{
-      if(isNeed) draft.fulfillment=needResult;
       if(role==='cost'){const extra=entries.filter(e=>Object.values(e).some(Boolean));if(extra.length)draft.additionalCosts=JSON.stringify(extra);else delete draft.additionalCosts;}
       if(!isStage){if(manual)delete draft.generatedBody;else draft.generatedBody=body.value;}
-      popup.close();apply(isStage?block.plot:draft,body.value,role==='reward'?need:null,needResult);
+      popup.close();apply(isStage?block.plot:draft,body.value,null,undefined,pendingResult&&linkedBlock?{id:linkedBlock.id,...pendingResult}:null);
     }));
     paint();popup.append(header,diagram,content,footer);
     popup.addEventListener('close',()=>{
@@ -255,5 +332,5 @@ const plotStructure = (() => {
     try { return [plot.name,...JSON.parse(plot.additionalCosts).map(entry=>entry.name)].filter(Boolean).join(' · '); }
     catch { return plot.name; }
   }
-  return {roles,colors,editor,evidence,costSummary,displayBody};
+  return {roles,colors,editor,evidence,costSummary,displayBody,resultOptions,motiveGroups};
 })();
