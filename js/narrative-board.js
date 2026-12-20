@@ -896,12 +896,21 @@ const narrativeBoard = (() => {
     }
     function openContent(block) {
       plotStructure.editor(block, board, { element, button, labelControl,
-        apply: (draft, body, need, fulfillment) => {
+        apply: (draft, body, need, fulfillment, linkedResult) => {
           remember();
           block.plot = draft;
           block.body = body;
           if (need && (need.plot?.fulfillment || '') !== fulfillment) {
             need.plot = { ...need.plot, fulfillment };
+          }
+          if (linkedResult) {
+            const target = board.blocks.find(b=>b.id===linkedResult.id && b.plotRole===(block.plotRole==='need'?'reward':'cost'));
+            if(target){
+              target.body=linkedResult.body;
+              target.plot={name:linkedResult.label,generatedBody:linkedResult.body,...(linkedResult.outcome?{outcome:linkedResult.outcome}:{})};
+              const resultField=world.querySelector(`[data-block="${target.id}"] textarea`);
+              if(resultField){resultField.value=target.body;resultField.placeholder=summary(target);}
+            }
           }
           const field = world.querySelector(`[data-block="${block.id}"] textarea`);
           field.value = body;
