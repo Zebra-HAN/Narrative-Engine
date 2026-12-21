@@ -1,3 +1,4 @@
+const { openLegacyShort } = require('./legacy-short-fixture.cjs');
 const assert = require('node:assert/strict');
 const { chromium, devices } = require('playwright');
 
@@ -13,7 +14,8 @@ const { chromium, devices } = require('playwright');
       const button = name => screen.getByRole('button', { name, exact: true });
       await page.locator('#btn-story-blueprint').click();
       if (template === '18단계 설계도') await button('장편 18단계').click();
-      await button(template).click();
+      if (template === '단편 7단계') await openLegacyShort(page);
+      else await button(template).click();
       const nav = screen.getByRole('navigation', { name: '단계별 이동' });
       await nav.getByRole('button', { name: '도입', exact: true }).tap();
       const example = screen.locator('.blueprint-item-example').first();

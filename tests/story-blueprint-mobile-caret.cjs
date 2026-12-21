@@ -1,3 +1,4 @@
+const { openLegacyShort } = require('./legacy-short-fixture.cjs');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
@@ -32,7 +33,8 @@ const { chromium } = require('playwright');
 
     await page.locator('#btn-story-blueprint').tap();
     for (const [type, steps] of stages) {
-      await screen.getByRole('button', { name: type, exact: true }).tap();
+      if (type === '단편 7단계') await openLegacyShort(page);
+      else await screen.getByRole('button', { name: type, exact: true }).tap();
       for (const [index, name] of steps.entries()) {
         await screen.getByRole('navigation').getByRole('button', { name, exact: true }).tap();
         await screen.evaluate((node, inset) => node.style.setProperty('--blueprint-safe-bottom', inset), index % 2 ? '34px' : '0px');

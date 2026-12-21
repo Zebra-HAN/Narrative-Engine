@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
       const back = () => screen.locator('#blueprint-back').click();
       await page.locator('#btn-story-blueprint').click();
       assert.deepEqual(await screen.locator('.blueprint-menu button').allTextContents(),
-        ['장편 18단계', '단편 7단계', '초단편', '단편 / 장편']);
+        ['장편 18단계', '재미의 설계', '초단편', '단편 / 장편']);
       await button('장편 18단계').click();
       const checkResearchWidth = limit => research.evaluate((node, max) => {
         const parent = node.parentElement;

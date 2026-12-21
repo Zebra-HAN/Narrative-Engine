@@ -1,3 +1,4 @@
+const { openLegacyShort } = require('./legacy-short-fixture.cjs');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
@@ -222,7 +223,7 @@ const { chromium } = require('playwright');
         await receiver.goto(url);
         const b = name => receiver.locator('#screen-story-blueprint').getByRole('button', { name, exact: true });
         await receiver.locator('#btn-story-blueprint').click();
-        await b('단편 7단계').click();
+        await openLegacyShort(receiver);
         await b('저장 메뉴').click();
         await b('보관함').click();
         await b('데이터 불러오기').click();

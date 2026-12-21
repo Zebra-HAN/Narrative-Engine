@@ -1,3 +1,4 @@
+const { openLegacyShort } = require('./legacy-short-fixture.cjs');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
@@ -49,7 +50,7 @@ const { chromium } = require('playwright');
     await source.evaluate(({ prefix, original }) => localStorage.setItem(prefix + original.id, JSON.stringify(original)),
       { prefix, original });
     const a = await workspace(source);
-    await a.tap('단편 7단계');
+    await openLegacyShort(source);
     await a.archive();
     await a.tap('이어서 작성');
     await a.tap('서사 곡선 미니맵');
@@ -176,7 +177,7 @@ const { chromium } = require('playwright');
 
     await target.reload();
     const reopened = await workspace(target);
-    await reopened.tap('단편 7단계');
+    await openLegacyShort(target);
     await reopened.archive();
     assert.equal(await reopened.list.count(), 2);
     assert.deepEqual(await saved(), older.data);

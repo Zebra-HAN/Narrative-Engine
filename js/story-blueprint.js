@@ -226,7 +226,7 @@
     draftSlot = archiveSlot(saved);
   }
 
-  function records() {
+  function records(type = archiveType) {
     const entries = new Map();
     try {
       for (let i = 0; i < localStorage.length; i++) {
@@ -238,7 +238,7 @@
     } catch {
       tell('보관함을 읽을 수 없습니다. 브라우저의 저장 공간 설정을 확인하세요.', true);
     }
-    return [...entries.values()].filter(entry => entry.type === archiveType)
+    return [...entries.values()].filter(entry => entry.type === type)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
@@ -294,6 +294,7 @@
     screen.dataset.page = page;
     screen.toggleAttribute('data-item-tools', page === 'editor' && hasItemTools());
     header.hidden = editing || roomMenu;
+    header.querySelector('h1').textContent = page === 'fun-design' ? '재미의 설계' : '서사 설계도';
     footer.classList.toggle('room-menu-footer', roomMenu);
     status.hidden = !editing;
     if (!keepNotice) tell();
@@ -301,7 +302,7 @@
     status.replaceChildren();
     footer.replaceChildren();
 
-    const labels = { menu: '홈', 'long-menu': '서사 설계도',
+    const labels = { menu: '홈', 'long-menu': '서사 설계도', 'fun-design': '서사 설계도',
       principles: '장편 18단계', research: '장편 18단계',
       'research-stages': '연구 메뉴', 'research-stage': '이전 연구 목록',
       'research-formulas': '연구 메뉴', 'research-compass': '연구 메뉴',
@@ -323,7 +324,7 @@
         nav.classList.add('blueprint-tile-grid');
         nav.append(
           menuButton('장편 18단계', 'milestones', () => go('long-menu'), true),
-          menuButton('단편 7단계', 'book', () => startNewEditor('short'), true),
+          menuButton('재미의 설계', 'funSpark', () => go('fun-design'), true),
           menuButton('초단편', 'mini', () => startNewEditor('ultra'), true),
           menuButton('단편 / 장편', 'books', () => startLongEditor('menu', upgradeType), true));
       } else {
@@ -334,6 +335,8 @@
       }
       panel.append(nav);
       view.append(panel);
+    } else if (page === 'fun-design') {
+      funDesign.mount(view, { element, button, icon, copy, tell });
     } else if (page === 'principles') {
       view.append(pageHeading('창작 원리'), ...STORY_BLUEPRINT_PRINCIPLES.map(renderPrinciple));
     } else if (page.startsWith('research')) {
@@ -355,7 +358,14 @@
       renderEditor(back);
     }
     if (roomMenu) footer.append(back);
-    else if (!editing) footer.append(row(back));
+    else if (page === 'fun-design') {
+      const actions = row(back);
+      if (readDraft(newSlot('short'))?.type === 'short') {
+        actions.append(button('기존 7단계 초안', () => startNewEditor('short')));
+      }
+      if (records('short').length) actions.append(button('기존 7단계 보관함', () => openArchive('short')));
+      footer.append(actions);
+    } else if (!editing) footer.append(row(back));
     if (editing) {
       measureStatus();
       measureFooter();
@@ -367,6 +377,13 @@
 
   function icon(name) {
     const paths = {
+      funSpark: 'M12 2c0 6 2 8 8 8-6 0-8 2-8 8 0-6-2-8-8-8 6 0 8-2 8-8zM20 15v6m-3-3h6',
+      layers: 'm12 3 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5M3 16l9 5 9-5',
+      cycle: 'M4 11a8 8 0 0 1 13-6l3 3m0-5v5h-5m5 5a8 8 0 0 1-13 6l-3-3m0 5v-5h5',
+      sliders: 'M5 3v18m7-18v18m7-18v18M2 8h6m1 8h6m1-6h6',
+      scales: 'M12 3v17m-5 1h10M4 7h16M6 7l-3 7h6L6 7zm12 0-3 7h6l-3-7z',
+      gem: 'm3 9 4-5h10l4 5-9 12L3 9zm0 0h18M9 9l3 12 3-12',
+      sunrise: 'M3 17h18M6 16a6 6 0 1 1 12 0M12 3v2M4 6l2 2m14-2-2 2M5 21h14',
       bookmark: 'M6 3h12v18l-6-4-6 4z',
       back: 'M19 12H5m6-6-6 6 6 6',
       milestones: 'M4 20h5v-5h5v-5h6M16 6l4 4-4 4M4 15v5',
@@ -446,6 +463,10 @@
     archive.close();
     const slot = archiveSlot(entry);
     const pending = readDraft(slot);
+    if (page === 'fun-design') {
+      startEditor(pending?.id === entry.id && pending.type === entry.type ? pending : entry, slot, 'fun-design');
+      return;
+    }
     if (entry.id === draft.id && (pending || JSON.stringify(entry) === JSON.stringify(draft))) return;
     suspendedEditors.push({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, statusPage, memoOpen, footerOpen,
       editorFrom, archiveType, scroll: body.scrollTop, examples: [...openExamples] });
@@ -2248,7 +2269,7 @@
       return;
     }
     if (page === 'editor' && editorFrom === 'archive') return returnToSuspendedEditor();
-    const parent = { 'long-menu': 'menu', principles: 'long-menu',
+    const parent = { 'long-menu': 'menu', 'fun-design': 'menu', principles: 'long-menu',
       editor: editorFrom, research: 'long-menu',
       'research-stages': 'research', 'research-stage': researchStageParent,
       'research-formulas': 'research', 'research-compass': 'research',

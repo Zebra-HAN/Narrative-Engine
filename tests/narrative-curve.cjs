@@ -1,3 +1,4 @@
+const { openLegacyShort } = require('./legacy-short-fixture.cjs');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
@@ -39,11 +40,11 @@ const { chromium } = require('playwright');
           await page.mouse.up();
         }
       };
-      const enter = async title => {
+      const enter = async () => {
         await page.locator('#btn-story-blueprint').click();
-        await control(title).click();
+        await openLegacyShort(page);
       };
-      await enter('단편 7단계');
+      await enter();
       const originalTop = (await screen.locator('#blueprint-body').boundingBox()).y;
       const tools = screen.locator('.blueprint-status-tools');
       const originalTools = (await tools.boundingBox()).height;
@@ -253,7 +254,7 @@ const { chromium } = require('playwright');
       assert.equal(curve.length, 7);
       assert.deepEqual(curve[0], { id: 'introduction', title: '도입', level: 2, note: '벽 너머 첫 발견' });
       await page.reload();
-      await enter('단편 7단계');
+      await enter();
       await control('서사 곡선 미니맵').click();
       await mini.click();
       assert.equal(await slider.getAttribute('aria-valuenow'), '2');

@@ -1,3 +1,4 @@
+const { openLegacyShort } = require('./legacy-short-fixture.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const { chromium } = require('playwright');
@@ -33,7 +34,7 @@ const { chromium } = require('playwright');
     await back();
     await back();
 
-    await tap('단편 7단계');
+    await openLegacyShort(page);
     assert.deepEqual(await chapter(), ['0%', '0/32']);
     const labels = screen.locator('.blueprint-page-inputs label');
     assert.deepEqual(await labels.evaluateAll(nodes => nodes.map(node => node.style.getPropertyValue('--stage-color'))),
@@ -172,7 +173,7 @@ const { chromium } = require('playwright');
     assert.equal(await field('핵심 발상').inputValue(), authored);
     await back();
 
-    await tap('단편 7단계');
+    await openLegacyShort(page);
     await archive();
     assert.equal(await records.count(), 1);
     assert((await records.innerText()).includes('45P 보존 확인'));

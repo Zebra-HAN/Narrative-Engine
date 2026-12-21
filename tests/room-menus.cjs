@@ -75,7 +75,7 @@ const { chromium } = require('playwright');
       await home.locator('#btn-story-blueprint').tap();
       assert.equal(await viewport.getAttribute('content'), homeViewport);
       const mapBack = await inspect(blueprint, 'group_character-1.jpg',
-        ['장편 18단계', '단편 7단계', '초단편', '단편 / 장편'], true);
+        ['장편 18단계', '재미의 설계', '초단편', '단편 / 장편'], true);
       assert.deepEqual(mapBack, roomBack);
       await blueprint.getByRole('button', { name: '단편 / 장편', exact: true }).tap();
       await blueprint.locator('#blueprint-work-title').waitFor();

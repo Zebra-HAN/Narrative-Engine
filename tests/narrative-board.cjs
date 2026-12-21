@@ -1,3 +1,4 @@
+const { openLegacyShort } = require('./legacy-short-fixture.cjs');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
@@ -19,7 +20,7 @@ const { chromium } = require('playwright');
         .filter(key => key.startsWith('narrative_blueprint_draft_v1:'))
         .map(key => JSON.parse(localStorage.getItem(key))).find(entry => entry.board)?.board);
       await page.locator('#btn-story-blueprint').click();
-      await button('단편 7단계', screen).click();
+      await openLegacyShort(page);
       await screen.getByRole('textbox', { name: '작품 제목' }).fill('보드 검수 작품');
       // A legacy freeform board with a memo, a group, a custom link and timeline links.
       const legacy = await page.evaluate(() => {
@@ -46,7 +47,7 @@ const { chromium } = require('playwright');
       });
       await page.reload();
       await page.locator('#btn-story-blueprint').click();
-      await button('단편 7단계', screen).click();
+      await openLegacyShort(page);
       const progress = await screen.locator('.blueprint-progress-count').textContent();
       await button('서사 보드 미니맵', screen).click();
       const mini = button('서사 보드 열기', screen);
@@ -76,7 +77,7 @@ const { chromium } = require('playwright');
       assert.equal(transfer.data.board.links.length, 3);
       await page.reload();
       await page.locator('#btn-story-blueprint').click();
-      await button('단편 7단계', screen).click();
+      await openLegacyShort(page);
       await button('서사 보드 미니맵', screen).click();
       await mini.click();
       assert.deepEqual(await blocks.locator('.narrative-board-block-body').allTextContents(),
@@ -100,7 +101,8 @@ const { chromium } = require('playwright');
       await other.goto(process.env.PERF_TEST_URL || 'http://127.0.0.1:8000');
       const target = other.locator('#screen-story-blueprint');
       await other.locator('#btn-story-blueprint').click();
-      for (const name of ['단편 7단계', '저장 메뉴', '보관함', '데이터 불러오기']) await button(name, target).click();
+      await openLegacyShort(other);
+      for (const name of ['저장 메뉴', '보관함', '데이터 불러오기']) await button(name, target).click();
       await target.getByRole('textbox', { name: '붙여넣을 설계도 데이터' }).fill(JSON.stringify(transfer));
       await button('불러오기', target).click();
       await button('이어서 작성', target).click();

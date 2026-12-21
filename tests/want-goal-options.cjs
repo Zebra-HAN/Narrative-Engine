@@ -1,3 +1,4 @@
+const { openLegacyShort } = require('./legacy-short-fixture.cjs');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
@@ -19,7 +20,7 @@ const { chromium } = require('playwright');
       const confirm = page.getByRole('dialog', { name: '기존 문장을 변경하시겠습니까?' });
       const openBoard = async () => {
         await page.locator('#btn-story-blueprint').click();
-        await button('단편 7단계').click();
+        await openLegacyShort(page);
         await button('서사 보드 미니맵').click();
         await button('서사 보드 열기').click();
       };

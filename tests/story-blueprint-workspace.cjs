@@ -1,3 +1,4 @@
+const { openLegacyShort } = require('./legacy-short-fixture.cjs');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
@@ -37,7 +38,7 @@ const { chromium } = require('playwright');
     await page.locator('#screen-home.active').waitFor();
     await page.locator('#btn-story-blueprint').tap();
     assert.equal(await footer.getByRole('button').count(), 1);
-    await tap('단편 7단계');
+    await openLegacyShort(page);
     assert.deepEqual(await footer.locator('.blueprint-management button').evaluateAll(nodes =>
       nodes.map(node => node.getAttribute('aria-label'))),
     ['서사 설계도 돌아가기', '전체 펼치기', '설계도 확인', '저장 메뉴', '현재 설계도 보관함에 저장']);

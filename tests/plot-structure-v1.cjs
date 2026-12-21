@@ -1,3 +1,4 @@
+const { openLegacyShort } = require('./legacy-short-fixture.cjs');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const vm = require('node:vm');
@@ -34,7 +35,7 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       await page.goto(process.env.PERF_TEST_URL || 'http://localhost:8000');
       const button = name => page.getByRole('button',{name,exact:true});
       await page.locator('#btn-story-blueprint').click();
-      await button('단편 7단계').click();
+      await openLegacyShort(page);
       await button('서사 보드 미니맵').click();
       const mini = button('서사 보드 열기');
       await mini.click();

@@ -1,0 +1,133 @@
+#screen-story-blueprint[data-page="fun-design"] {
+  background: #101d33;
+  color: #f1f4f9;
+}
+#screen-story-blueprint[data-page="fun-design"] .blueprint-header {
+  background: #101d33;
+  padding-block: max(7px, env(safe-area-inset-top)) 7px;
+}
+#screen-story-blueprint[data-page="fun-design"] .blueprint-header h1 { font-size: 1.12rem; color: #dab975; }
+#screen-story-blueprint[data-page="fun-design"] #blueprint-body { background: #101d33; }
+#screen-story-blueprint[data-page="fun-design"] #blueprint-view { padding-top: 0; }
+#screen-story-blueprint[data-page="fun-design"] #blueprint-footer { background: #20324d; }
+#screen-story-blueprint[data-page="fun-design"] #blueprint-footer button {
+  background: #20324d;
+  border-color: #dab975;
+  color: #dab975;
+}
+#screen-story-blueprint .fun-design {
+  width: min(100%, 920px);
+  min-width: 0;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+  line-height: 1.5;
+}
+#screen-story-blueprint .fun-design .fun-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  padding: 6px 0;
+  background: #101d33;
+}
+#screen-story-blueprint .fun-design :is(.fun-tabs button, .fun-choice, .fun-action) {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 6px;
+  border: 1px solid #8a9bb57a;
+  border-radius: 7px;
+  background: #20324d;
+  color: #f1f4f9;
+  font-size: .83rem;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+  word-break: keep-all;
+  cursor: pointer;
+}
+#screen-story-blueprint .fun-design :is(.fun-tabs button, .fun-choice):focus-visible { outline: 2px solid #dab975; outline-offset: -2px; }
+#screen-story-blueprint .fun-design .fun-tabs button[aria-selected="true"], .fun-design .fun-action {
+  background: #dab975;
+  color: #172238;
+}
+#screen-story-blueprint .fun-design .fun-panel { display: grid; gap: 8px; min-width: 0; }
+#screen-story-blueprint .fun-design .fun-cards { display: grid; gap: 5px; }
+#screen-story-blueprint .fun-design .fun-columns-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#screen-story-blueprint .fun-design .fun-columns-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#screen-story-blueprint .fun-design .fun-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: #f1f4f9;
+  color: #172238;
+}
+#screen-story-blueprint .fun-design .fun-choice[aria-pressed="true"] { background: #f2deb5; border-color: #dab975; }
+#screen-story-blueprint .fun-design :is(.fun-choice, .fun-action) svg {
+  flex: 0 0 17px;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#screen-story-blueprint .fun-design :is(.fun-chips, .fun-tools) { display: flex; flex-wrap: wrap; gap: 4px; }
+#screen-story-blueprint .fun-design .fun-chips { margin-block: 4px 7px; }
+#screen-story-blueprint .fun-design .fun-chips button { min-height: 34px; }
+#screen-story-blueprint .fun-design .fun-action { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+#screen-story-blueprint .fun-design .fun-paper {
+  background: #fff;
+  color: #172238;
+  border-radius: 8px;
+  padding: 10px;
+  min-width: 0;
+}
+#screen-story-blueprint .fun-design :is(.fun-paper, .fun-fold, .fun-card-detail) { scroll-margin-block: 48px 8px; }
+#screen-story-blueprint .fun-design :is(h3, h4, p, dl) { margin: 0; }
+#screen-story-blueprint .fun-design h3 { font-size: .96rem; }
+#screen-story-blueprint .fun-design h4, .fun-design dt { margin-top: 8px; font-weight: 700; }
+#screen-story-blueprint .fun-design dd { margin: 0; }
+#screen-story-blueprint .fun-design .fun-research > * + * { margin-top: 5px; }
+#screen-story-blueprint .fun-design .fun-detail { margin-top: 4px; }
+#screen-story-blueprint .fun-design .fun-detail .fun-action { margin-top: 10px; }
+#screen-story-blueprint .fun-design .fun-context { color: #dce5f2; font-size: .81rem; }
+#screen-story-blueprint .fun-design .fun-fold {
+  background: #22334d;
+  color: #f1f4f9;
+  border: 1px solid #8a9bb55e;
+  border-radius: 8px;
+  min-width: 0;
+}
+#screen-story-blueprint .fun-design .fun-fold summary {
+  padding: 9px 10px;
+  cursor: pointer;
+  font-weight: 650;
+}
+#screen-story-blueprint .fun-design .fun-principle summary, .fun-design .fun-source { color: #dab975; }
+#screen-story-blueprint .fun-design .fun-design-form { display: grid; gap: 6px; }
+#screen-story-blueprint .fun-design .fun-design-form label { display: grid; gap: 4px; font-weight: 650; }
+#screen-story-blueprint .fun-design .fun-writing label + label { margin-top: 7px; }
+#screen-story-blueprint .fun-design textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  padding: 5px 7px;
+  border: 1px solid #9aabc1;
+  border-radius: 6px;
+  background: #f1f4f9;
+  color: #172238;
+  font: 400 16px/1.35 system-ui, sans-serif;
+}
+@media (min-width: 690px) {
+  #screen-story-blueprint .fun-design .fun-design-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  #screen-story-blueprint .fun-design .fun-tabs button { font-size: .74rem; padding-inline: 2px; }
+}

@@ -1,3 +1,4 @@
+const { openLegacyShort } = require('./legacy-short-fixture.cjs');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
@@ -46,6 +47,7 @@ const { chromium } = require('playwright');
       }
       async function enter(type) {
         await page.locator('#btn-story-blueprint').click();
+        if (type === '단편 7단계') return openLegacyShort(page);
         await button(type).click();
         if (type !== '장편 18단계') return;
         await button('18단계 서사 구조').click();

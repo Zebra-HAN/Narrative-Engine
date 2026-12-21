@@ -1,3 +1,4 @@
+const { openLegacyShort } = require('./legacy-short-fixture.cjs');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
@@ -14,7 +15,7 @@ const { chromium } = require('playwright');
     const field = name => screen.getByRole('textbox', { name, exact: true });
 
     await page.locator('#btn-story-blueprint').tap();
-    await tap('단편 7단계');
+    await openLegacyShort(page);
     await field('핵심 발상').fill('작성 중');
     await page.keyboard.press('End');
     assert.equal(await field('핵심 발상').evaluate(node => getComputedStyle(node).outlineStyle), 'solid');
