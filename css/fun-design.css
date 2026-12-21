@@ -33,7 +33,7 @@
   padding: 6px 0;
   background: #101d33;
 }
-#screen-story-blueprint .fun-design :is(.fun-tabs button, .fun-choice, .fun-action) {
+#screen-story-blueprint .fun-design :where(.fun-tabs button, .fun-choice, .fun-action) {
   box-sizing: border-box;
   min-width: 0;
   min-height: 40px;
