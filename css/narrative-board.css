@@ -31,23 +31,12 @@
   height: 100%;
   overflow: hidden;
   border-radius: 2px;
-  background: #f7f9fc;
-  background: color-mix(in srgb, var(--mini-color) 24%, #fff);
-  color: #111;
   font: 7px/1.1 system-ui, sans-serif;
 }
 .narrative-board-mini-title,
 .narrative-board-mini-body {
   position: relative;
   overflow: hidden;
-}
-.narrative-board-mini-title {
-  background: var(--mini-color);
-  color: #394453;
-  color: color-mix(in srgb, var(--mini-color) 35%, #1e293b);
-  font-family: Gungsuh, GungSeo, "궁서", "AppleMyungjo", "Batang", "바탕", "Noto Serif CJK KR", "Noto Serif KR", serif;
-  font-weight: 400;
-  text-align: right;
 }
 .narrative-board-mini-title > span {
   position: absolute;
@@ -164,54 +153,87 @@
   background: radial-gradient(circle, #8bafce45 1px, transparent 1px) center / 14px 14px, #101f34;
 }
 .narrative-board-timeline {
-  position: relative;
+  --board-card-height: clamp(58px, 10.5dvh, 100px);
+  --board-row-gap: 5px;
+  --rail-column: 1;
+  --stage-column: 2;
+  --pair-gap-column: 3;
+  --companion-column: 4;
+  --columns: 16px minmax(0, 1fr) 8px minmax(0, 1fr);
   display: grid;
-  gap: 5px;
-  padding: 6px 6px 6px 19px;
+  gap: var(--board-row-gap);
+  padding: 6px;
   min-width: 0;
 }
-.narrative-board-timeline:not(:empty)::before {
+.narrative-board-timeline.has-extras {
+  --rail-column: 2;
+  --stage-column: 3;
+  --pair-gap-column: 4;
+  --companion-column: 5;
+  --columns: minmax(0, 1fr) 24px minmax(0, 1fr) 8px minmax(0, 1fr);
+}
+.narrative-board-row {
+  display: grid;
+  grid-template-columns: var(--columns);
+  grid-template-rows: var(--board-card-height);
+}
+.narrative-board-rail {
+  grid-area: 1 / var(--rail-column);
+  position: relative;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.narrative-board-rail::before {
   content: '';
   position: absolute;
-  inset: calc(6px + var(--board-card-height) / 2) auto calc(6px + var(--board-card-height) / 2) 8px;
+  inset: calc(var(--board-row-gap) / -2) auto;
   width: 1px;
   background: #d8b975;
 }
-.narrative-board-timeline { --board-card-height: clamp(58px, 10.5dvh, 100px); }
-.narrative-board-row {
+.narrative-board-row:first-child .narrative-board-rail::before { top: 50%; }
+.narrative-board-row:last-child .narrative-board-rail::before { bottom: 50%; }
+.narrative-board-rail > span {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: var(--board-card-height);
-  gap: 5px;
-}
-.narrative-board-row::before {
-  content: '';
-  position: absolute;
   z-index: 1;
-  top: 50%;
-  left: -14px;
   width: 7px;
   height: 7px;
   box-sizing: border-box;
-  transform: translateY(-50%);
   border: 1px solid #e9c780;
   border-radius: 50%;
   background: #233d5b;
-  pointer-events: none;
+}
+.narrative-board-rail:is(.to-stage, .to-extra)::after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto 50%;
+  border-top: 1px solid var(--block-color);
+  opacity: .75;
+}
+.narrative-board-rail.to-extra::after { inset-inline: 0 50%; }
+.narrative-board-companion-link {
+  grid-area: 1 / var(--pair-gap-column);
+  align-self: center;
+  border-top: 1px solid var(--block-color);
+  opacity: .75;
 }
 .narrative-board-block {
-  grid-column: 1;
+  grid-area: 1 / var(--stage-column);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--block-color);
   border-radius: 6px;
+  container-type: inline-size;
+}
+.narrative-board-block.is-extra { grid-column: 1; }
+.narrative-board-block.is-companion { grid-column: var(--companion-column); }
+:is(.narrative-board-block, .narrative-board-mini-card) {
   background: #f7f9fc;
+  background: color-mix(in srgb, var(--block-color) 24%, #fff);
   color: #111;
 }
-.narrative-board-block.is-companion { grid-column: 2; }
 .narrative-board-block.plot-related { box-shadow: inset 0 0 0 1px #a6874c; }
 .narrative-board-block.is-selected { outline: 2px solid #ffd878; outline-offset: 0; }
 .narrative-board-block button {
@@ -230,14 +252,23 @@
   cursor: pointer;
   touch-action: manipulation;
 }
-.narrative-board-block .narrative-board-block-title {
+:is(.narrative-board-block .narrative-board-block-title, .narrative-board-mini-title) {
   background: var(--block-color);
-  font-size: .86rem;
-  font-weight: 750;
+  color: #394453;
+  color: color-mix(in srgb, var(--block-color) 35%, #1e293b);
+  font-family: Gungsuh, GungSeo, "궁서", "AppleMyungjo", "Batang", "바탕", "Noto Serif CJK KR", "Noto Serif KR", serif;
+  font-weight: 400;
   text-align: right;
+}
+.narrative-board-block .narrative-board-block-title {
+  font-size: .86rem;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.narrative-board-block.is-companion .narrative-board-block-title {
+  padding-inline: 4px;
+  font-size: clamp(.55rem, 9cqi, .86rem);
 }
 .narrative-board-block .narrative-board-block-body {
   display: flex;

@@ -145,14 +145,15 @@ const narrativeBoard = (() => {
     const [titleArea, bodyArea] = card.children;
     const title = titleArea.firstElementChild;
     const body = bodyArea.firstElementChild;
-    const width = card.getBoundingClientRect().width;
-    const titleWidth = Math.max(0.1, width - 2);
-    const naturalTitleWidth = title.getBoundingClientRect().width;
-    if (naturalTitleWidth > titleWidth) {
-      // Scale the font evenly when the title can fit at a measurable size.
-      title.style.fontSize = Math.max(0.5, 7 * titleWidth / naturalTitleWidth) + 'px';
-      const fittedWidth = title.getBoundingClientRect().width;
-      if (fittedWidth > titleWidth) title.style.transform = `translateY(-50%) scaleX(${titleWidth / fittedWidth})`;
+    const titleBox = titleArea.getBoundingClientRect();
+    const titleWidth = Math.max(0.1, titleBox.width - 2);
+    const titleBounds = title.getBoundingClientRect();
+    const titleScale = Math.min(titleWidth / titleBounds.width, titleBox.height / titleBounds.height);
+    if (titleScale < 1) {
+      title.style.fontSize = Math.max(0.5, 7 * titleScale) + 'px';
+      const fitted = title.getBoundingClientRect();
+      const scale = Math.min(1, titleWidth / fitted.width, titleBox.height / fitted.height);
+      if (scale < 1) title.style.transform = `translateY(-50%) scale(${scale})`;
     }
     if (!body.textContent) return;
     const available = bodyArea.getBoundingClientRect();
@@ -197,23 +198,48 @@ const narrativeBoard = (() => {
     const width = size.width > 20 ? size.width - 14 : 360;
     const height = size.height > 20 ? size.height - 10 : 120;
     const art = svg('svg', { viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' });
+    const expanded = rows.some(row => row.phase === undefined);
+    const lanes = expanded ? 3 : 2;
     const pitch = (width - 4) / rows.length;
-    const gap = Math.min(3, pitch / 6);
-    const tileWidth = pitch - gap;
-    const tileHeight = (height - 6) / 2;
-    const axisY = tileHeight + 3;
+    const gap = Math.min(6, height / 8);
+    const axisPadding = Math.min(4, height / 12);
+    const widthLimit = pitch - Math.min(3, pitch / 6);
+    const tileHeight = Math.min(widthLimit / 1.15, (height - gap - axisPadding * 2) / lanes);
+    const tileWidth = Math.min(widthLimit, tileHeight * 1.3);
+    const companionY = (height - (lanes * tileHeight + gap + axisPadding * 2)) / 2;
+    const stageY = companionY + tileHeight + gap;
+    const axisY = stageY + tileHeight + axisPadding;
+    const extraY = axisY + axisPadding;
     const tiles = new Map();
-    rows.forEach(({ block, companion }, index) => {
-      const x = 2 + index * pitch;
-      if (block) tiles.set(block.id, { block, x, y: 0, color: block.color });
-      if (companion) tiles.set(companion.id, { block: companion, x, color: blockColor(companion, block),
-        y: tileHeight + 6 });
-    });
-    art.append(svg('path', { d: `M2 ${axisY} H${width - 2}`, stroke: '#d8b975', 'stroke-width': 1 }));
     const dots = new Map();
-    for (const { block, x } of tiles.values()) {
-      if (block.slotPoint) dots.set(block.slotPoint, x + tileWidth / 2);
+    const axisDots = [];
+    art.append(svg('path', {
+      class: 'narrative-board-mini-axis', d: `M2 ${axisY} H${width - 2}`, stroke: '#d8b975', 'stroke-width': 1
+    }));
+
+    function stem(x, from, to, color, relation) {
+      art.append(svg('line', { x1: x, x2: x, y1: from, y2: to, stroke: color,
+        'stroke-width': .85, 'stroke-opacity': .75, 'data-relation': relation }));
     }
+
+    rows.forEach(({ block, companion, phase }, index) => {
+      const center = 2 + (index + .5) * pitch;
+      const x = center - tileWidth / 2;
+      if (block) {
+        const extra = phase === undefined;
+        const y = extra ? extraY : stageY;
+        tiles.set(block.id, { block, x, y, color: block.color, lane: extra ? 'extra' : 'stage' });
+        stem(center, extra ? y : y + tileHeight, axisY, block.color, extra ? 'extra' : 'stage');
+        axisDots.push(center);
+        if (block.slotPoint) dots.set(block.slotPoint, center);
+      }
+      if (companion) {
+        const color = blockColor(companion, block);
+        tiles.set(companion.id, { block: companion, x, y: companionY, color, lane: 'companion' });
+        if (block) stem(center, companionY + tileHeight, stageY, color, 'companion');
+        if (companion.slotPoint) dots.set(companion.slotPoint, center);
+      }
+    });
     const pointIds = new Set((board.points ?? []).map(point => point.id));
     for (const link of board.links) {
       const tile = tiles.get(link.from.id) ?? tiles.get(link.to.id);
@@ -227,6 +253,10 @@ const narrativeBoard = (() => {
       return { x: tile.x + tileWidth / 2, y: tile.y + (otherY < tile.y ? 0 : tileHeight) };
     }
     for (const link of board.links) {
+      const source = tiles.get(link.from.id) ?? tiles.get(link.to.id);
+      const target = tiles.has(link.from.id) ? link.to : link.from;
+      if (source && source.lane !== 'companion' && target.id === source.block.slotPoint &&
+          link.style === 'solid' && link.direction === 'none' && !link.label && link.color === source.block.color) continue;
       const a = endpoint(link.from, link.to), b = endpoint(link.to, link.from);
       if (!a || !b) continue;
       const middle = a.y === b.y ? (a.y + axisY) / 2 : axisY;
@@ -235,12 +265,14 @@ const narrativeBoard = (() => {
       if (link.style === 'dash') attrs['stroke-dasharray'] = '3 2';
       art.append(svg('path', attrs));
     }
-    for (const x of dots.values()) art.append(svg('circle', { cx: x, cy: axisY, r: 1.5, fill: '#e9c780' }));
+    for (const x of new Set([...axisDots, ...dots.values()])) {
+      art.append(svg('circle', { cx: x, cy: axisY, r: Math.min(1.5, pitch / 5), fill: '#e9c780' }));
+    }
     const cards = [];
-    for (const { block, x, y, color } of tiles.values()) {
-      const tile = svg('foreignObject', { x, y, width: tileWidth, height: tileHeight });
+    for (const { block, x, y, color, lane } of tiles.values()) {
+      const tile = svg('foreignObject', { x, y, width: tileWidth, height: tileHeight, 'data-lane': lane });
       const card = element('div', undefined, 'narrative-board-mini-card');
-      card.style.setProperty('--mini-color', color);
+      card.style.setProperty('--block-color', color);
       const title = element('div', undefined, 'narrative-board-mini-title');
       title.append(element('span', plotStructure.displayTitle(block, true)));
       const body = element('div', undefined, 'narrative-board-mini-body');
@@ -491,6 +523,7 @@ const narrativeBoard = (() => {
         const node = element('article', undefined, 'narrative-board-block');
         node.dataset.block = block.id;
         node.classList.toggle('is-companion', companion);
+        node.classList.toggle('is-extra', rename);
         node.style.setProperty('--block-color', blockColor(block, stage));
         const title = plotStructure.displayTitle(block);
         const pick = button(title, () => select(block.id));
@@ -504,10 +537,20 @@ const narrativeBoard = (() => {
       }
       for (const { block, companion, phase } of rows) {
         const row = element('div', undefined, 'narrative-board-row');
-        if (block) row.append(card(block, { rename: phase === undefined }));
+        const rail = element('div', undefined, 'narrative-board-rail');
+        rail.setAttribute('aria-hidden', 'true');
+        if (block) {
+          row.style.setProperty('--block-color', block.color);
+          rail.classList.add(phase === undefined ? 'to-extra' : 'to-stage');
+          row.append(card(block, { rename: phase === undefined }));
+        }
+        rail.append(element('span'));
+        row.append(rail);
         if (companion) row.append(card(companion, { companion: true, stage: block }));
+        if (block && companion) row.append(element('span', undefined, 'narrative-board-companion-link'));
         grid.append(row);
       }
+      timeline.classList.toggle('has-extras', rows.some(row => row.phase === undefined));
       timeline.replaceChildren(grid);
       select(selectedId);
       undoButton.disabled = !undo.length;
