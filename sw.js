@@ -1,11 +1,11 @@
-const SHELL_CACHE = 'narrative-shell-v26.1221.2201';
+const SHELL_CACHE = 'narrative-shell-v26.1221.2309';
 const IMAGE_CACHE = 'narrative-images-v3';
 const SHELL = [
   './css/narrative-board.css?v=v26.1221.2201',
   './data/narrative-board-labels.js?v=v26.1221.2201',
-  './data/plot-structure-v1.js?v=v26.1221.2201',
+  './data/plot-structure-v1.js?v=v26.1221.2309',
   './data/need-creator-v2.js?v=v26.1221.2201',
-  './js/plot-structure-editor.js?v=v26.1221.2201',
+  './js/plot-structure-editor.js?v=v26.1221.2309',
   './js/narrative-board.js?v=v26.1221.2201',
   './data/narrative-short-long-review.js?v=v26.1221.2201',
   "./data/narrative-work-stories.js?v=v26.1221.2201",

@@ -1,0 +1,118 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  try {
+    for (const width of [393, 1100]) {
+      const page = await browser.newPage({ viewport: { width, height: 852 }, isMobile: width < 500,
+        hasTouch: width < 500, serviceWorkers: 'block' });
+      await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
+      await page.goto(process.env.PERF_TEST_URL || 'http://127.0.0.1:8000');
+      const button = (name, root = page) => root.getByRole('button', { name, exact: true });
+      const editor = page.locator('.plot-workroom');
+      const body = editor.getByLabel('작품 맥락 직접 입력', { exact: true });
+      const target = editor.getByRole('textbox', { name: '대상', exact: true });
+      const goal = editor.getByRole('textbox', { name: '세부 목표', exact: true });
+      const group = name => editor.getByRole('group', { name, exact: true });
+      const pick = (name, value) => button(value, group(name)).click();
+      const confirm = page.getByRole('dialog', { name: '기존 문장을 변경하시겠습니까?' });
+      const openBoard = async () => {
+        await page.locator('#btn-story-blueprint').click();
+        await button('단편 7단계').click();
+        await button('서사 보드 미니맵').click();
+        await button('서사 보드 열기').click();
+      };
+      const openWant = () => button('구체적 목표 · Want 내용 편집').click();
+      const savedWant = () => page.evaluate(() => {
+        const key = Object.keys(localStorage).find(name => name.startsWith('narrative_blueprint_draft_v1:'));
+        return JSON.parse(localStorage.getItem(key)).board.blocks.find(block => block.plotRole === 'want');
+      });
+      await openBoard();
+      assert.deepEqual(await page.evaluate(() => {
+        const { want } = PLOT_STRUCTURE_V1;
+        const goals = want.flatMap(row => Object.values(row.goals));
+        return [want.length, want.filter(row => !row.status).length, goals.length, goals.flat().length];
+      }), [73, 72, 248, 747]);
+
+      const oldBody = '기존에 저장한 문장을 그대로 둔다.';
+      const oldPlot = { id: 'W10-01', name: '먹기', subtype: '예전 프로젝트의 분류', target: '직접 입력한 요리',
+        generatedBody: oldBody, criterion: '지정한 요리를 맛본다' };
+      await page.evaluate(({ oldBody, oldPlot }) => {
+        const key = Object.keys(localStorage).find(name => name.startsWith('narrative_blueprint_draft_v1:'));
+        const project = JSON.parse(localStorage.getItem(key));
+        const want = project.board.blocks.find(block => block.plotRole === 'want');
+        Object.assign(want, { body: oldBody, plot: oldPlot });
+        localStorage.setItem(key, JSON.stringify(project));
+      }, { oldBody, oldPlot });
+      await page.reload();
+      await openBoard();
+      await openWant();
+      assert.equal(await body.inputValue(), oldBody);
+      assert.equal(await target.inputValue(), oldPlot.target);
+      assert.equal(await goal.inputValue(), oldPlot.subtype);
+      await button('블록에 적용', editor).click();
+      assert.deepEqual((await savedWant()).plot, oldPlot);
+      await openWant();
+      const categories = editor.getByRole('navigation', { name: '분류' });
+      const names = await categories.getByRole('button').allTextContents();
+      assert.equal(names.length, 10);
+      assert.equal(await categories.locator('.plot-category-heading').count(), 5);
+      const labels = [];
+      for (const name of names) {
+        await button(name, categories).click();
+        labels.push(...await group('대표 항목').getByRole('button').allTextContents());
+      }
+      assert.equal(labels.length, 72);
+      assert.equal(new Set(labels).size, 72);
+      assert(!labels.includes('붙잡기·포획하기'));
+      await editor.getByLabel('메뉴 검색').fill('W07-08');
+      assert.equal(await group('대표 항목').getByRole('button').count(), 0);
+      await button('일상·경험', categories).click();
+      await pick('대표 항목', '쉬기·잠자기');
+      await pick('대표 항목', '먹기');
+      await pick('세부 목표', '원하는 맛 먹기');
+      assert.deepEqual(await group('대상').getByRole('button').allTextContents(), ['미선택', '아이스크림', '간식', '특정 요리']);
+      await pick('대상', '아이스크림');
+      await pick('세부 목표', '끼니 먹기');
+      assert.equal(await target.inputValue(), '');
+      assert.deepEqual(await group('대상').getByRole('button').allTextContents(), ['미선택', '아침', '점심', '저녁']);
+      await target.fill('직접 적은 아침 메뉴');
+      await goal.fill('원하는 맛 먹기');
+      assert.equal(await target.inputValue(), '직접 적은 아침 메뉴');
+      await pick('대상', '아이스크림');
+      assert.equal(await body.inputValue(), oldBody);
+      assert.equal(await editor.getByLabel('방향', { exact: true }).count(), 0);
+      await button('블록에 적용', editor).click();
+      assert.equal((await savedWant()).body, oldBody);
+      assert.equal((await savedWant()).plot.target, '아이스크림');
+
+      await openWant();
+      await button('관계·교류', categories).click();
+      await pick('대표 항목', '관계의 거리 정하기');
+      await pick('세부 목표', '관계를 유지하며 거리 두기');
+      await pick('대상', '친구');
+      assert.equal(await body.inputValue(), oldBody);
+      const newBody = '친구와 관계를 유지하면서 거리를 둔다.';
+      await body.fill(newBody);
+      await button('블록에 적용', editor).click();
+      assert((await confirm.textContent()).includes(oldBody));
+      assert((await confirm.textContent()).includes(newBody));
+      await button('취소', confirm).click();
+      assert.equal((await savedWant()).plot.id, 'W10-01');
+      await button('블록에 적용', editor).click();
+      await button('변경', confirm).click();
+      await page.reload();
+      await openBoard();
+      await openWant();
+      assert.equal(await body.inputValue(), newBody);
+      assert.equal((await savedWant()).plot.id, 'W06-09');
+      assert.equal(await button('관계를 유지하며 거리 두기', group('세부 목표')).getAttribute('aria-pressed'), 'true');
+      assert.equal(await button('친구', group('대상')).getAttribute('aria-pressed'), 'true');
+      console.log('PASS Want menu counts, both selection paths, legacy and new saves, overwrite confirmation:', width);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

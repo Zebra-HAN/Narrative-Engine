@@ -10,7 +10,7 @@ const revised = vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../data/
 assert.equal(revised.rows.length,51);
 assert.equal(new Set(revised.rows.map(r=>r.group)).size,8);
 const ids = new Set();
-for (const [key,count] of Object.entries({need:58,want:67,values:29,cards:47})) {
+for (const [key,count] of Object.entries({need:58,want:73,values:29,cards:47})) {
   assert.equal(catalog[key].length,count);
   for (const row of catalog[key]) {
     assert(!ids.has(row.id),row.id);
