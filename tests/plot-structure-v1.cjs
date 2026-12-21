@@ -47,7 +47,8 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
         return value;
       });
       const select = async name => {
-        await dialog.getByRole('button', {name:name+' 내용 편집', exact:true}).click();
+        const title = { Need: '근본적 욕구 · Need', Want: '구체적 목표 · Want' }[name] || name;
+        await dialog.getByRole('button', {name:title+' 내용 편집', exact:true}).click();
       };
       await select('Need');
       const initial = await board();
@@ -157,7 +158,18 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       assert.deepEqual(await board(),beforeApply);
 
       await button('블록에 적용').click();
-      await page.keyboard.press('Escape');
+      if (width === 393) {
+        const cdp = await page.context().newCDPSession(page);
+        const rect = await confirm.locator('h3').boundingBox();
+        const x = Math.round(rect.x + rect.width / 2);
+        const y = Math.round(rect.y + rect.height / 2);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        for (let offset = 15; offset <= 120; offset += 15) {
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + offset, y }] });
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await cdp.detach();
+      } else await page.keyboard.press('Escape');
       await confirm.waitFor({state:'hidden'});
       assert.deepEqual(await board(),beforeApply);
       assert(await completed.isVisible());

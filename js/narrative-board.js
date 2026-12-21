@@ -67,7 +67,7 @@ const narrativeBoard = (() => {
 
   const stagePhases = () => SHORT_STORY_BLUEPRINT.phases.filter(phase => phase.color);
   const isStage = block => Number.isInteger(block.stageSlot);
-  const associations = { need: [0, 'above'], want: [1, 'below'], cost: [5, 'below'], reward: [6, 'above'] };
+  const associations = { need: 0, want: 1, cost: 5, reward: 6 };
   const isCompanion = block => block.plotAnchor && Object.hasOwn(associations, block.plotRole);
   const summary = block => plotStructure.displayBody(block) || plotStructure.costSummary(block.plot) || block.plot?.outcome || '';
   const histories = new WeakMap();
@@ -75,7 +75,7 @@ const narrativeBoard = (() => {
   function coreBlocks() {
     return Object.entries(plotStructure.roles).map(([plotRole, [title, color]]) => ({
       id: id(), kind: 'block', title, color, body: '', group: null, x: 0, y: 0, w: 192, h: 120,
-      slot: Math.min(5, associations[plotRole][0]), plotRole, plotAnchor: true
+      slot: Math.min(5, associations[plotRole]), plotRole, plotAnchor: true
     }));
   }
 
@@ -89,7 +89,7 @@ const narrativeBoard = (() => {
     for (const block of board.blocks) {
       const index = block.stageSlot ?? (!board.slots
         ? phases.findIndex(phase => phase.title === block.title && phase.color.toLowerCase() === block.color.toLowerCase()) : -1);
-      if (isCompanion(block)) companions[associations[block.plotRole][0]].push(block);
+      if (isCompanion(block)) companions[associations[block.plotRole]].push(block);
       else if (index >= 0 && index < phases.length && !stages[index]) stages[index] = block;
       else if (!hideExtras) {
         if (block.afterStage !== undefined) extras[block.afterStage + 1].push(block);
@@ -116,33 +116,62 @@ const narrativeBoard = (() => {
   }
 
   function blockColor(block, stage) {
-    return isCompanion(block) ? stage?.color ?? stagePhases()[associations[block.plotRole][0]].color : block.color;
+    return isCompanion(block) ? stage?.color ?? stagePhases()[associations[block.plotRole]].color : block.color;
   }
 
-  function fitMiniText(card, width, height) {
-    // Use native wrapping and measure the title and body together.
-    const [title, body] = card.children;
-    const fits = size => {
-      card.style.fontSize = size + 'px';
-      return title.getBoundingClientRect().height + body.getBoundingClientRect().height <=
-        card.getBoundingClientRect().height + 0.01;
+  const swipeDialogs = new Set();
+
+  function attachDialogSwipe(dialog, dismiss = () => dialog.close()) {
+    dialog.classList.add('narrative-swipe-dialog');
+    swipeDialogs.add(dialog);
+    const isTopmost = () => [...swipeDialogs].findLast(item => item.matches(':modal')) === dialog;
+    attachSwipeToClose(dialog, () => {
+      if (isTopmost()) dismiss();
+    }, {
+      lockDirection: true,
+      suppressSwipeClick: true,
+      nativeVerticalScroll: true,
+      exitToViewport: true,
+      canStart: event => isTopmost() && event.target.closest('dialog') === dialog &&
+        !event.target.closest('input, textarea, select, [contenteditable]')
+    });
+    dialog.addEventListener('close', () => {
+      swipeDialogs.delete(dialog);
+      dialog._swipeCleanup();
+    }, { once: true });
+  }
+
+  function fitMiniText(card) {
+    const [titleArea, bodyArea] = card.children;
+    const title = titleArea.firstElementChild;
+    const body = bodyArea.firstElementChild;
+    const width = card.getBoundingClientRect().width;
+    const titleWidth = Math.max(0.1, width - 2);
+    const naturalTitleWidth = title.getBoundingClientRect().width;
+    if (naturalTitleWidth > titleWidth) {
+      // Scale the font evenly when the title can fit at a measurable size.
+      title.style.fontSize = Math.max(0.5, 7 * titleWidth / naturalTitleWidth) + 'px';
+      const fittedWidth = title.getBoundingClientRect().width;
+      if (fittedWidth > titleWidth) title.style.transform = `translateY(-50%) scaleX(${titleWidth / fittedWidth})`;
+    }
+    if (!body.textContent) return;
+    const available = bodyArea.getBoundingClientRect();
+    const fits = (size, scale = 1) => {
+      body.style.fontSize = size + 'px';
+      return body.getBoundingClientRect().height * scale <= available.height + 0.01 &&
+        body.scrollWidth * scale <= available.width + 0.5;
     };
-    let low = 0.5, high = 7;
+    let low = 0.5;
+    let high = Array.from(body.textContent.trim()).length <= 4 ? 9 : 7;
     if (fits(high)) return;
     if (!fits(low)) {
-      // For unusually long blocks, enlarge the text layout and scale it to the same tile.
-      let scale = 0.5;
+      // Reflow unusually long text in a wider measure and scale it inside the body.
+      let scale = 1;
       do {
-        card.style.width = width / scale + 'px';
-        card.style.height = height / scale + 'px';
-        card.style.transform = 'none';
-        if (fits(low)) {
-          card.style.transformOrigin = 'top left';
-          card.style.transform = `scale(${scale})`;
-          return;
-        }
         scale /= 2;
-      } while (scale >= 1 / 1024);
+        body.style.width = available.width / scale + 'px';
+      } while (!fits(low, scale) && scale > 1 / 1024);
+      body.style.transform = `translate(-50%, -50%) scale(${scale})`;
       return;
     }
     for (let attempt = 0; attempt < 8; attempt++) {
@@ -159,7 +188,7 @@ const narrativeBoard = (() => {
       const blocks = stagePhases().map((stage, stageSlot) => ({ ...stage, stageSlot, id: 'phase-' + stageSlot }));
       board = { ...empty(), blocks: [...blocks, ...coreBlocks()] };
     }
-    const rows = boardRows(board);
+    const rows = boardRows(board, board.hideExtras);
     if (!rows.length) {
       target.append(element('span', '서사 보드 열기', 'narrative-board-mini-empty'));
       return;
@@ -171,14 +200,14 @@ const narrativeBoard = (() => {
     const pitch = (width - 4) / rows.length;
     const gap = Math.min(3, pitch / 6);
     const tileWidth = pitch - gap;
-    const tileHeight = (height - 12) / 3;
-    const axisY = tileHeight * 2 + 5;
+    const tileHeight = (height - 6) / 2;
+    const axisY = tileHeight + 3;
     const tiles = new Map();
     rows.forEach(({ block, companion }, index) => {
       const x = 2 + index * pitch;
-      if (block) tiles.set(block.id, { block, x, y: tileHeight + 2, color: block.color });
+      if (block) tiles.set(block.id, { block, x, y: 0, color: block.color });
       if (companion) tiles.set(companion.id, { block: companion, x, color: blockColor(companion, block),
-        y: associations[companion.plotRole][1] === 'above' ? 0 : axisY + 5 });
+        y: tileHeight + 6 });
     });
     art.append(svg('path', { d: `M2 ${axisY} H${width - 2}`, stroke: '#d8b975', 'stroke-width': 1 }));
     const dots = new Map();
@@ -211,16 +240,19 @@ const narrativeBoard = (() => {
     for (const { block, x, y, color } of tiles.values()) {
       const tile = svg('foreignObject', { x, y, width: tileWidth, height: tileHeight });
       const card = element('div', undefined, 'narrative-board-mini-card');
-      const title = element('div', block.title);
-      title.style.background = color;
-      card.append(title, element('div', summary(block)));
+      card.style.setProperty('--mini-color', color);
+      const title = element('div', undefined, 'narrative-board-mini-title');
+      title.append(element('span', plotStructure.displayTitle(block, true)));
+      const body = element('div', undefined, 'narrative-board-mini-body');
+      body.append(element('span', summary(block)));
+      card.append(title, body);
       tile.append(card);
       art.append(tile);
       cards.push(card);
     }
     target.append(art);
     if (size.width > 20 && size.height > 20) {
-      cards.forEach(card => fitMiniText(card, tileWidth, tileHeight));
+      cards.forEach(fitMiniText);
     }
   }
 
@@ -353,6 +385,7 @@ const narrativeBoard = (() => {
       confirm.append(message, controls);
       confirm.addEventListener('close', () => { confirm.remove(); reset.focus(); }, { once: true });
       dialog.append(confirm);
+      attachDialogSwipe(confirm);
       confirm.showModal();
     }
 
@@ -411,7 +444,7 @@ const narrativeBoard = (() => {
 
     function openContent(block, rename) {
       select(block.id);
-      plotStructure.editor(block, board, { element, button, rename,
+      plotStructure.editor(block, board, { element, button, rename, attachDialogSwipe,
         labelControl: (label, control) => {
           const field = element('label', label);
           field.append(control);
@@ -459,10 +492,12 @@ const narrativeBoard = (() => {
         node.dataset.block = block.id;
         node.classList.toggle('is-companion', companion);
         node.style.setProperty('--block-color', blockColor(block, stage));
-        const pick = button(block.title, () => select(block.id));
+        const title = plotStructure.displayTitle(block);
+        const pick = button(title, () => select(block.id));
         pick.className = 'narrative-board-block-title';
-        const edit = button(summary(block) || '자유롭게 작성하세요', () => openContent(block, rename));
-        edit.setAttribute('aria-label', block.title + ' 내용 편집');
+        const edit = button('', () => openContent(block, rename));
+        edit.append(element('span', summary(block)));
+        edit.setAttribute('aria-label', title + ' 내용 편집');
         edit.className = 'narrative-board-block-body';
         node.append(pick, edit);
         return node;
@@ -501,6 +536,7 @@ const narrativeBoard = (() => {
     }, { once: true });
     document.body.append(dialog);
     render();
+    attachDialogSwipe(dialog);
     dialog.showModal();
     if (!owner.board) save();
     else if (!board.plotVersion) {

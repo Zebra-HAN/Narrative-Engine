@@ -35,7 +35,7 @@ const { chromium } = require('playwright');
       const reset = button('초기화', dialog);
       const rows = () => dialog.locator('.narrative-board-row').evaluateAll(nodes =>
         nodes.map(row => [...row.querySelectorAll('.narrative-board-block-title')].map(card => card.textContent)));
-      const baseRows = [['도입', 'Need'], ['계기', 'Want'], ['전개'], ['전환'], ['위기'], ['클라이맥스', '대가/실패'], ['결말', '보상']];
+      const baseRows = [['도입', '근본적 욕구 · Need'], ['계기', '구체적 목표 · Want'], ['전개'], ['전환'], ['위기'], ['클라이맥스', '대가/실패'], ['결말', '보상']];
       await openBlueprint();
       await mini.click();
       assert.deepEqual(await rows(), baseRows);
@@ -44,17 +44,31 @@ const { chromium } = require('playwright');
       const cards = dialog.locator('.narrative-board-block');
       const cardSizes = () => cards.evaluateAll(nodes => nodes.map(node => [node.offsetWidth, node.offsetHeight]));
       const sizes = await cardSizes();
+      const bodies = dialog.locator('.narrative-board-block-body');
+      assert((await bodies.allTextContents()).every(text => text === ''));
       assert(sizes.every(size => Math.abs(size[0] - sizes[0][0]) <= 1 && size[1] === sizes[0][1]));
       assert(await dialog.locator('.narrative-board-viewport').evaluate(node => node.scrollWidth === node.clientWidth));
       assert(await dialog.locator('.narrative-board-row').first().evaluate(row =>
         getComputedStyle(row.children[0]).getPropertyValue('--block-color') ===
         getComputedStyle(row.children[1]).getPropertyValue('--block-color')));
 
-      const introText = '도입에서 시작되는 긴 문장입니다. 주인공의 일상과 사건의 단서를 함께 기록합니다. 마지막 문장까지 미니맵에 표시합니다.';
+      const introText = '도입에서 시작되는 긴 문장입니다.\n주인공의 일상과 사건의 단서를 함께 기록합니다.\n마지막 문장까지 미니맵에 표시합니다.';
+      const extraTitle = '나중에 반드시 다시 회수할 매우 긴 이름의 추가 블록';
+      const shortText = '첫 장면';
+      const mediumText = '자유롭게 작성하세요';
       const editor = page.locator('.plot-workroom');
-      await button('도입 내용 편집', dialog).click();
-      await editor.getByLabel('작품 맥락 직접 입력').fill(introText);
-      await button('블록에 적용', editor).click();
+      async function write(title, body) {
+        await button(title + ' 내용 편집', dialog).click();
+        await editor.getByLabel('작품 맥락 직접 입력').fill(body);
+        await button('블록에 적용', editor).click();
+      }
+      await write('도입', introText);
+      await write('계기', shortText);
+      await write('전개', mediumText);
+      assert(await button('계기 내용 편집', dialog).evaluate(node => {
+        const outer = node.getBoundingClientRect(), inner = node.firstElementChild.getBoundingClientRect();
+        return getComputedStyle(node).textAlign === 'center' && Math.abs(outer.top + outer.bottom - inner.top - inner.bottom) < 2;
+      }));
       await button('도입', dialog).click();
       await add.click();
       await add.click();
@@ -64,7 +78,7 @@ const { chromium } = require('playwright');
       const extras = (await read()).blocks.filter(block => block.afterStage === 0);
       const extra = dialog.locator(`[data-block="${extras[1].id}"]`);
       await button('추가 블록 내용 편집', extra).click();
-      await editor.getByLabel('블록 이름').fill('회수할 단서');
+      await editor.getByLabel('블록 이름').fill(extraTitle);
       await editor.getByLabel('작품 맥락 직접 입력').fill('여기에 적어 둔 단서');
       await button('블록에 적용', editor).click();
       const beforeDelete = await read();
@@ -78,13 +92,16 @@ const { chromium } = require('playwright');
       await undo.click();
       assert.deepEqual(await rows(), withExtras);
       await redo.click();
-      assert.equal((await read()).blocks.find(block => block.id === extras[1].id).title, '회수할 단서');
+      assert.equal((await read()).blocks.find(block => block.id === extras[1].id).title, extraTitle);
 
       await button('추가 블록 숨기기', dialog).click();
       assert.deepEqual(await rows(), baseRows);
+      assert.equal(await mini.locator('foreignObject').count(), 11);
+      assert.equal(await mini.locator('foreignObject').filter({ hasText: extraTitle }).count(), 0);
       assert.deepEqual((await read()).blocks, beforeDelete.blocks);
+      assert.deepEqual((await read()).links, beforeDelete.links);
       await button('추가 블록 표시', dialog).click();
-      assert.deepEqual(await rows(), [baseRows[0], ['추가 블록'], ['회수할 단서'], ...baseRows.slice(1)]);
+      assert.deepEqual(await rows(), [baseRows[0], ['추가 블록'], [extraTitle], ...baseRows.slice(1)]);
 
       await reset.click();
       const confirm = page.getByRole('dialog', { name: '현재 서사 보드의 작성 내용을 초기화하고 기본 템플릿으로 되돌리겠습니까?' });
@@ -103,23 +120,88 @@ const { chromium } = require('playwright');
       assert.equal(await miniCards.count(), 13);
       assert.equal(await miniCards.filter({ hasText: introText }).count(), 1);
       assert(await miniCards.filter({ hasText: introText }).evaluate(node => {
-        const card = node.firstElementChild;
-        const last = card.lastElementChild.getBoundingClientRect();
-        return last.bottom <= node.getBoundingClientRect().bottom + 0.5;
+        const body = node.querySelector('.narrative-board-mini-body');
+        const box = body.getBoundingClientRect(), text = body.firstElementChild.getBoundingClientRect();
+        return text.top >= box.top - .5 && text.bottom <= box.bottom + .5 &&
+          Math.abs(text.top + text.bottom - box.top - box.bottom) < .5;
       }));
+      const miniFont = text => miniCards.filter({ hasText: text }).locator('.narrative-board-mini-body span')
+        .evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+      assert.equal(await miniFont(shortText), 9);
+      assert.equal(await miniFont(mediumText), 7);
+      assert(await miniFont(introText) < 7);
+      const titleFormatting = await miniCards.evaluateAll(nodes => nodes.map(node => {
+        const title = node.querySelector('.narrative-board-mini-title');
+        const text = title.firstElementChild;
+        const rect = title.getBoundingClientRect(), label = text.getBoundingClientRect();
+        return { height: rect.height, fits: label.left >= rect.left - .5 && label.right <= rect.right + .5,
+          whitespace: getComputedStyle(text).whiteSpace, weight: getComputedStyle(title).fontWeight,
+          color: getComputedStyle(title).color, align: getComputedStyle(title).textAlign };
+      }));
+      assert(titleFormatting.every(title => title.fits && Math.abs(title.height - titleFormatting[0].height) < .05 &&
+        title.whitespace === 'nowrap' && title.weight === '400' && title.color !== 'rgb(0, 0, 0)' && title.align === 'right'));
       const geometry = await miniCards.evaluateAll(nodes => Object.fromEntries(nodes.map(node =>
         [node.firstElementChild.firstElementChild.textContent, [Number(node.getAttribute('x')), Number(node.getAttribute('y'))]])));
-      for (const [stage, companion, direction] of [['도입', 'Need', -1], ['계기', 'Want', 1],
-        ['클라이맥스', '대가/실패', 1], ['결말', '보상', -1]]) {
+      for (const [stage, companion, direction] of [['도입', '욕구', 1], ['계기', '목표', 1],
+        ['클라이맥스', '대가/실패', 1], ['결말', '보상', 1]]) {
         assert.equal(geometry[stage][0], geometry[companion][0]);
         assert.equal(Math.sign(geometry[companion][1] - geometry[stage][1]), direction);
       }
-      assert(geometry['도입'][0] < geometry['회수할 단서'][0] && geometry['회수할 단서'][0] < geometry['계기'][0]);
+      assert(geometry['도입'][0] < geometry[extraTitle][0] && geometry[extraTitle][0] < geometry['계기'][0]);
 
       await page.reload();
       await openBlueprint();
       await mini.click();
       assert.deepEqual(await read(), saved);
+
+      if (mobile) {
+        const cdp = await page.context().newCDPSession(page);
+        async function swipe(locator, dx, dy) {
+          const rect = await locator.boundingBox();
+          const startX = rect.x + rect.width / 2;
+          const x = Math.round(Math.min(width - 2 - Math.max(dx, 0), Math.max(2 - Math.min(dx, 0), startX)));
+          const y = Math.round(rect.y + rect.height / 2);
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+          for (let step = 1; step <= 8; step++) {
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints:
+              [{ x: x + dx * step / 8, y: y + dy * step / 8 }] });
+          }
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        }
+        const viewport = dialog.locator('.narrative-board-viewport');
+        await viewport.evaluate(node => { node.scrollTop = 0; });
+        await swipe(viewport, 0, -135);
+        await page.waitForFunction(() => document.querySelector('.narrative-board-viewport').scrollTop > 0);
+        assert(await dialog.isVisible());
+        await viewport.evaluate(node => node.scrollTo({ top: node.scrollTop, behavior: 'instant' }));
+        await reset.tap();
+        await swipe(confirm.locator('p'), -112, 0);
+        await confirm.waitFor({ state: 'hidden' });
+        assert(await dialog.isVisible());
+        assert.deepEqual(await read(), saved);
+        for (const [index, title] of ['근본적 욕구 · Need', '구체적 목표 · Want', '보상', '대가/실패'].entries()) {
+          await button(title + ' 내용 편집', dialog).click();
+          await editor.getByRole('heading', { name: title, exact: true }).waitFor();
+          const field = editor.getByLabel('작품 맥락 직접 입력');
+          await field.fill(title + ' 작성 내용');
+          if (index === 1) {
+            await swipe(field, 110, 0);
+            assert(await editor.isVisible());
+          }
+          await swipe(editor.locator('h2'), index % 2 === 0 ? 108 : -108, 0);
+          await editor.waitFor({ state: 'hidden' });
+          assert(await dialog.isVisible());
+          assert.equal(await button(title + ' 내용 편집', dialog).textContent(), title + ' 작성 내용');
+        }
+        const edits = await read();
+        await swipe(dialog.locator('header h2'), 125, 0);
+        await dialog.waitFor({ state: 'hidden' });
+        assert.deepEqual(await read(), edits);
+        await mini.click();
+        await swipe(dialog.locator('header'), -125, 0);
+        await dialog.waitFor({ state: 'hidden' });
+        await cdp.detach();
+      }
       await page.close();
       console.log('PASS two-column board, edit history, reset, persistence and horizontal minimap at width', width);
     }

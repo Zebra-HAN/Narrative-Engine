@@ -5279,7 +5279,7 @@ function resetPopupBackdrop(surface) {
 
 function attachSwipeToClose(panelEl, closeFn, {
   lockDirection = false, suppressSwipeClick = false, nativeVerticalScroll = false,
-  overlayEl = panelEl?.parentElement
+  overlayEl = panelEl?.parentElement, canStart = () => true, exitToViewport = false
 } = {}) {
   if (!panelEl) return;
 
@@ -5296,7 +5296,8 @@ function attachSwipeToClose(panelEl, closeFn, {
   let suppressClickUntil = 0;
   let closeTimer = null;
   let resetTimer = null;
-  let exitDistance = 1;
+  let leftExit = 1, rightExit = 1;
+  const exitDistance = offset => offset < 0 ? leftExit : rightExit;
   const backdrop = panelEl instanceof HTMLDialogElement ? panelEl : overlayEl;
 
   function resetInlineStyles() {
@@ -5308,7 +5309,7 @@ function attachSwipeToClose(panelEl, closeFn, {
 
   function settle(offset, duration) {
     const motion = duration + 'ms ease';
-    const opacity = popupBackdropOpacity(offset, exitDistance);
+    const opacity = popupBackdropOpacity(offset, exitDistance(offset));
     panelEl.style.transition = `transform ${motion}, opacity ${motion}`;
     panelEl.style.transform = `translateX(${offset}px)`;
     panelEl.style.opacity = String(opacity);
@@ -5330,10 +5331,13 @@ function attachSwipeToClose(panelEl, closeFn, {
   }
 
   function onTouchStart(e) {
-    if (e.target.closest('[data-popup-swipe-ignore]')) return;
+    if (e.target.closest('[data-popup-swipe-ignore]') || !canStart(e)) return;
     if (e.touches.length !== 1) return onTouchCancel();
     if (closeTimer !== null || resetTimer !== null) return;
-    exitDistance = Math.max(1, panelEl.getBoundingClientRect().width * 1.1);
+    const rect = panelEl.getBoundingClientRect();
+    const defaultExit = Math.max(1, rect.width * 1.1);
+    leftExit = exitToViewport ? Math.max(1, rect.right + 1) : defaultExit;
+    rightExit = exitToViewport ? Math.max(1, document.documentElement.clientWidth - rect.left + 1) : defaultExit;
     startX = e.touches[0].clientX;
     startY = e.touches[0].clientY;
     isDragging = false;
@@ -5378,8 +5382,8 @@ function attachSwipeToClose(panelEl, closeFn, {
         if (!nativeVerticalScroll && e.cancelable) e.preventDefault();
         panelEl.querySelectorAll('.is-pressing').forEach(node => node.classList.remove('is-pressing'));
       }
-      const offset = Math.max(-exitDistance, Math.min(exitDistance, dx));
-      const opacity = popupBackdropOpacity(offset, exitDistance);
+      const offset = Math.max(-leftExit, Math.min(rightExit, dx));
+      const opacity = popupBackdropOpacity(offset, exitDistance(offset));
       panelEl.style.transform = `translateX(${offset}px)`;
       panelEl.style.opacity = String(opacity);
       if (backdrop) setPopupBackdrop(backdrop, opacity);
@@ -5407,7 +5411,7 @@ function attachSwipeToClose(panelEl, closeFn, {
       if (overlayEl?.id === 'detail-overlay' && document.getElementById('screen-create').classList.contains('active')) playRandomSound([WORKSPACE_PAGE_SOUND, 'softPage1']);
       else if (dedicatedClose) playOverlaySwipeSound();
       else UI_SOUND.play(dx > 0 ? 'paper3' : 'page');
-      settle(closeDirection * exitDistance, CLOSE_DURATION);
+      settle(closeDirection * exitDistance(dx), CLOSE_DURATION);
       closeTimer = setTimeout(() => {
         closeTimer = null;
         closeFn(dx > 0 || dedicatedClose);

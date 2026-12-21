@@ -26,7 +26,7 @@ const { chromium } = require('playwright');
     const button = name => dialog.getByRole('button', { name, exact: true });
     const titles = () => dialog.locator('.narrative-board-block-title').allTextContents();
     const saved = () => page.evaluate(() => window.legacyTestOwner.board);
-    const initialOrder = ['도입', 'Need', '첫 번째 기존 블록', '두 번째 기존 블록', '계기'];
+    const initialOrder = ['도입', '근본적 욕구 · Need', '첫 번째 기존 블록', '두 번째 기존 블록', '계기'];
     assert.deepEqual(await titles(), initialOrder);
     assert.deepEqual(await saved(), original);
     await button('첫 번째 기존 블록').click();

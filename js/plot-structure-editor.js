@@ -26,7 +26,7 @@ const plotStructure = (() => {
   const colors = { need:'#FFF9E9', want:'#F0F7FF', reward:'#F1F9EF', cost:'#FFF2F0' };
   const questions = {
     need:'근본적 욕구 — 주인공이 근본적으로 원하는 것은 무엇인가?',
-    want:'표면적 욕망 — 주인공은 구체적으로 무엇을 이루고자 하는가?',
+    want:'구체적 목표 — 주인공은 구체적으로 무엇을 이루고자 하는가?',
     reward:'보상 — 이야기의 결과로 무엇을 얻는가?',
     cost:'대가·실패 — 무엇을 잃었으며, 목표는 어떻게 되었는가?'
   };
@@ -69,7 +69,12 @@ const plotStructure = (() => {
     return [{label:'실패',body:failure,outcome:'실패'},{label:'포기',body:'목표(“'+text+'”)를 스스로 포기했다.',outcome:'포기'},{label:'달성 후 대가',body:success+' 그러나 소중한 것을 잃었다.',outcome:'달성'},{label:'부분 달성',body:'목표(“'+text+'”)의 일부만 이루었다.',outcome:'부분 달성'}];
   }
   const outcomes = ['달성','실패','포기','달성 후 내려놓음','부분 달성','미정','목표 없음·미명시'];
-  function editor(block, board, {element, button, labelControl, apply, rename = false}) {
+  const motiveTitles = { need: ['근본적 욕구 · Need', '욕구'], want: ['구체적 목표 · Want', '목표'] };
+  function displayTitle(block, miniature = false) {
+    return Object.hasOwn(motiveTitles, block.plotRole) ? motiveTitles[block.plotRole][miniature ? 1 : 0] : block.title;
+  }
+
+  function editor(block, board, {element, button, labelControl, apply, attachDialogSwipe, rename = false}) {
     const role = block.plotRole, isValue = role === 'reward' || role === 'cost';
     const isNeed = role === 'need', isWant = role === 'want', isStage = !role;
     const draft = {...block.plot}, need = primary(board,'need'), want = primary(board,'want');
@@ -82,7 +87,7 @@ const plotStructure = (() => {
     const categories = [...new Set(menu.map(r => r.group))];
     const popup = element('dialog', undefined, 'plot-workroom plot-compact');
     popup.style.setProperty('--plot-accent', roles[role]?.[1] || block.color || '#E8C477');
-    const header = element('header'), heading = element('h2', block.title);
+    const header = element('header'), heading = element('h2', displayTitle(block));
     heading.id = 'plot-workroom-title'; popup.setAttribute('aria-labelledby', heading.id);
     header.append(heading, button('닫기', () => popup.close()));
     if (isNeed || isWant) popup.classList.add('plot-motive');
@@ -348,10 +353,18 @@ const plotStructure = (() => {
         if (popup.open) applyButton.focus();
       }, {once:true});
       popup.append(confirm);
+      attachDialogSwipe(confirm);
       confirm.showModal();
     });
     footer.append(button('취소',()=>popup.close()), applyButton);
     paint();popup.append(header,diagram,content,footer);
+    const editState = () => JSON.stringify([draft, entries, body.value, name.value]);
+    const initialState = editState();
+    attachDialogSwipe(popup, () => {
+      if (editState() === initialState) popup.close();
+      // A swipe saves this block only. Linked replacements require their own confirmation.
+      else commit(null);
+    });
     popup.addEventListener('close',()=>{
       window.removeEventListener('resize',fitText);
       popup.remove();
@@ -371,5 +384,5 @@ const plotStructure = (() => {
     try { return [plot.name,...JSON.parse(plot.additionalCosts).map(entry=>entry.name)].filter(Boolean).join(' · '); }
     catch { return plot.name; }
   }
-  return {roles,colors,editor,evidence,costSummary,displayBody,resultOptions,motiveGroups};
+  return {roles,colors,editor,evidence,costSummary,displayBody,displayTitle,resultOptions,motiveGroups};
 })();
