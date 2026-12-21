@@ -2,117 +2,126 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
-    for (const width of [393, 1100]) {
+    for (const width of [320, 393, 1100]) {
       const mobile = width < 500;
-      const context = await browser.newContext({ viewport: { width, height: 852 }, isMobile: mobile, hasTouch: mobile });
-      const page = await context.newPage();
+      const page = await browser.newPage({ viewport: { width, height: width === 320 ? 568 : 852 },
+        isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block' });
+      page.setDefaultTimeout(10000);
       await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
       await page.goto(process.env.PERF_TEST_URL || 'http://127.0.0.1:8000');
       const dialog = page.getByRole('dialog', { name: '서사 보드', exact: true });
-      const boardButton = name => dialog.getByRole('button', { name, exact: true });
-      const button = name => page.getByRole('button', { name, exact: true });
+      const button = (name, root = page) => root.getByRole('button', { name, exact: true });
       const read = () => page.evaluate(() => {
         const key = Object.keys(localStorage).find(name => name.startsWith('narrative_blueprint_draft_v1:'));
-        const work = JSON.parse(localStorage.getItem(key));
-        if (!narrativeBoard.isValid(work.board)) throw new Error('Invalid persisted board');
-        return work.board;
+        const { board } = JSON.parse(localStorage.getItem(key));
+        assertValid(board);
+        return board;
+        function assertValid(value) {
+          if (!narrativeBoard.isValid(value)) throw new Error('Invalid persisted board');
+        }
       });
-      await page.locator('#btn-story-blueprint').click();
-      await button('단편 7단계').click();
-      await page.getByRole('textbox', { name: '작품 제목' }).fill('보드 V3 작품');
-      await button('서사 보드 미니맵').click();
-      await button('서사 보드 열기').click();
-      const start = await read();
-      assert.equal(start.blocks.length, 11);
-      if (start.orientation !== 'horizontal') await dialog.getByLabel('보기 방향').selectOption('horizontal');
-      const intro = dialog.locator('.narrative-board-block textarea').first();
-      await intro.fill('첫 장면의 본문');
-      await dialog.getByLabel('추가할 구간').selectOption('0');
-      for (let i = 0; i < 3; i++) await boardButton('+ 블록').click();
-      let board = await read();
-      const startX = board.blocks.find(block => block.stageSlot === 0).x + 96;
-      const endX = board.blocks.find(block => block.stageSlot === 1).x + 96;
-      const free = board.blocks.filter(block => block.slot === 0 && !block.plotAnchor);
-      assert.deepEqual(free.map(block => (block.x + block.w / 2 - startX) / (endX - startX)), [.25, .5, .75]);
-      for (const block of free) {
-        assert.equal(board.points.find(dot => dot.id === block.slotPoint).along, block.x + block.w / 2);
-      }
-      const viewport = dialog.locator('.narrative-board-viewport');
-      if (mobile) {
-        const before = await read();
-        await boardButton('가로 작업').click();
-        const frame = await dialog.boundingBox();
-        assert(frame.height > 800 && frame.width > 375);
-        await boardButton('+ 메모').click();
-        assert.equal((await read()).blocks.filter(block => block.kind === 'memo').length, 1);
-        assert.deepEqual((await read()).blocks.filter(block => block.stageSlot !== undefined).map(block => block.body),
-          before.blocks.filter(block => block.stageSlot !== undefined).map(block => block.body));
-        await boardButton('가로 작업 해제').click();
-        assert.equal(await dialog.evaluate(node => getComputedStyle(node).transform), 'none');
-      }
-      await boardButton('블록 삭제').click();
-      board = await read();
-      assert.equal(board.blocks.length, mobile ? 14 : 13);
-      await dialog.locator('.narrative-board-more > summary').click();
-      await boardButton('실행 취소').click();
-      await dialog.locator('.narrative-board-more > summary').click();
-      assert.equal((await read()).blocks.length, mobile ? 15 : 14);
-      await boardButton('닫기').click();
-      assert(await button('서사 보드 열기').getByText('첫 장면의', { exact: true }).count() ||
-        (await button('서사 보드 열기').locator('svg text').allTextContents()).some(text => text.includes('첫')));
-      await button('서사 보드 열기').click();
-      if (mobile) await boardButton('가로 작업').click();
-      await boardButton('전체 보기').click();
-      const beforeMove = await read();
-      const source = beforeMove.blocks.find(block => block.slot === 0 && !block.plotAnchor);
-      const next = beforeMove.blocks.find(block => block.stageSlot === 1);
-      const rect = await dialog.locator(`[data-block="${source.id}"] .narrative-board-block-title`).boundingBox();
-      const x = Math.round(rect.x + rect.width / 2), y = Math.round(rect.y + rect.height / 2);
-      const distance = Math.ceil((next.x + next.w / 2 + 30 - source.x - source.w / 2) * beforeMove.camera.scale);
-      if (mobile) {
-        const cdp = await context.newCDPSession(page);
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + distance }] });
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        await cdp.detach();
-        await boardButton('가로 작업 해제').click();
-      } else {
-        await page.mouse.move(x, y);
-        await page.mouse.down();
-        await page.mouse.move(x + distance, y, { steps: 5 });
-        await page.mouse.up();
-      }
-      const afterMove = await read();
-      const moved = afterMove.blocks.find(block => block.id === source.id);
-      assert.equal(moved.slot, 1);
-      assert.equal(moved.slotPoint, source.slotPoint);
-      assert.equal(afterMove.points.find(point => point.id === moved.slotPoint).along, moved.x + moved.w / 2);
-      assert.deepEqual(afterMove.links, beforeMove.links);
-      await boardButton('초기화').click();
-      const confirm = dialog.getByRole('alertdialog');
-      await confirm.getByRole('button', { name: '취소' }).click();
-      assert.equal((await read()).blocks.length, mobile ? 15 : 14);
-      await boardButton('초기화').click();
-      await confirm.getByRole('button', { name: '초기화' }).click();
-      assert.equal((await read()).blocks.length, 11);
+      const openBlueprint = async () => {
+        await page.locator('#btn-story-blueprint').click();
+        await button('단편 7단계').click();
+        await button('서사 보드 미니맵').click();
+      };
+      const mini = button('서사 보드 열기');
+      const add = button('블록 추가', dialog);
+      const remove = button('블록 삭제', dialog);
+      const undo = button('실행 취소', dialog);
+      const redo = button('다시 실행', dialog);
+      const reset = button('초기화', dialog);
+      const rows = () => dialog.locator('.narrative-board-row').evaluateAll(nodes =>
+        nodes.map(row => [...row.querySelectorAll('.narrative-board-block-title')].map(card => card.textContent)));
+      const baseRows = [['도입', 'Need'], ['계기', 'Want'], ['전개'], ['전환'], ['위기'], ['클라이맥스', '대가/실패'], ['결말', '보상']];
+      await openBlueprint();
+      await mini.click();
+      assert.deepEqual(await rows(), baseRows);
+      assert(await undo.isDisabled() && await redo.isDisabled() && await remove.isDisabled());
+      assert(await button('추가 블록 숨기기', dialog).isDisabled());
+      const cards = dialog.locator('.narrative-board-block');
+      const cardSizes = () => cards.evaluateAll(nodes => nodes.map(node => [node.offsetWidth, node.offsetHeight]));
+      const sizes = await cardSizes();
+      assert(sizes.every(size => Math.abs(size[0] - sizes[0][0]) <= 1 && size[1] === sizes[0][1]));
+      assert(await dialog.locator('.narrative-board-viewport').evaluate(node => node.scrollWidth === node.clientWidth));
+      assert(await dialog.locator('.narrative-board-row').first().evaluate(row =>
+        getComputedStyle(row.children[0]).getPropertyValue('--block-color') ===
+        getComputedStyle(row.children[1]).getPropertyValue('--block-color')));
+
+      const introText = '도입에서 시작되는 긴 문장입니다. 주인공의 일상과 사건의 단서를 함께 기록합니다. 마지막 문장까지 미니맵에 표시합니다.';
+      const editor = page.locator('.plot-workroom');
+      await button('도입 내용 편집', dialog).click();
+      await editor.getByLabel('작품 맥락 직접 입력').fill(introText);
+      await button('블록에 적용', editor).click();
+      await button('도입', dialog).click();
+      await add.click();
+      await add.click();
+      const withExtras = [baseRows[0], ['추가 블록'], ['추가 블록'], ...baseRows.slice(1)];
+      assert.deepEqual(await rows(), withExtras);
+      assert.deepEqual((await cardSizes())[0], sizes[0]);
+      const extras = (await read()).blocks.filter(block => block.afterStage === 0);
+      const extra = dialog.locator(`[data-block="${extras[1].id}"]`);
+      await button('추가 블록 내용 편집', extra).click();
+      await editor.getByLabel('블록 이름').fill('회수할 단서');
+      await editor.getByLabel('작품 맥락 직접 입력').fill('여기에 적어 둔 단서');
+      await button('블록에 적용', editor).click();
+      const beforeDelete = await read();
+      await remove.click();
+      assert.equal((await read()).blocks.length, 12);
+      await page.keyboard.press(mobile ? 'Control+z' : 'Meta+z');
+      assert.deepEqual(await read(), beforeDelete);
+      await page.keyboard.press('Control+Shift+z');
+      assert.equal((await read()).blocks.length, 12);
+      await undo.click();
+      await undo.click();
+      assert.deepEqual(await rows(), withExtras);
+      await redo.click();
+      assert.equal((await read()).blocks.find(block => block.id === extras[1].id).title, '회수할 단서');
+
+      await button('추가 블록 숨기기', dialog).click();
+      assert.deepEqual(await rows(), baseRows);
+      assert.deepEqual((await read()).blocks, beforeDelete.blocks);
+      await button('추가 블록 표시', dialog).click();
+      assert.deepEqual(await rows(), [baseRows[0], ['추가 블록'], ['회수할 단서'], ...baseRows.slice(1)]);
+
+      await reset.click();
+      const confirm = page.getByRole('dialog', { name: '현재 서사 보드의 작성 내용을 초기화하고 기본 템플릿으로 되돌리겠습니까?' });
+      await button('취소', confirm).click();
+      assert.deepEqual((await read()).blocks, beforeDelete.blocks);
+      await reset.click();
+      await button('초기화', confirm).click();
+      assert.equal(await cards.count(), 11);
       assert((await read()).blocks.every(block => !block.body));
-      await dialog.locator('.narrative-board-more > summary').click();
-      await boardButton('실행 취소').click();
-      await dialog.locator('.narrative-board-more > summary').click();
-      assert.equal((await read()).blocks.find(block => block.stageSlot === 0).body, '첫 장면의 본문');
-      if (mobile) {
-        await boardButton('가로 작업').click();
-        await page.setViewportSize({ width: 852, height: 393 });
-        assert.equal(await dialog.evaluate(node => getComputedStyle(node).transform), 'none');
-        assert((await viewport.boundingBox()).width > 750);
+      await undo.click();
+      assert.deepEqual((await read()).blocks, beforeDelete.blocks);
+      assert.deepEqual((await read()).links, beforeDelete.links);
+      const saved = await read();
+      await button('닫기', dialog).click();
+      const miniCards = mini.locator('foreignObject');
+      assert.equal(await miniCards.count(), 13);
+      assert.equal(await miniCards.filter({ hasText: introText }).count(), 1);
+      assert(await miniCards.filter({ hasText: introText }).evaluate(node => {
+        const card = node.firstElementChild;
+        const last = card.lastElementChild.getBoundingClientRect();
+        return last.bottom <= node.getBoundingClientRect().bottom + 0.5;
+      }));
+      const geometry = await miniCards.evaluateAll(nodes => Object.fromEntries(nodes.map(node =>
+        [node.firstElementChild.firstElementChild.textContent, [Number(node.getAttribute('x')), Number(node.getAttribute('y'))]])));
+      for (const [stage, companion, direction] of [['도입', 'Need', -1], ['계기', 'Want', 1],
+        ['클라이맥스', '대가/실패', 1], ['결말', '보상', -1]]) {
+        assert.equal(geometry[stage][0], geometry[companion][0]);
+        assert.equal(Math.sign(geometry[companion][1] - geometry[stage][1]), direction);
       }
-      await boardButton('닫기').click();
-      await button('작품 상태창').click();
-      assert.equal(await page.getByRole('textbox', { name: '작품 제목' }).inputValue(), '보드 V3 작품');
-      await context.close();
-      console.log('PASS V3 slots, bodies, individual deletion, undo, reset and landscape:', width);
+      assert(geometry['도입'][0] < geometry['회수할 단서'][0] && geometry['회수할 단서'][0] < geometry['계기'][0]);
+
+      await page.reload();
+      await openBlueprint();
+      await mini.click();
+      assert.deepEqual(await read(), saved);
+      await page.close();
+      console.log('PASS two-column board, edit history, reset, persistence and horizontal minimap at width', width);
     }
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -69,7 +69,7 @@ const plotStructure = (() => {
     return [{label:'실패',body:failure,outcome:'실패'},{label:'포기',body:'목표(“'+text+'”)를 스스로 포기했다.',outcome:'포기'},{label:'달성 후 대가',body:success+' 그러나 소중한 것을 잃었다.',outcome:'달성'},{label:'부분 달성',body:'목표(“'+text+'”)의 일부만 이루었다.',outcome:'부분 달성'}];
   }
   const outcomes = ['달성','실패','포기','달성 후 내려놓음','부분 달성','미정','목표 없음·미명시'];
-  function editor(block, board, {element, button, labelControl, apply}) {
+  function editor(block, board, {element, button, labelControl, apply, rename = false}) {
     const role = block.plotRole, isValue = role === 'reward' || role === 'cost';
     const isNeed = role === 'need', isWant = role === 'want', isStage = !role;
     const draft = {...block.plot}, need = primary(board,'need'), want = primary(board,'want');
@@ -293,6 +293,14 @@ const plotStructure = (() => {
       refresh();drawLinked();
       if(linkedRole)linked.hidden=!row||!body.value;
     }
+    const name = element('input');
+    name.type = 'text';
+    name.value = block.title;
+    if (rename) {
+      const field = labelControl('블록 이름', name);
+      field.classList.add('plot-block-name');
+      right.append(field);
+    }
     query.oninput=paint;
     if(isStage){
       diagram.append(root,previewBox);
@@ -311,7 +319,7 @@ const plotStructure = (() => {
       if(role==='cost'){const extra=entries.filter(e=>Object.values(e).some(Boolean));if(extra.length)draft.additionalCosts=JSON.stringify(extra);else delete draft.additionalCosts;}
       if(!isStage){if(manual)delete draft.generatedBody;else draft.generatedBody=body.value;}
       popup.close();
-      apply(isStage?block.plot:draft,body.value,null,undefined,linkedResult);
+      apply(isStage?block.plot:draft,body.value,null,undefined,linkedResult,rename ? name.value.trim() : undefined);
     }
     const applyButton = button('블록에 적용', () => {
       const linkedResult = pendingResult && linkedBlock ? {id:linkedBlock.id,...pendingResult} : null;

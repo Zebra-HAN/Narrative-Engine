@@ -2,121 +2,42 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
-    for (const width of [393, 1100]) {
-      const mobile = width < 500;
-      const context = await browser.newContext({ viewport: { width, height: 852 }, isMobile: mobile, hasTouch: mobile });
-      const page = await context.newPage();
-      await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
-      await page.goto(process.env.PERF_TEST_URL || 'http://127.0.0.1:8000');
-      const button = (name, root = page) => root.getByRole('button', { name, exact: true });
-      const open = async () => {
-        await button('서사 보드 미니맵').click();
-        await button('서사 보드 열기').click();
-      };
-      await page.locator('#btn-story-blueprint').click();
-      await button('단편 7단계').click();
-      await open();
-      const popup = page.getByRole('dialog', { name: '서사 보드' });
-      const blocks = popup.locator('.narrative-board-block');
-      const anchors = popup.locator('.narrative-board-anchor');
-      const directions = popup.getByLabel('보기 방향');
-      const snapshot = () => page.evaluate(() => {
-        const key = Object.keys(localStorage).find(item => item.startsWith('narrative_blueprint_draft_v1:'));
-        const { board } = JSON.parse(localStorage.getItem(key));
-        if (!narrativeBoard.isValid(board)) throw new Error('Invalid board');
-        return board;
-      });
-      assert.equal(await directions.inputValue(), 'horizontal');
-      const base = await snapshot();
-      assert.deepEqual(base.blocks.filter(block => Number.isInteger(block.stageSlot)).map(block => block.title), ['도입', '계기', '전개', '전환', '위기', '클라이맥스', '결말']);
-      assert.deepEqual(base.blocks.filter(block => Number.isInteger(block.stageSlot)).map(block => block.color), ['#8DBCE8', '#79CDBB', '#B3D88B', '#EBD37E', '#E99B86', '#B593C9', '#929FCE']);
-      assert.equal(await anchors.count(), 7);
-      assert.equal(base.links.length, 7);
-      assert(base.blocks.every(block => block.body === ''));
-      const alternate = 'vertical';
-      await directions.selectOption(alternate);
-      const rotated = await snapshot();
-      assert.equal(rotated.orientation, alternate);
-      assert.notEqual(rotated.blocks[0].y, base.blocks[0].y);
-      assert.deepEqual(rotated.links.map(link => [link.from.id, link.to.id]), base.links.map(link => [link.from.id, link.to.id]));
-      await directions.selectOption(base.orientation);
-      assert.deepEqual((await snapshot()).blocks.map(({ x, y, id }) => ({ x, y, id })),
-        base.blocks.map(({ x, y, id }) => ({ x, y, id })));
-
-      const drag = async (locator, dx, dy) => {
-        const rect = await locator.boundingBox();
-        const x = Math.round(rect.x + rect.width / 2), y = Math.round(rect.y + rect.height / 2);
-        if (mobile) {
-          const cdp = await context.newCDPSession(page);
-          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx, y: y + dy }] });
-          await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          await cdp.detach();
-        } else {
-          await page.mouse.move(x, y);
-          await page.mouse.down();
-          await page.mouse.move(x + dx, y + dy, { steps: 5 });
-          await page.mouse.up();
-        }
-      };
-      await button('전체 보기', popup).click();
-      await popup.locator('.narrative-board-more > summary').click();
-      await button('+ 접점', popup).click();
-      const view = popup.locator('.narrative-board-viewport');
-      await view.click({ position: { x: 40, y: 50 } });
-      assert.equal(await anchors.count(), 8);
-      const previous = (await snapshot()).points[7].along;
-      await drag(anchors.nth(7), 22, 0);
-      assert.notEqual((await snapshot()).points[7].along, previous);
-      await button('삭제', popup).click();
-      assert.equal(await anchors.count(), 7);
-      await button('연결', popup).click();
-      await anchors.nth(3).click();
-      await blocks.nth(4).locator('[data-port=s]').click();
-      assert.equal((await snapshot()).links.length, 8);
-
-      await blocks.nth(3).locator('textarea').fill('이 배치를 유지한다');
-      await button('닫기', popup).click();
-      const mini = button('서사 보드 열기');
-      assert.equal(await mini.locator('rect').count(), 22);
-      assert.equal(await mini.locator('circle').count(), 7);
-      const previewRect = await mini.locator('svg').boundingBox();
-      const panelRect = await mini.boundingBox();
-      assert(previewRect.width > panelRect.width * .9 && previewRect.height > panelRect.height * .85);
-      assert(await mini.locator('svg text').evaluateAll(labels =>
-        labels.every(label => parseFloat(getComputedStyle(label).fontSize) >= 8)));
-      assert.equal(await mini.getByText('클라이맥스', { exact: true }).count(), 1);
-      assert((await mini.locator('svg text').allTextContents()).some(value => value.startsWith('이 ')));
-      await mini.click();
-      await popup.locator('.narrative-board-more > summary').click();
-      await button('템플릿 추가', popup).click();
-      assert.equal(await blocks.count(), 11);
-      assert.equal(await blocks.nth(3).locator('textarea').inputValue(), '이 배치를 유지한다');
-      await button('닫기', popup).click();
-      await page.reload();
-      await page.locator('#btn-story-blueprint').click();
-      await button('단편 7단계').click();
-      await open();
-      assert.equal(await blocks.count(), 11);
-      assert.equal(await directions.inputValue(), base.orientation);
-      if (mobile) {
-        await page.setViewportSize({ width: 852, height: 393 });
-        assert.equal(await directions.inputValue(), 'horizontal');
-        const frame = await popup.boundingBox();
-        assert.equal(frame.width, 852);
-        assert.equal(frame.height, 393);
-        const landscape = await popup.locator('.narrative-board-viewport').boundingBox();
-        assert(landscape.width > 800 && landscape.height > 280);
-        await page.setViewportSize({ width, height: 852 });
-        assert((await popup.boundingBox()).width < width);
-        assert.equal((await snapshot()).blocks.length, 11);
-      }
-      await context.close();
-      console.log('PASS template, directional layouts, story anchors, snap and compact preview:', width);
-    }
-  } finally {
-    await browser.close();
-  }
+    const page = await browser.newPage();
+    await page.goto(process.env.PERF_TEST_URL || 'http://127.0.0.1:8000');
+    const original = await page.evaluate(() => {
+      const size = { x: 48, w: 192, h: 120, group: null, kind: 'block', body: '' };
+      const blocks = [
+        { ...size, y: 0, id: 'intro', title: '도입', color: '#8DBCE8', stageSlot: 0 },
+        { ...size, y: 480, id: 'incident', title: '계기', color: '#79CDBB', stageSlot: 1 },
+        { ...size, y: 320, id: 'later', title: '두 번째 기존 블록', color: '#c8acf0', slot: 0 },
+        { ...size, y: 160, id: 'early', title: '첫 번째 기존 블록', body: '작성한 내용', color: '#a8d7a0', slot: 0 },
+        { ...size, y: 0, id: 'need', title: 'Need', color: '#E8C477', plotRole: 'need', plotAnchor: true, slot: 0 }
+      ];
+      const board = { version: 1, plotVersion: 1, slots: true, orientation: 'vertical',
+        camera: { x: -60, y: 70, scale: .4 }, line: { horizontal: 240, vertical: 288 }, blocks,
+        groups: [], points: [], links: [] };
+      window.legacyTestOwner = { board };
+      narrativeBoard.open(window.legacyTestOwner, { persist() {}, updateMini() {} });
+      return board;
+    });
+    const dialog = page.getByRole('dialog', { name: '서사 보드', exact: true });
+    const button = name => dialog.getByRole('button', { name, exact: true });
+    const titles = () => dialog.locator('.narrative-board-block-title').allTextContents();
+    const saved = () => page.evaluate(() => window.legacyTestOwner.board);
+    const initialOrder = ['도입', 'Need', '첫 번째 기존 블록', '두 번째 기존 블록', '계기'];
+    assert.deepEqual(await titles(), initialOrder);
+    assert.deepEqual(await saved(), original);
+    await button('첫 번째 기존 블록').click();
+    await button('블록 추가').click();
+    assert.deepEqual(await titles(), [...initialOrder.slice(0, 3), '추가 블록', ...initialOrder.slice(3)]);
+    assert.deepEqual((await saved()).camera, original.camera);
+    await button('실행 취소').click();
+    assert.deepEqual(await titles(), initialOrder);
+    const restored = await saved();
+    assert.deepEqual(restored.blocks, original.blocks);
+    assert.deepEqual(restored.line, original.line);
+    console.log('PASS vertical board compatibility and existing custom block placement');
+  } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

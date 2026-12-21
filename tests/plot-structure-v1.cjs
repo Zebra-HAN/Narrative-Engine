@@ -47,8 +47,7 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
         return value;
       });
       const select = async name => {
-        await button('전체 보기').click();
-        await dialog.locator('.narrative-board-block-title').filter({hasText:new RegExp('^'+name+'$')}).click();
+        await dialog.getByRole('button', {name:name+' 내용 편집', exact:true}).click();
       };
       await select('Need');
       const initial = await board();
@@ -169,9 +168,7 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       assert.equal(changed.body,'불량아가 되지 못했다');
       assert.equal(changed.plot.outcome,'실패');
       assert.equal(changed.plot.additionalCosts,priorCost.plot.additionalCosts);
-      await dialog.getByText('편집 도구', {exact:true}).click();
       await button('실행 취소').click();
-      await dialog.getByText('편집 도구', {exact:true}).click();
       assert.deepEqual(await byRole('cost'),priorCost);
       assert.deepEqual(await byRole('want'),beforeApply.blocks.find(b=>b.plotRole==='want'));
 

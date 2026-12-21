@@ -21,109 +21,52 @@ const { chromium } = require('playwright');
       await page.locator('#btn-story-blueprint').click();
       await button('단편 7단계', screen).click();
       await screen.getByRole('textbox', { name: '작품 제목' }).fill('보드 검수 작품');
-      // Exercise an existing workspace that intentionally has no blocks.
-      await page.evaluate(() => {
+      // A legacy freeform board with a memo, a group, a custom link and timeline links.
+      const legacy = await page.evaluate(() => {
         const key = Object.keys(localStorage).find(key => key.startsWith('narrative_blueprint_draft_v1:'));
         const work = JSON.parse(localStorage.getItem(key));
-        work.board = { plotVersion: 1, version: 1, blocks: [], links: [], groups: [], camera: { x: 0, y: 0, scale: 1 } };
+        const dimensions = { y: 24, w: 192, h: 120, group: 'clues' };
+        const link = (id, from, to, label = '') => ({ id, from, to, label, color: '#e4a876', style: 'dash', direction: 'both' });
+        work.board = {
+          version: 1, plotVersion: 1, orientation: 'horizontal', camera: { x: 12, y: 35, scale: .8 },
+          line: { horizontal: 240, vertical: 288 }, points: [{ id: 'point', along: 144 }],
+          groups: [{ id: 'clues', title: '복선과 회수' }],
+          blocks: [
+            { ...dimensions, id: 'intro-clue', kind: 'block', x: 48, title: '복선', body: '첫 장면의 단서', color: '#f2a4aa', slotPoint: 'point' },
+            { ...dimensions, id: 'memo', kind: 'memo', x: 288, title: '회수 메모', body: '뒤에서 회수', color: '#d1dfef' }
+          ],
+          links: [
+            link('setup', { id: 'intro-clue', port: 's' }, { id: 'point', port: 'center' }),
+            link('shared', { id: 'memo', port: 's' }, { id: 'point', port: 'center' }),
+            link('payoff', { id: 'intro-clue', port: 'e' }, { id: 'memo', port: 'w' }, '되돌아온 약속')
+          ]
+        };
         localStorage.setItem(key, JSON.stringify(work));
+        return work.board;
       });
       await page.reload();
       await page.locator('#btn-story-blueprint').click();
       await button('단편 7단계', screen).click();
-
       const progress = await screen.locator('.blueprint-progress-count').textContent();
       await button('서사 보드 미니맵', screen).click();
       const mini = button('서사 보드 열기', screen);
       await mini.click();
       const blocks = board.locator('.narrative-board-block');
+      assert.equal(await blocks.count(), 2);
+      assert.deepEqual(await savedBoard(), legacy);
+      await button('추가 블록 숨기기').click();
       assert.equal(await blocks.count(), 0);
-      await button('+ 블록').click();
-      await blocks.first().locator('textarea').fill('첫 장면의 단서');
-      await board.getByText('블록 설정',{exact:true}).click();
-      await board.getByLabel('기본 명칭').selectOption('복선');
-      await button('+ 메모').click();
-      await blocks.last().locator('textarea').fill('뒤에서 회수');
-      await board.getByText('블록 설정',{exact:true}).click();
-      await board.getByLabel('블록 제목').fill('회수 메모');
-      await button('전체 보기').click();
-      await button('연결').click();
-      await blocks.first().locator('[data-port=e]').click();
-      await blocks.last().locator('[data-port=w]').click();
-      await board.getByLabel('연결 설명').fill('되돌아온 약속');
-      await board.getByLabel('연결선 종류').selectOption('dash');
-      await board.getByLabel('연결 방향').selectOption('both');
-      assert.equal((await savedBoard()).links.at(-1).style, 'dash');
-      assert.equal((await savedBoard()).links.at(-1).direction, 'both');
-      await button('도착점 변경').click();
-      await blocks.last().locator('[data-port=s]').click();
-      assert.equal((await savedBoard()).links.at(-1).to.port, 's');
-
-      await button('선택').click();
-      await board.locator('.narrative-board-more > summary').click();
-      await button('다중 선택').click();
-      await board.locator('.narrative-board-more > summary').click();
-      await blocks.first().locator('button.narrative-board-block-title').click();
-      await blocks.last().locator('button.narrative-board-block-title').click();
-      await board.locator('.narrative-board-more > summary').click();
-      await button('그룹화').click();
-      await board.locator('.narrative-board-more > summary').click();
-      await board.getByLabel('그룹 이름').fill('복선과 회수');
-      assert.equal((await savedBoard()).groups[0].title, '복선과 회수');
-      const drag = async (target, dx, dy) => {
-        const rect = await target.boundingBox();
-        const x = Math.round(rect.x + rect.width / 2);
-        const y = Math.round(rect.y + rect.height / 2);
-        if (width < 500) {
-          const cdp = await context.newCDPSession(page);
-          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx, y: y + dy }] });
-          await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-          await cdp.detach();
-        } else {
-          await page.mouse.move(x, y);
-          await page.mouse.down();
-          await page.mouse.move(x + dx, y + dy, { steps: 6 });
-          await page.mouse.up();
-        }
-      };
-      const originals = (await savedBoard()).blocks.map(block => [block.x, block.y]);
-      const formerPaths = await board.locator('.narrative-board-link-hit').evaluateAll(nodes => nodes.map(node => node.getAttribute('d')));
-      // Resizing rebuilds slot centers and link paths without changing the group.
-      await drag(blocks.first().locator('.narrative-board-resize'), 18, 15);
-      const moved = (await savedBoard()).blocks.map(block => [block.x, block.y]);
-      assert.notDeepEqual(moved, originals);
-      assert.notDeepEqual(await board.locator('.narrative-board-link-hit').evaluateAll(
-        nodes => nodes.map(node => node.getAttribute('d'))), formerPaths);
-      await board.locator('.narrative-board-more > summary').click();
+      await button('추가 블록 표시').click();
+      await button('복선').click();
+      await button('블록 삭제').click();
+      assert.deepEqual((await savedBoard()).points, legacy.points);
+      assert.deepEqual((await savedBoard()).links, [legacy.links[1]]);
       await button('실행 취소').click();
-      assert.deepEqual((await savedBoard()).blocks.map(block => [block.x, block.y]), originals);
-      await button('다시 실행').click();
-      assert.deepEqual((await savedBoard()).blocks.map(block => [block.x, block.y]), moved);
-      await board.locator('.narrative-board-more > summary').click();
-      const oldWidth = (await savedBoard()).blocks[0].w;
-      await drag(blocks.first().locator('.narrative-board-resize'), 18, 15);
-      assert((await savedBoard()).blocks[0].w > oldWidth);
-      await button('전체 화면').click();
-      assert.equal(await button('창으로 복귀').getAttribute('aria-pressed'), 'true');
-      await button('창으로 복귀').click();
-
-      if (width < 500) {
-        await button('이동').click();
-        const rect = await board.locator('.narrative-board-viewport').boundingBox();
-        const x = Math.round(rect.x + rect.width / 2);
-        const y = Math.round(rect.y + rect.height / 2);
-        const cdp = await context.newCDPSession(page);
-        const scale = (await savedBoard()).camera.scale;
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x - 30, y, id: 1 }, { x: x + 30, y, id: 2 }] });
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 65, y, id: 1 }, { x: x + 65, y, id: 2 }] });
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        await cdp.detach();
-        assert((await savedBoard()).camera.scale > scale);
-      }
-      await button('전체 보기').click();
+      assert.deepEqual((await savedBoard()).blocks, legacy.blocks);
+      assert.deepEqual((await savedBoard()).links, legacy.links);
+      assert.deepEqual((await savedBoard()).groups, legacy.groups);
       await button('닫기').click();
-      assert.equal(await mini.locator('rect').count(), 4);
+      assert.equal(await mini.locator('foreignObject').count(), 2);
       assert.equal(await screen.locator('.blueprint-progress-count').textContent(), progress);
       await button('저장 메뉴', screen).click();
       await button('저장', screen).click();
@@ -136,16 +79,9 @@ const { chromium } = require('playwright');
       await button('단편 7단계', screen).click();
       await button('서사 보드 미니맵', screen).click();
       await mini.click();
-      assert.deepEqual(await blocks.locator('textarea').evaluateAll(nodes => nodes.map(node => node.value)),
+      assert.deepEqual(await blocks.locator('.narrative-board-block-body').allTextContents(),
         ['첫 장면의 단서', '뒤에서 회수']);
-      assert.equal(await board.locator('.narrative-board-link-hit').count(), 3);
-      await blocks.first().locator('.narrative-board-block-title').click();
-      await board.getByText('블록 설정',{exact:true}).click();
-      await board.getByLabel('블록 색상').fill('#f2a4aa');
-      await button('복제').click();
-      assert.equal(await blocks.count(), 3);
-      await button('블록 삭제').click();
-      assert.equal(await blocks.count(), 2);
+      assert.deepEqual((await savedBoard()).links, legacy.links);
       await button('닫기').click();
       await button('현재 설계도 보관함에 저장', screen).click();
       const archiveEntry = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('narrative_blueprint_v1:'))
@@ -171,10 +107,15 @@ const { chromium } = require('playwright');
       await button('서사 보드 미니맵', target).click();
       await button('서사 보드 열기', target).click();
       assert.equal(await other.locator('.narrative-board-block').count(), 2);
-      assert.equal(await other.locator('.narrative-board-link-hit').count(), 3);
+      assert.deepEqual(await other.locator('.narrative-board-block-body').allTextContents(), ['첫 장면의 단서', '뒤에서 회수']);
+      const imported = await other.evaluate(() => Object.keys(localStorage)
+        .filter(key => key.startsWith('narrative_blueprint_v1:'))
+        .map(key => JSON.parse(localStorage.getItem(key))).find(entry => entry.board).board);
+      assert.deepEqual(imported.links, transfer.data.board.links);
+      assert.deepEqual(imported.groups, transfer.data.board.groups);
       await other.close();
       await context.close();
-      console.log('PASS board editing, links, history, viewport and project persistence:', width);
+      console.log('PASS legacy board, link restoration, archive and cross-device import:', width);
     }
   } finally {
     await browser.close();
