@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
-    for (const width of [393, 1100]) {
+    for (const width of [320, 393, 1100]) {
       const page = await browser.newPage({ viewport: { width, height: 852 }, isMobile: width < 500,
         hasTouch: width < 500, serviceWorkers: 'block' });
       await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
@@ -63,13 +63,18 @@ const { chromium } = require('playwright');
       const labels = [];
       for (const name of names) {
         await button(name, categories).click();
-        labels.push(...await group('대표 항목').getByRole('button').allTextContents());
+        const cards = group('대표 항목');
+        labels.push(...await cards.getByRole('button').allTextContents());
+        assert(await cards.locator('button').evaluateAll(nodes =>
+          nodes.every(node => node.querySelector('svg') && node.scrollWidth <= node.clientWidth + 1 &&
+            node.scrollHeight <= node.clientHeight + 1)));
+        assert(await editor.locator('.plot-options-pane').evaluate(node => node.scrollWidth <= node.clientWidth));
       }
       assert.equal(labels.length, 72);
       assert.equal(new Set(labels).size, 72);
       assert(!labels.includes('붙잡기·포획하기'));
-      await editor.getByLabel('메뉴 검색').fill('W07-08');
-      assert.equal(await group('대표 항목').getByRole('button').count(), 0);
+      assert.equal(await editor.getByLabel('메뉴 검색').count(), 0);
+      assert.equal(await editor.locator('.plot-selection-summary .plot-node').count(), 2);
       await button('일상·경험', categories).click();
       await pick('대표 항목', '쉬기·잠자기');
       assert.equal(await body.inputValue(), '쉬기·잠자기');
@@ -78,16 +83,21 @@ const { chromium } = require('playwright');
       await pick('세부 목표', '원하는 맛 먹기');
       assert.equal(await body.inputValue(), '원하는 맛 먹기');
       const targets = '대상 후보 (선택)';
-      assert.deepEqual(await group(targets).getByRole('button').allTextContents(), ['미선택', '아이스크림', '간식', '특정 요리']);
+      assert.deepEqual(await group(targets).getByRole('button').allTextContents(), ['아이스크림', '간식', '특정 요리']);
       await pick(targets, '아이스크림');
       assert.equal(await body.inputValue(), '원하는 맛 먹기 · 아이스크림');
+      await button('대상 후보 (선택) 선택 해제', editor).click();
+      assert.equal(await goal.inputValue(), '원하는 맛 먹기');
+      assert.equal(await body.inputValue(), '원하는 맛 먹기');
+      await pick(targets, '아이스크림');
       await pick('세부 목표', '끼니 먹기');
       assert.equal(await body.inputValue(), '끼니 먹기');
-      assert.deepEqual(await group(targets).getByRole('button').allTextContents(), ['미선택', '아침', '점심', '저녁']);
+      assert.deepEqual(await group(targets).getByRole('button').allTextContents(), ['아침', '점심', '저녁']);
       assert.equal(await editor.getByLabel('방향', { exact: true }).count(), 0);
       const fake = editor.locator('.plot-case').filter({ hasText: '가상 발상' }).first();
       if (await fake.count()) {
         assert.notEqual(await fake.getAttribute('role'), 'button');
+        await editor.locator('.plot-case-disclosure summary').click();
         await fake.click();
         assert.equal(await body.inputValue(), '끼니 먹기');
       }

@@ -77,6 +77,7 @@ const plotStructure = (() => {
   function editor(block, board, {element, button, labelControl, apply, attachDialogSwipe, rename = false}) {
     const role = block.plotRole, isValue = role === 'reward' || role === 'cost';
     const isNeed = role === 'need', isWant = role === 'want', isStage = !role;
+    const isMotive = isNeed || isWant;
     const draft = {...block.plot}, need = primary(board,'need'), want = primary(board,'want');
     const source = role==='reward'?need:role==='cost'?want:null;
     const linkedRole = isNeed?'reward':isWant?'cost':null;
@@ -86,32 +87,53 @@ const plotStructure = (() => {
     const valueLabel = row => isValue ? row[role] || row.name : row.name;
     const categories = [...new Set(menu.map(r => r.group))];
     const popup = element('dialog', undefined, 'plot-workroom plot-compact');
-    popup.style.setProperty('--plot-accent', roles[role]?.[1] || block.color || '#E8C477');
+    popup.style.setProperty('--plot-accent', isMotive ? '#f1cc7c' : roles[role]?.[1] || block.color || '#E8C477');
     const header = element('header'), heading = element('h2', displayTitle(block) || '블록 편집');
     heading.id = 'plot-workroom-title'; popup.setAttribute('aria-labelledby', heading.id);
-    header.append(heading, button('닫기', () => popup.close()));
-    if (isNeed || isWant) popup.classList.add('plot-motive');
+    const close = button('닫기', () => popup.close());
+    header.append(heading, close);
+    if (isMotive) {
+      popup.classList.add('plot-motive');
+      close.textContent = '';
+      close.setAttribute('aria-label', '닫기');
+      close.append(plotMotiveIcons.icon('x'));
+    }
     if (isWant) popup.classList.add('plot-want');
     const diagram = element('div', undefined, 'plot-design');
     const root = element('div', undefined, 'plot-root');
     const branches = element('div', undefined, 'plot-branches');
     const line = css => element('div',undefined,'plot-wire '+css);
     const body = element('textarea',undefined,'plot-body');
-    if (isNeed || isWant) body.rows = 1;
+    if (isMotive) body.rows = 1;
     body.value = block.body || ''; body.setAttribute('aria-label','작품 맥락 직접 입력');
     body.placeholder = isStage ? '이 단계에서 일어나는 일을 작성하세요.' : '완성된 문장을 직접 작성하거나 선택지를 조합하세요.';
     const previewBox = element('div',undefined,'plot-result');
     const resultHead = element('div',undefined,'plot-result-head');
     const resultLabel = element('span', isStage ? '단계 내용' : isNeed ? '완성된 욕구' : isWant ? '보드에 표시될 목표' : '완성된 내용');
     const regenerate = button(isWant?'선택 내용으로 되돌리기':'조합 반영',()=>{body.value=compose();manual=false;pendingResult=null;refresh();drawLinked();});
-    resultHead.append(resultLabel, regenerate); previewBox.append(resultHead,body);
+    resultHead.append(resultLabel, regenerate);
+    previewBox.append(resultHead, body);
+    if (isMotive) {
+      const pencil = button('', () => body.focus());
+      pencil.className = 'plot-edit-result';
+      pencil.setAttribute('aria-label', '완성 문장 편집');
+      pencil.append(plotMotiveIcons.icon('pencil'));
+      previewBox.append(pencil);
+    }
     const content = element('div',undefined,'plot-workroom-content');
     const footer = element('footer');
     const sidebar = element('nav',undefined,'plot-categories');
     sidebar.setAttribute('aria-label','분류');
     const right = element('div',undefined,'plot-options-pane');
-    const choices = element('div'), detail = element('div',undefined,'plot-detail'), controls = element('div');
+    const choices = element('div', undefined, 'plot-choices'), detail = element('div',undefined,'plot-detail'), controls = element('div');
     const examples = element('div',undefined,'plot-examples');
+    const disclosure = isMotive ? element('details', undefined, 'plot-case-disclosure') : examples;
+    if (isMotive) {
+      const summary = element('summary');
+      summary.append(plotMotiveIcons.icon('book-open'), element('span', '창작 발상 사례'),
+        plotMotiveIcons.icon('chevron-down'));
+      disclosure.append(summary, examples);
+    }
     const linked = element('section',undefined,'plot-linked-results');
     let category, active = draft, entries = [], filter = '전체', manual = Boolean(body.value && body.value !== draft.generatedBody);
     let wantSelectionChanged = isWant && !body.value && Boolean(draft.subtype || draft.name);
@@ -159,15 +181,35 @@ const plotStructure = (() => {
       if(role==='cost') return [draft.outcome,...[draft,...entries].map(one)].filter(Boolean).join(' / ');
       return one(draft);
     }
-    function pickGroup(label, values, current, choose) {
-      const box=element('div',undefined,'plot-buttons');
-      box.setAttribute('role','group');box.setAttribute('aria-label',label);
-      for(const [v,n] of values){const b=button(n,()=>choose(v));b.setAttribute('aria-pressed',String(v===current));box.append(b);}
+    function pickGroup(label, values, current, choose, cards = false) {
+      const box = element('div', undefined, cards ? 'plot-buttons plot-representative-cards' : 'plot-buttons');
+      box.setAttribute('role','group');
+      box.setAttribute('aria-label',label);
+      for (const [value, label] of values) {
+        const control = button(label, () => choose(value));
+        control.setAttribute('aria-pressed', String(value === current));
+        if (cards) control.replaceChildren(plotMotiveIcons.choice(value), element('span', label));
+        box.append(control);
+      }
       return box;
     }
-    function option(label, values, current, choose, allowEmpty=true) {
-      const wrap=element('section',undefined,'plot-option');
-      wrap.append(element('h3',label),pickGroup(label,[...(allowEmpty?[['','미선택']]:[]),...values.map(v=>[v,v])],current,v=>choose(v===current?'':v)));
+    function option(label, values, current, choose, clear = () => choose('')) {
+      const wrap = element('section', undefined, 'plot-option');
+      const title = element('h3', label);
+      if (isMotive) {
+        const head = element('div', undefined, 'plot-option-head');
+        const reset = button('', clear);
+        reset.className = 'plot-clear-choice';
+        reset.dataset.clearOption = label;
+        reset.setAttribute('aria-label', label + ' 선택 해제');
+        reset.disabled = !current;
+        reset.append(plotMotiveIcons.icon('x'));
+        head.append(title, reset);
+        wrap.append(head);
+      } else wrap.append(title);
+      const options = values.map(value => [value, value]);
+      if (!isMotive) options.unshift(['', '미선택']);
+      wrap.append(pickGroup(label, options, current, value => choose(value === current ? '' : value)));
       return wrap;
     }
     const wantOptions = element('div');
@@ -180,13 +222,20 @@ const plotStructure = (() => {
       active.subtype = value;
       updateWantPreview();
     }
+    function clearWantChoice(key) {
+      delete active[key];
+      if (key === 'target') delete active.targetSource;
+      wantSelectionChanged = true;
+      pendingResult = null;
+      paint();
+    }
     function paintWantOptions(row) {
       wantOptions.replaceChildren();
       if (!row) return;
       wantOptions.append(option('세부 목표', Object.keys(row.goals), active.subtype, value => {
         selectWantSubtype(value);
         paint();
-      }));
+      }, () => clearWantChoice('subtype')));
       const targets = wantTargets(row);
       if (targets.length) wantOptions.append(option('대상 후보 (선택)', targets, active.target, value => {
         active.target = value;
@@ -194,7 +243,7 @@ const plotStructure = (() => {
         else delete active.targetSource;
         updateWantPreview();
         paint();
-      }));
+      }, () => clearWantChoice('target')));
     }
     function boxEdit(label,key,container) {
       const box=element('label',undefined,'plot-node');
@@ -211,6 +260,10 @@ const plotStructure = (() => {
           return;
         }
         active[key]=input.value;
+        if (isNeed) {
+          const clear = controls.querySelector(`[data-clear-option="${label}"]`);
+          if (clear) clear.disabled = !input.value;
+        }
         if(key==='name'&&currentRow()?.name!==input.value) {
           delete active.id;
           if (isWant) {
@@ -225,7 +278,7 @@ const plotStructure = (() => {
       box.append(element('span',label),input);container.append(box);
     }
     function fitText() {
-      if (!(isNeed || isWant) || !popup.open) return;
+      if (!isMotive || !popup.open) return;
       for (const field of diagram.querySelectorAll('textarea')) {
         field.style.height = 'auto';
         field.style.height = field.scrollHeight + 'px';
@@ -271,11 +324,20 @@ const plotStructure = (() => {
       sidebar.replaceChildren();
       if(isStage)return;
       const groups=motiveGroups[role]||[['',categories]];
-      for(const [label,names] of groups){
-        if(label)sidebar.append(element('div',label,'plot-category-heading'));
-        for(const name of names.filter(n=>categories.includes(n))){
-          const b=button(name,()=>{category=name;query.value='';paint();});b.setAttribute('aria-pressed',String(name===category&&!query.value));sidebar.append(b);
+      for (const [index, [label, names]] of groups.entries()) {
+        const group = isMotive ? element('div', undefined, 'plot-category-group') : sidebar;
+        if (label) {
+          const heading = element('div', undefined, 'plot-category-heading');
+          if (isMotive) heading.append(plotMotiveIcons.group(role, index));
+          heading.append(element('span', label));
+          group.append(heading);
         }
+        for (const name of names.filter(name => categories.includes(name))) {
+          const control = button(name, () => { category = name; query.value = ''; paint(); });
+          control.setAttribute('aria-pressed', String(name === category && !query.value));
+          group.append(control);
+        }
+        if (isMotive) sidebar.append(group);
       }
     }
     function drawLinked(){
@@ -314,7 +376,8 @@ const plotStructure = (() => {
       return card;
     }
     function drawExamples(row){
-      examples.replaceChildren(element('h3','창작 발상 사례'));
+      examples.replaceChildren();
+      if (!isMotive) examples.append(element('h3', '창작 발상 사례'));
       examples.append(pickGroup('사례 종류',['전체','가상 발상','실제 작품'].map(x=>[x,x]),filter,v=>{filter=v===filter?'전체':v;drawExamples(row);}));
       if(!row){examples.append(element('p','대표 항목을 선택하세요.'));return;}
       const fake=[], real=[];
@@ -334,9 +397,15 @@ const plotStructure = (() => {
     function paint(){
       paintCategories();
       if(isStage){refresh();return;}
-      const selected=currentRow(), search=query.value.trim().toLowerCase();
-      const found=menu.filter(r=>search?[r.name,r.info,r.id,...(isWant ? Object.entries(r.goals).flat(2) : r.details || []),...(isNeed?Object.entries(NEED_CREATOR_V2.legacy).filter(([k,v])=>v.includes(r.id)).map(([k])=>k):[])].join(' ').toLowerCase().includes(search):r.group===category);
-      choices.replaceChildren(pickGroup('대표 항목',found.map(r=>[r.id,valueLabel(r)]),selected?.id,id=>selectRow(menu.find(r=>r.id===id))));
+      const selected = currentRow(), search = query.value.trim().toLowerCase();
+      const found = menu.filter(row => search
+        ? [row.name, row.info, row.id, ...(row.details || [])].join(' ').toLowerCase().includes(search)
+        : row.group === category);
+      const cards = pickGroup('대표 항목', found.map(row => [row.id, valueLabel(row)]), selected?.id,
+        id => selectRow(menu.find(row => row.id === id)), isMotive);
+      choices.replaceChildren();
+      if (isMotive) choices.append(element('h3', isNeed ? '근본적 욕구' : '구체적 목표'));
+      choices.append(cards);
       const row=found.some(r=>r.id===selected?.id)?selected:undefined;
       detail.replaceChildren();
       if(row)detail.append(element('strong',row.name),element('p',row.info||row[role]||''));
@@ -358,7 +427,7 @@ const plotStructure = (() => {
         costList.replaceChildren(pickGroup('대가 기록',[draft,...entries].map((e,i)=>[e,e.name||'대가 '+(i+1)]),active,e=>{active=e;category=currentRow()?.group||categories[0];paint();}),button('대가 추가',()=>{active={};entries.push(active);paint();}));
         if(active!==draft)costList.append(button('이 대가 지우기',()=>{entries=entries.filter(e=>e!==active);active=draft;paint();}));
       }
-      examples.hidden=!row;
+      disclosure.hidden=!row;
       if(row)drawExamples(row);else examples.replaceChildren();
       refresh();drawLinked();
       if (isWant && !row) linked.hidden = true;
@@ -378,8 +447,15 @@ const plotStructure = (() => {
       const prompt=['주인공의 일상과 현재 상황','이야기를 움직이게 하는 사건','목표를 향한 행동과 갈등','판세나 인식이 바뀌는 사건','가장 어려운 상황과 선택','결정적인 행동과 충돌','사건의 결과와 변화'][block.stageSlot]||'이 블록의 내용을 작성하세요.';
       right.append(element('p',prompt));content.classList.add('plot-stage-content');content.append(right);
     } else {
-      diagram.append(root,line('down'),branches,line('up'),previewBox);
-      right.append(searchBox,...(isValue?[linked]:[]),choices,detail,costList,controls,examples,...(linkedRole?[linked]:[]));
+      if (isMotive) {
+        const summary = element('div', undefined, 'plot-selection-summary');
+        summary.append(root, branches);
+        diagram.append(summary, previewBox);
+      } else {
+        diagram.append(root,line('down'),branches,line('up'),previewBox);
+        right.append(searchBox);
+      }
+      right.append(...(isValue?[linked]:[]),choices,detail,costList,controls,disclosure,...(linkedRole?[linked]:[]));
       content.append(sidebar,right);
     }
     if(isNeed||isWant){

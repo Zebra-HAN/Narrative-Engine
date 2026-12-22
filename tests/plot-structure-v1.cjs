@@ -27,7 +27,7 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
-    for (const width of [393, 852, 1100]) {
+    for (const width of [320, 393, 852, 1100]) {
       const page = await browser.newPage({ viewport: {width,height:width===852?393:852}, hasTouch:width!==1100,
         isMobile:width!==1100, permissions:['clipboard-read','clipboard-write'], serviceWorkers:'block' });
       page.setDefaultTimeout(10000);
@@ -54,10 +54,23 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       await select('Need');
       const initial = await board();
       assert.equal(await editor.locator('.plot-categories button').count(),8);
-      assert.equal(await editor.locator('.plot-branches .plot-node').count(),3);
-      assert.equal(await editor.evaluate(node => getComputedStyle(node).color),'rgb(225, 231, 241)');
+      const menuCategories = editor.locator('.plot-categories button');
+      let needCount = 0;
+      for (const category of await menuCategories.all()) {
+        await category.click();
+        const options = editor.getByRole('group', { name: '대표 항목' }).getByRole('button');
+        needCount += await options.count();
+        assert(await options.evaluateAll(nodes => nodes.every(node =>
+          node.querySelector('svg') && node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1)));
+        assert(await editor.locator('.plot-categories').evaluate(node => node.scrollWidth <= node.clientWidth));
+      }
+      assert.equal(needCount, 51);
+      assert.equal(await editor.locator('.plot-selection-summary .plot-node').count(),4);
+      assert.equal(await editor.locator('.plot-wire').count(),0);
+      assert.equal(await editor.getByLabel('메뉴 검색').count(),0);
+      assert.equal(await editor.locator('.plot-result').evaluate(node => getComputedStyle(node).backgroundColor),'rgb(255, 255, 255)');
       assert.equal(await editor.locator('.plot-options-pane').evaluate(node => getComputedStyle(node).overflowY),'auto');
-      await editor.getByLabel('메뉴 검색').fill('N03-01');
+      await button('자아·존중·자유').click();
       await editor.getByRole('button',{name:'인정·명예',exact:true}).click();
       const completed = editor.getByLabel('작품 맥락 직접 입력');
       const original=await completed.inputValue();
@@ -69,8 +82,29 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       assert.equal(await completed.inputValue(),'');
       await editor.getByRole('button',{name:'인정·명예',exact:true}).click();
       assert(!((await completed.inputValue()).startsWith('주인공은')));
-      assert.equal(await completed.evaluate(node=>getComputedStyle(node).textAlign),'center');
-      assert.equal(await editor.getByLabel('메뉴 검색').getAttribute('placeholder'),null);
+      assert.equal(await completed.evaluate(node=>getComputedStyle(node).textAlign),'left');
+      await button('완성 문장 편집').click();
+      assert(await completed.evaluate(node => node === document.activeElement));
+      assert(await editor.locator('.plot-edit-result').evaluate(node => {
+        const rect = node.getBoundingClientRect(), card = node.parentElement.getBoundingClientRect();
+        return rect.x + rect.width / 2 > card.x + card.width / 2 && rect.right <= card.right;
+      }));
+      const cards = editor.getByRole('group', { name: '대표 항목' });
+      assert.equal(await cards.locator('button > svg').count(), await cards.getByRole('button').count());
+      assert.equal(await editor.locator('.plot-case-disclosure').evaluate(node => node.open), false);
+      await editor.locator('.plot-case-disclosure summary').click();
+      assert(await editor.getByRole('group', { name: '사례 종류' }).isVisible());
+      await editor.locator('.plot-case-selectable').first().click();
+      assert.equal(await editor.getByRole('textbox', { name: '근본적 욕구', exact: true }).inputValue(), '인정·명예');
+      await editor.locator('.plot-case-disclosure summary').click();
+      for (const [label, value] of [['세부 욕구', '직접 적은 욕구'], ['방향', '지키기'], ['대상', '마을 동료들']]) {
+        await editor.getByRole('textbox', { name: label, exact: true }).fill(value);
+      }
+      await button('방향 선택 해제').click();
+      assert.equal(await editor.getByRole('textbox', { name: '방향', exact: true }).inputValue(), '');
+      assert.equal(await editor.getByRole('textbox', { name: '세부 욕구', exact: true }).inputValue(), '직접 적은 욕구');
+      assert.equal(await editor.getByRole('textbox', { name: '대상', exact: true }).inputValue(), '마을 동료들');
+      assert.equal(await button('미선택').count(), 0);
       const target = editor.getByLabel('대상',{exact:true}).filter({visible:true});
       const targetField = target.and(editor.locator('textarea'));
       await targetField.fill('오랫동안 연락하지 못했던 가족과 마을의 동료들 '.repeat(8));
@@ -82,12 +116,12 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       await button('블록에 적용').click();
       assert.deepEqual((await board()).camera,initial.camera);
       await select('Want');
-      await editor.getByLabel('메뉴 검색').fill('이기기');
+      await button('성취·성장').click();
       await button('이기기').click();
       await button('블록에 적용').click();
       await select('Need');
       const prior = await board();
-      await editor.getByLabel('메뉴 검색').fill('자유');
+      await button('자아·존중·자유').click();
       await editor.getByRole('button',{name:'자유·선택권',exact:true}).click();
       await button('취소').click();
       assert.deepEqual(await board(),prior);
