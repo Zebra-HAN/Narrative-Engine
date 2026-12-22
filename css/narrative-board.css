@@ -719,3 +719,9 @@ dialog.plot-replace-confirm {
 @media(max-height:500px) {
   .plot-ending .plot-body { height: 60px !important; }
 }
+
+/* Reference cases are non-interactive; they never modify a selected motive. */
+.plot-story-case-line { overflow-wrap: anywhere; }
+.plot-story-case-line strong { color: var(--plot-accent); }
+.plot-case a + a { margin-left: 8px; }
+.plot-ending-cases > summary { cursor: pointer; font-weight: 650; color: #d5c7aa; }

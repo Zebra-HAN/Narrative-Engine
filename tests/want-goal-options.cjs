@@ -34,10 +34,10 @@ const { chromium } = require('playwright');
         const { want } = PLOT_STRUCTURE_V1;
         const goals = want.flatMap(row => Object.values(row.goals));
         return [want.length, want.filter(row => !row.status).length, goals.length, goals.flat().length];
-      }), [73, 72, 249, 735]);
+      }), [73, 72, 249, 739]);
 
-      const oldBody = '기존에 저장한 문장을 그대로 둔다.';
-      const oldPlot = { id: 'W10-01', name: '먹기', subtype: '예전 프로젝트의 분류', target: '직접 입력한 요리',
+      const oldBody = '원하는 맛 먹기 · 아이스크림';
+      const oldPlot = { id: 'W10-01', name: '먹기', subtype: '원하는 맛 먹기', target: '아이스크림', targetSource: 'choice',
         generatedBody: oldBody, criterion: '지정한 요리를 맛본다' };
       await page.evaluate(({ oldBody, oldPlot }) => {
         const key = Object.keys(localStorage).find(name => name.startsWith('narrative_blueprint_draft_v1:'));
@@ -83,13 +83,13 @@ const { chromium } = require('playwright');
       await pick('세부 목표', '원하는 맛 먹기');
       assert.equal(await body.inputValue(), '원하는 맛 먹기');
       const targets = '대상 후보 (선택)';
-      assert.deepEqual(await group(targets).getByRole('button').allTextContents(), ['아이스크림', '간식', '특정 요리']);
-      await pick(targets, '아이스크림');
-      assert.equal(await body.inputValue(), '원하는 맛 먹기 · 아이스크림');
+      assert.deepEqual(await group(targets).getByRole('button').allTextContents(), ['좋아하는 음식', '간식', '제철 음식', '특별한 요리']);
+      await pick(targets, '제철 음식');
+      assert.equal(await body.inputValue(), '원하는 맛 먹기 · 제철 음식');
       await button('대상 후보 (선택) 선택 해제', editor).click();
       assert.equal(await goal.inputValue(), '원하는 맛 먹기');
       assert.equal(await body.inputValue(), '원하는 맛 먹기');
-      await pick(targets, '아이스크림');
+      await pick(targets, '제철 음식');
       await pick('세부 목표', '끼니 먹기');
       assert.equal(await body.inputValue(), '끼니 먹기');
       assert.deepEqual(await group(targets).getByRole('button').allTextContents(), ['아침', '점심', '저녁']);
@@ -126,8 +126,8 @@ const { chromium } = require('playwright');
       await button('이동·이탈', categories).click();
       await pick('대표 항목', '도착하기·들어가기');
       await pick('세부 목표', '교통편에 탑승하기');
-      await pick(targets, '막차');
-      assert.equal(await body.inputValue(), '교통편에 탑승하기 · 막차');
+      await pick(targets, '마지막 교통편');
+      assert.equal(await body.inputValue(), '교통편에 탑승하기 · 마지막 교통편');
       // Viewing another category and selecting a goal never save without Apply.
       assert.equal((await savedWant()).body, '끼니 먹기');
 

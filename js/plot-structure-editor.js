@@ -148,6 +148,9 @@ const plotStructure = (() => {
       disclosure.append(summary, examples);
     }
     const linked = element('section',undefined,'plot-linked-results');
+    const endingCases = element('details',undefined,'plot-examples plot-ending-cases');
+    const endingCaseList = element('div');
+    endingCases.append(element('summary','실제 작품 사례 (스포일러 포함)'),endingCaseList);
     let category, active = draft, entries = [], filter = '전체', manual = Boolean(body.value && body.value !== draft.generatedBody);
     let motiveSelectionChanged = isMotive && !body.value && Boolean(draft.subtype || draft.name);
     let valueSelectionChanged = isValue && !body.value && Boolean(draft.subtype || draft.name);
@@ -461,22 +464,40 @@ const plotStructure = (() => {
       if(url){const a=element('a','출처');a.href=url;a.target='_blank';a.rel='noopener noreferrer';card.append(a);}
       return card;
     }
+    function storyCaseCard(c) {
+      const card=caseCard('실제 작품 · 분석',c.title,c.fact,c.format,null,null);
+      for(const [label,value] of [['Need',c.need],['Want',c.want],['목표 결과',c.outcome.join(' / ')],['보상',c.reward],['대가·손실',c.cost],['핵심',c.note]]) {
+        const line=element('p',undefined,'plot-story-case-line');
+        line.append(element('strong',label+' · '),document.createTextNode(value));
+        card.append(line);
+      }
+      c.sources.forEach((url,i)=>{const a=element('a','출처 '+(i+1));a.href=url;a.target='_blank';a.rel='noopener noreferrer';card.append(a);});
+      return card;
+    }
+    function drawEndingCases(){
+      endingCaseList.replaceChildren();
+      const candidates=(data.storyCases||[]).filter(c=>!outcomeValue||c.outcome.includes(outcomeValue));
+      if(!candidates.length)endingCaseList.append(element('p','현재 선택한 결과에 연결된 확인 사례가 없습니다.'));
+      else endingCaseList.append(...candidates.map(storyCaseCard));
+    }
     function drawExamples(row){
       examples.replaceChildren();
       if (!isMotive) examples.append(element('h3', '창작 발상 사례'));
       examples.append(pickGroup('사례 종류',['전체','가상 발상','실제 작품'].map(x=>[x,x]),filter,v=>{filter=v===filter?'전체':v;drawExamples(row);}));
       if(!row){examples.append(element('p','대표 항목을 선택하세요.'));return;}
       const fake=[], real=[];
+      const curated=(data.storyCases||[]).filter(c=>(c[role+'Ids']||[]).includes(row.id));
+      const curatedNames=new Set(curated.map(c=>workKey(c.title)));
       if(isNeed){
         if(row.example) fake.push(caseCard('가상 발상','',row.example,row.name,null));
         if(row.sample) fake.push(caseCard('가상 발상','',row.sample.idea,[row.name,row.sample.direction,row.sample.target].filter(Boolean).join(' · '),()=>applySample(row,row.sample)));
-        for(const c of NEED_CREATOR_V2.cases.filter(c=>c.id===row.id))real.push(caseCard('실제 작품',c.title,c.summary,[c.sample.subtype,c.sample.direction,c.sample.target].filter(Boolean).join(' · '),()=>applySample(row,c.sample),c.url));
+        for(const c of NEED_CREATOR_V2.cases.filter(c=>c.id===row.id&&!curatedNames.has(workKey(c.title))))real.push(caseCard('실제 작품',c.title,c.summary,[c.sample.subtype,c.sample.direction,c.sample.target].filter(Boolean).join(' · '),()=>applySample(row,c.sample),c.url));
       }
       if(isWant){
         for(const c of data.cards.filter(c=>c.want===row.id))fake.push(caseCard('가상 발상','',c.idea+' / '+c.conflict,row.name+' · '+c.tag,null));
       }
-      if(!isNeed)for(const c of works(row.id,role).filter(c=>c.status==='기존' && !/작은 거인|서큐버스|마루하다카|카츠|오리지널/.test(c.title)))real.push(caseCard('실제 작품',c.title,c.summary,null,null));
-      const list=[...(filter!=='실제 작품'?fake:[]),...(filter!=='가상 발상'?real:[])];
+      if(!isNeed)for(const c of works(row.id,role).filter(c=>!curatedNames.has(workKey(c.title))&&c.status==='기존' && !/작은 거인|서큐버스|마루하다카|카츠|오리지널/.test(c.title)))real.push(caseCard('실제 작품',c.title,c.summary,null,null));
+      const list=[...(filter!=='실제 작품'?fake:[]),...(filter!=='가상 발상'?[...curated.map(storyCaseCard),...real]:[])];
       examples.append(...list);
       if(!list.length)examples.append(element('p','이 항목에 표시할 사례가 없습니다.'));
     }
@@ -502,6 +523,7 @@ const plotStructure = (() => {
           if (want?.body) controls.append(element('p','현재 Want · '+want.body));
           controls.append(option('목표 결과 (선택)',outcomes,outcomeValue,v=>{outcomeValue=v;endingSelectionChanged=true;paint();}));
           controls.append(element('small','목표 달성 여부는 보상·대가·손실과 별개입니다. 선택하지 않아도 됩니다.'));
+          drawEndingCases();
         }
         refresh();return;
       }
@@ -550,7 +572,7 @@ const plotStructure = (() => {
     if(isStage){
       diagram.append(root,previewBox);
       const prompt=['주인공의 일상과 현재 상황','이야기를 움직이게 하는 사건','목표를 향한 행동과 갈등','판세나 인식이 바뀌는 사건','가장 어려운 상황과 선택','결정적인 행동과 충돌','사건의 결과와 변화'][block.stageSlot]||'이 블록의 내용을 작성하세요.';
-      right.append(element('p',prompt));if(isEnding)right.append(controls);content.classList.add('plot-stage-content');content.append(right);
+      right.append(element('p',prompt));if(isEnding)right.append(controls,endingCases);content.classList.add('plot-stage-content');content.append(right);
     } else {
       if (isMotive) {
         const summary = element('div', undefined, 'plot-selection-summary');
