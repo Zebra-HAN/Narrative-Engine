@@ -1,4 +1,3 @@
-const { openLegacyShort } = require('./legacy-short-fixture.cjs');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
@@ -25,7 +24,7 @@ const { chromium } = require('playwright');
       });
       const openBlueprint = async () => {
         await page.locator('#btn-story-blueprint').click();
-        await openLegacyShort(page);
+        await button('단편 / 장편').click();
         await button('서사 보드 미니맵').click();
       };
       const mini = button('서사 보드 열기');
@@ -38,6 +37,12 @@ const { chromium } = require('playwright');
         nodes.map(row => [...row.querySelectorAll('.narrative-board-block-title')].map(card => card.textContent)));
       const baseRows = [['도입', '근본적 욕구 · Need'], ['계기', '구체적 목표 · Want'], ['전개'], ['전환'], ['위기'], ['클라이맥스', '대가/실패'], ['결말', '보상']];
       await openBlueprint();
+      const dots = await page.locator('.blueprint-status-dot').evaluateAll(nodes => nodes.map(node => ({
+        x: node.getBoundingClientRect().x, color: getComputedStyle(node, '::before').backgroundColor
+      })));
+      assert.equal(dots.length, 3);
+      assert.deepEqual(dots.map(dot => dot.color), ['rgb(81, 100, 119)', 'rgb(239, 209, 138)', 'rgb(81, 100, 119)']);
+      assert(dots[1].x - dots[0].x <= 18 && dots[2].x - dots[1].x <= 18);
       await mini.click();
       assert.deepEqual(await rows(), baseRows);
       assert(await undo.isDisabled() && await redo.isDisabled() && await remove.isDisabled());
@@ -63,7 +68,10 @@ const { chromium } = require('playwright');
       const baseGeometry = await miniGeometry();
       assert(!await expanded());
       assert.equal(baseGeometry.length, 11);
-      assert(baseGeometry.every(card => card.w / card.h >= 1 && card.w / card.h <= 1.301));
+      assert(baseGeometry.every(card => card.w / card.h >= 1.5));
+      const miniHeight = await mini.locator('svg').evaluate(node => node.viewBox.baseVal.height);
+      assert(Math.abs(Math.min(...baseGeometry.map(card => card.y)) + baseAxis - miniHeight) < .01);
+      const mainColumns = cards => cards.filter(card => card.lane !== 'extra').map(card => [card.title, card.x, card.w]);
       assert.equal(await mini.locator('[data-relation="companion"]').count(), 4);
       assert.equal(await mini.locator('[data-relation="stage"]').count(), 7);
       assert.equal(await mini.locator('[data-relation="extra"]').count(), 0);
@@ -106,8 +114,10 @@ const { chromium } = require('playwright');
       assert(await expanded());
       assert.equal(await mini.locator('[data-relation="extra"]').count(), 1);
       assert((await axis()) < baseAxis);
+      assert.deepEqual(mainColumns(await miniGeometry()), mainColumns(baseGeometry));
       await add.click();
-      const withExtras = [baseRows[0], ['추가 블록'], ['추가 블록'], ...baseRows.slice(1)];
+      assert.deepEqual(mainColumns(await miniGeometry()), mainColumns(baseGeometry));
+      const withExtras = [baseRows[0], [''], [''], ...baseRows.slice(1)];
       assert.deepEqual(await rows(), withExtras);
       const expandedSizes = await cardSizes();
       assert(await dialog.locator('.is-companion .narrative-board-block-title').evaluateAll(titles =>
@@ -127,7 +137,7 @@ const { chromium } = require('playwright');
       }));
       const extras = (await read()).blocks.filter(block => block.afterStage === 0);
       const extra = dialog.locator(`[data-block="${extras[1].id}"]`);
-      await button('추가 블록 내용 편집', extra).click();
+      await button('이름 없는 블록 내용 편집', extra).click();
       await editor.getByLabel('블록 이름').fill(extraTitle);
       await editor.getByLabel('작품 맥락 직접 입력').fill('여기에 적어 둔 단서');
       await button('블록에 적용', editor).click();
@@ -153,12 +163,13 @@ const { chromium } = require('playwright');
       assert.deepEqual((await read()).blocks, beforeDelete.blocks);
       assert.deepEqual((await read()).links, beforeDelete.links);
       await button('추가 블록 표시', dialog).click();
-      assert.deepEqual(await rows(), [baseRows[0], ['추가 블록'], [extraTitle], ...baseRows.slice(1)]);
+      assert.deepEqual(await rows(), [baseRows[0], [''], [extraTitle], ...baseRows.slice(1)]);
 
       await button('전개', dialog).click();
       await add.click();
       const threeExtras = await miniGeometry();
       assert.equal(threeExtras.filter(card => card.lane === 'extra').length, 3);
+      assert.deepEqual(mainColumns(threeExtras), mainColumns(baseGeometry));
       const third = threeExtras.find(card => card.lane === 'extra' && card.x > threeExtras.find(stage => stage.title === '전개').x);
       assert(third && third.x < threeExtras.find(card => card.title === '전환').x);
       await undo.click();
@@ -206,16 +217,15 @@ const { chromium } = require('playwright');
       const mediumFont = await miniFont(mediumText);
       assert(mediumFont <= 7 && mediumFont > await miniFont(introText));
       assert(await miniFont(introText) < 7);
-      const titleFormatting = await miniCards.evaluateAll(nodes => nodes.map(node => {
-        const title = node.querySelector('.narrative-board-mini-title');
+      const titleFormatting = await miniCards.locator('.narrative-board-mini-title').evaluateAll(nodes => nodes.map(title => {
         const text = title.firstElementChild;
         const rect = title.getBoundingClientRect(), label = text.getBoundingClientRect();
-        return { height: rect.height, fits: label.left >= rect.left - .5 && label.right <= rect.right + .5 &&
+        return { fits: label.left >= rect.left - .5 && label.right <= rect.right + .5 &&
           label.top >= rect.top - .5 && label.bottom <= rect.bottom + .5,
           whitespace: getComputedStyle(text).whiteSpace, weight: getComputedStyle(title).fontWeight,
           color: getComputedStyle(title).color, align: getComputedStyle(title).textAlign };
       }));
-      assert(titleFormatting.every(title => title.fits && Math.abs(title.height - titleFormatting[0].height) < .05 &&
+      assert(titleFormatting.every(title => title.fits &&
         title.whitespace === 'nowrap' && title.weight === '400' && title.color !== 'rgb(0, 0, 0)' && title.align === 'right'));
       const geometry = Object.fromEntries((await miniGeometry()).map(card => [card.title, card]));
       const expandedAxis = await axis();
@@ -224,11 +234,13 @@ const { chromium } = require('playwright');
         assert(geometry[companion].y + geometry[companion].h < geometry[stage].y);
         assert(geometry[stage].y + geometry[stage].h < expandedAxis);
       }
-      const first = geometry['추가 블록'], second = geometry[extraTitle];
-      assert(geometry['도입'].x < first.x && first.x + first.w < second.x && second.x + second.w < geometry['계기'].x);
-      assert(first.y > expandedAxis && second.y === first.y);
+      const first = geometry[''], second = geometry[extraTitle];
+      assert(Math.abs(first.x - (geometry['도입'].x + geometry['계기'].x) / 2) < .01);
+      assert.equal(first.x, second.x);
+      assert(first.y > expandedAxis && first.y + first.h < second.y);
+      assert.deepEqual(mainColumns(await miniGeometry()), mainColumns(baseGeometry));
       assert.equal(await mini.locator('[data-relation="extra"]').count(), 2);
-      assert.equal(await mini.locator('circle').count(), 9);
+      assert.equal(await mini.locator('circle').count(), 8);
 
       await page.reload();
       await openBlueprint();

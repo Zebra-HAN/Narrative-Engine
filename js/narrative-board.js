@@ -198,21 +198,29 @@ const narrativeBoard = (() => {
     const width = size.width > 20 ? size.width - 14 : 360;
     const height = size.height > 20 ? size.height - 10 : 120;
     const art = svg('svg', { viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' });
-    const expanded = rows.some(row => row.phase === undefined);
-    const lanes = expanded ? 3 : 2;
-    const pitch = (width - 4) / rows.length;
-    const gap = Math.min(6, height / 8);
+    const phaseCount = stagePhases().length;
+    const pitch = (width - 4) / phaseCount;
+    const stageCenter = phase => 2 + (phase + .5) * pitch;
+    const gap = Math.min(5, height / 8);
     const axisPadding = Math.min(4, height / 12);
     const widthLimit = pitch - Math.min(3, pitch / 6);
-    const tileHeight = Math.min(widthLimit / 1.15, (height - gap - axisPadding * 2) / lanes);
-    const tileWidth = Math.min(widthLimit, tileHeight * 1.3);
-    const companionY = (height - (lanes * tileHeight + gap + axisPadding * 2)) / 2;
+    const tileHeight = Math.min(widthLimit * .65, (height - gap - axisPadding * 2) / 3);
+    const tileWidth = Math.min(widthLimit, tileHeight * 1.9);
+    const extras = Array.from({ length: phaseCount + 1 }, () => []);
+    const stageRows = Array.from({ length: phaseCount }, () => []);
+    for (const row of rows) {
+      if (row.phase === undefined) extras[row.afterStage + 1].push(row.block);
+      else stageRows[row.phase].push(row);
+    }
+    const expanded = extras.some(group => group.length);
+    const contentHeight = 2 * tileHeight + gap + axisPadding + (expanded ? axisPadding + tileHeight : 0);
+    const companionY = (height - contentHeight) / 2;
     const stageY = companionY + tileHeight + gap;
     const axisY = stageY + tileHeight + axisPadding;
     const extraY = axisY + axisPadding;
     const tiles = new Map();
     const dots = new Map();
-    const axisDots = [];
+    const axisDots = new Set();
     art.append(svg('path', {
       class: 'narrative-board-mini-axis', d: `M2 ${axisY} H${width - 2}`, stroke: '#d8b975', 'stroke-width': 1
     }));
@@ -222,35 +230,54 @@ const narrativeBoard = (() => {
         'stroke-width': .85, 'stroke-opacity': .75, 'data-relation': relation }));
     }
 
-    rows.forEach(({ block, companion, phase }, index) => {
-      const center = 2 + (index + .5) * pitch;
-      const x = center - tileWidth / 2;
-      if (block) {
-        const extra = phase === undefined;
-        const y = extra ? extraY : stageY;
-        tiles.set(block.id, { block, x, y, color: block.color, lane: extra ? 'extra' : 'stage' });
-        stem(center, extra ? y : y + tileHeight, axisY, block.color, extra ? 'extra' : 'stage');
-        axisDots.push(center);
-        if (block.slotPoint) dots.set(block.slotPoint, center);
+    function place(block, lane, center, y, color, w = tileWidth, h = tileHeight) {
+      tiles.set(block.id, { block, lane, center, x: center - w / 2, y, color, w, h });
+      if (block.slotPoint) dots.set(block.slotPoint, center);
+    }
+
+    stageRows.forEach((group, phase) => {
+      const stage = group[0]?.block;
+      const center = stageCenter(phase);
+      if (stage) {
+        place(stage, 'stage', center, stageY, stage.color);
+        stem(center, stageY + tileHeight, axisY, stage.color, 'stage');
+        axisDots.add(center);
       }
-      if (companion) {
-        const color = blockColor(companion, block);
-        tiles.set(companion.id, { block: companion, x, y: companionY, color, lane: 'companion' });
-        if (block) stem(center, companionY + tileHeight, stageY, color, 'companion');
-        if (companion.slotPoint) dots.set(companion.slotPoint, center);
-      }
+      const companions = group.map(row => row.companion).filter(Boolean);
+      if (!companions.length) return;
+      const span = tileWidth / companions.length;
+      companions.forEach((companion, index) => {
+        const x = center - tileWidth / 2 + (index + .5) * span;
+        const color = blockColor(companion, stage);
+        place(companion, 'companion', x, companionY, color, companions.length === 1 ? tileWidth : span * .9);
+        if (stage) stem(x, companionY + tileHeight, stageY, color, 'companion');
+      });
+    });
+    extras.forEach((group, index) => {
+      if (!group.length) return;
+      // Each interval has its own attachment point. Additional cards use the
+      // space below that point, so they never take a column from the stages.
+      const center = Math.max(2 + tileWidth / 2, Math.min(width - 2 - tileWidth / 2, stageCenter(index - .5)));
+      const spacing = Math.min(3, tileHeight / (2 * group.length));
+      const cardHeight = (tileHeight - spacing * (group.length - 1)) / group.length;
+      axisDots.add(center);
+      group.forEach((block, position) => {
+        const y = extraY + position * (cardHeight + spacing);
+        place(block, 'extra', center, y, block.color, tileWidth, cardHeight);
+        stem(center, position === 0 ? axisY : y - spacing, y, block.color, 'extra');
+      });
     });
     const pointIds = new Set((board.points ?? []).map(point => point.id));
     for (const link of board.links) {
       const tile = tiles.get(link.from.id) ?? tiles.get(link.to.id);
       const dot = pointIds.has(link.from.id) ? link.from.id : link.to.id;
-      if (tile && pointIds.has(dot) && !dots.has(dot)) dots.set(dot, tile.x + tileWidth / 2);
+      if (tile && pointIds.has(dot) && !dots.has(dot)) dots.set(dot, tile.center);
     }
     function endpoint(end, other) {
       const tile = tiles.get(end.id);
       if (!tile) return dots.has(end.id) ? { x: dots.get(end.id), y: axisY } : null;
       const otherY = tiles.get(other.id)?.y ?? axisY;
-      return { x: tile.x + tileWidth / 2, y: tile.y + (otherY < tile.y ? 0 : tileHeight) };
+      return { x: tile.center, y: tile.y + (otherY < tile.y ? 0 : tile.h) };
     }
     for (const link of board.links) {
       const source = tiles.get(link.from.id) ?? tiles.get(link.to.id);
@@ -269,8 +296,8 @@ const narrativeBoard = (() => {
       art.append(svg('circle', { cx: x, cy: axisY, r: Math.min(1.5, pitch / 5), fill: '#e9c780' }));
     }
     const cards = [];
-    for (const { block, x, y, color, lane } of tiles.values()) {
-      const tile = svg('foreignObject', { x, y, width: tileWidth, height: tileHeight, 'data-lane': lane });
+    for (const { block, x, y, color, lane, w, h } of tiles.values()) {
+      const tile = svg('foreignObject', { x, y, width: w, height: h, 'data-lane': lane });
       const card = element('div', undefined, 'narrative-board-mini-card');
       card.style.setProperty('--block-color', color);
       const title = element('div', undefined, 'narrative-board-mini-title');
@@ -441,7 +468,7 @@ const narrativeBoard = (() => {
         const anchorStage = selected?.afterStage ?? (rows.length ? rows.at(-1).afterStage : -1);
         const slot = Math.max(0, Math.min(5, anchorStage));
         const near = selected?.block ?? selected?.companion;
-        const block = { id: id(), title: '추가 블록', body: '', color: '#d1dfef', kind: 'block',
+        const block = { id: id(), title: '', body: '', color: '#d1dfef', kind: 'block',
           x: near?.x ?? 0, y: near?.y ?? 0, w: 192, h: 120, slot, afterStage: anchorStage, group: null };
         if (near && selected.phase === undefined) {
           board.blocks.splice(board.blocks.indexOf(near) + 1, 0, block);
@@ -484,7 +511,7 @@ const narrativeBoard = (() => {
         },
         apply: (draft, body, need, fulfillment, linkedResult, name) => {
           change(() => {
-            if (name) block.title = name;
+            if (name !== undefined) block.title = name;
             if (draft !== undefined) block.plot = draft;
             block.body = body;
             if (need && (need.plot?.fulfillment || '') !== fulfillment) need.plot = { ...need.plot, fulfillment };
@@ -528,9 +555,10 @@ const narrativeBoard = (() => {
         const title = plotStructure.displayTitle(block);
         const pick = button(title, () => select(block.id));
         pick.className = 'narrative-board-block-title';
+        if (!title) pick.setAttribute('aria-label', '이름 없는 블록 선택');
         const edit = button('', () => openContent(block, rename));
         edit.append(element('span', summary(block)));
-        edit.setAttribute('aria-label', title + ' 내용 편집');
+        edit.setAttribute('aria-label', (title || '이름 없는 블록') + ' 내용 편집');
         edit.className = 'narrative-board-block-body';
         node.append(pick, edit);
         return node;

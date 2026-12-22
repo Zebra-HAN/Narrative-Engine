@@ -87,7 +87,7 @@ const plotStructure = (() => {
     const categories = [...new Set(menu.map(r => r.group))];
     const popup = element('dialog', undefined, 'plot-workroom plot-compact');
     popup.style.setProperty('--plot-accent', roles[role]?.[1] || block.color || '#E8C477');
-    const header = element('header'), heading = element('h2', displayTitle(block));
+    const header = element('header'), heading = element('h2', displayTitle(block) || '블록 편집');
     heading.id = 'plot-workroom-title'; popup.setAttribute('aria-labelledby', heading.id);
     header.append(heading, button('닫기', () => popup.close()));
     if (isNeed || isWant) popup.classList.add('plot-motive');
@@ -226,9 +226,12 @@ const plotStructure = (() => {
       regenerate.hidden=!manual||isStage;
       fitText();
     }
-    function refresh(){root.replaceChildren();branches.replaceChildren();
-      if(isStage){root.append(element('strong',block.title));}
-      else {
+    function refresh(){
+      root.replaceChildren();
+      branches.replaceChildren();
+      if (isStage) {
+        if (block.title) root.append(element('strong',block.title));
+      } else {
         boxEdit(isNeed?'근본적 욕구':isWant?'구체적 목표':role==='reward'?'보상':'대가·실패','name',root);
         boxEdit(isValue?'구체값':'세부 '+(isWant?'목표':'욕구'),isValue?'detail':'subtype',branches);
         boxEdit(isWant?'달성 기준':'방향',isWant?'criterion':'direction',branches);

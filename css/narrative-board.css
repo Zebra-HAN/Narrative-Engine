@@ -266,6 +266,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.narrative-board-block .narrative-board-block-title:empty { min-height: calc(1lh + 6px); }
 .narrative-board-block.is-companion .narrative-board-block-title {
   padding-inline: 4px;
   font-size: clamp(.55rem, 9cqi, .86rem);

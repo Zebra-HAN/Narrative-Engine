@@ -1,13 +1,13 @@
-const SHELL_CACHE = 'narrative-shell-v26.1221.2337';
+const SHELL_CACHE = 'narrative-shell-v26.1222.1105';
 const IMAGE_CACHE = 'narrative-images-v3';
 const SHELL = [
   './docs/fun-design-v1.md', './data/fun-design.js?v=v26.1221.2337', './js/fun-design.js?v=v26.1221.2337', './css/fun-design.css?v=v26.1221.2337',
-  './css/narrative-board.css?v=v26.1221.2201',
+  './css/narrative-board.css?v=v26.1222.1105',
   './data/narrative-board-labels.js?v=v26.1221.2201',
   './data/plot-structure-v1.js?v=v26.1221.2309',
   './data/need-creator-v2.js?v=v26.1221.2201',
-  './js/plot-structure-editor.js?v=v26.1221.2309',
-  './js/narrative-board.js?v=v26.1221.2201',
+  './js/plot-structure-editor.js?v=v26.1222.1105',
+  './js/narrative-board.js?v=v26.1222.1105',
   './data/narrative-short-long-review.js?v=v26.1221.2201',
   "./data/narrative-work-stories.js?v=v26.1221.2201",
   './images/core/blueprint/genres/adventure.webp',
@@ -17,7 +17,7 @@ const SHELL = [
   './images/core/blueprint/genres/horror.webp',
   './images/core/blueprint/genres/mystery.webp',
   './images/core/blueprint/genres/relationship.webp',
-  './data/narrative-formula-revision.js?v=v26.1221.2201', './data/story-blueprint-v2.js?v=v26.1221.2201', './js/narrative-v2-fields.js?v=v26.1221.2201', './docs/narrative-research/18-stage-blueprint-v2.md', './js/narrative-curve.js', './js/narrative-formula-input.js?v=v26.1221.2201', './js/narrative-workbench.js?v=v26.1221.2201', './docs/narrative-research/18-stage-blueprint-v1.md', './data/narrative-research.js', './js/narrative-research.js', './docs/narrative-research/01-creative-data.md', './docs/narrative-research/03-research-handoff.md', './css/story-blueprint.css?v=v26.1221.2201', './data/story-blueprint.js', './data/story-blueprint-ultra.js', './data/story-blueprint-principles.js', './js/story-blueprint.js?v=v26.1221.2337', './images/core/sub-nav/list_close.webp', './images/core/sub-nav/list_open.webp', './data/character.js', './data/narrative-types.js', './data/narrative.js', './data/world.js', './data/compass.js', './images/core/mine/mining_bg-1.jpg', './css/idea-mine-mining.css', './data/idea-mine-appearance.js', './css/idea-mine.css', './data/idea-mine-materials.js', './js/idea-mine.js', './js/idea-mine-core.js', './', './index.html', './css/style.css', './css/creator-notebook.css', './css/layout-3.css',
+  './data/narrative-formula-revision.js?v=v26.1221.2201', './data/story-blueprint-v2.js?v=v26.1221.2201', './js/narrative-v2-fields.js?v=v26.1221.2201', './docs/narrative-research/18-stage-blueprint-v2.md', './js/narrative-curve.js', './js/narrative-formula-input.js?v=v26.1221.2201', './js/narrative-workbench.js?v=v26.1221.2201', './docs/narrative-research/18-stage-blueprint-v1.md', './data/narrative-research.js', './js/narrative-research.js', './docs/narrative-research/01-creative-data.md', './docs/narrative-research/03-research-handoff.md', './css/story-blueprint.css?v=v26.1222.1105', './data/story-blueprint.js', './data/story-blueprint-ultra.js', './data/story-blueprint-principles.js', './js/story-blueprint.js?v=v26.1221.2337', './images/core/sub-nav/list_close.webp', './images/core/sub-nav/list_open.webp', './data/character.js', './data/narrative-types.js', './data/narrative.js', './data/world.js', './data/compass.js', './images/core/mine/mining_bg-1.jpg', './css/idea-mine-mining.css', './data/idea-mine-appearance.js', './css/idea-mine.css', './data/idea-mine-materials.js', './js/idea-mine.js', './js/idea-mine-core.js', './', './index.html', './css/style.css', './css/creator-notebook.css', './css/layout-3.css',
   './css/fantasy-bottom-ui.css', './css/fantasy-top-panel.css', './css/deep-blue-gold-theme.css?v=v26.1221.2201', './js/app.js?v=v26.1221.2201', './js/vendor/html2canvas.min.js', './images/core/buttons/check.webp',
   './images/core/buttons/cancel.webp', './images/core/buttons/lock.webp', './images/core/sub-nav/title_divider.webp', './images/core/sub-nav/list_page_new2.webp'];
 

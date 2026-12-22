@@ -1321,13 +1321,14 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   display: flex;
   justify-content: center;
   align-items: stretch;
-  gap: 8px;
+  gap: 6px;
   pointer-events: none;
 }
+.blueprint-status-tabs:has(.blueprint-status-dot:nth-child(3)) { gap: 0; }
 #screen-story-blueprint .blueprint-status-tabs .blueprint-status-dot {
   display: grid;
   place-items: center;
-  width: 24px;
+  width: 18px;
   min-height: 0;
   padding: 0;
   border: 0;
@@ -1340,6 +1341,9 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   height: 6px;
   border-radius: 50%;
   background: #8ea4be;
+}
+.blueprint-status-tabs:has(.blueprint-status-dot:nth-child(3)) .blueprint-status-dot[aria-pressed="false"]::before {
+  background: #516477;
 }
 .blueprint-status-dot[aria-pressed="true"]::before { background: #efd18a; }
 #blueprint-status .blueprint-status-tools > .blueprint-row {
@@ -1626,8 +1630,6 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
   transition-delay: .2s;
 }
 
-.blueprint-status-tabs { gap: 6px; }
-#screen-story-blueprint .blueprint-status-tabs .blueprint-status-dot { width: 18px; }
 .blueprint-status-dot::before { translate: 0 7px; }
 @media (prefers-reduced-motion: reduce) {
   #screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) #blueprint-footer,
