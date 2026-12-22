@@ -34,7 +34,7 @@ const { chromium } = require('playwright');
         const { want } = PLOT_STRUCTURE_V1;
         const goals = want.flatMap(row => Object.values(row.goals));
         return [want.length, want.filter(row => !row.status).length, goals.length, goals.flat().length];
-      }), [73, 72, 248, 747]);
+      }), [73, 72, 249, 735]);
 
       const oldBody = '기존에 저장한 문장을 그대로 둔다.';
       const oldPlot = { id: 'W10-01', name: '먹기', subtype: '예전 프로젝트의 분류', target: '직접 입력한 요리',
@@ -118,6 +118,16 @@ const { chromium } = require('playwright');
       await pick('대표 항목', '배우기·익히기');
       await pick('세부 목표', '혼자 해낼 수준까지 숙달하기');
       assert.equal(await body.inputValue(), '혼자 해낼 수준까지 숙달하기');
+      await button('일상·경험', categories).click();
+      await pick('대표 항목', '수행하기');
+      await pick('세부 목표', '산책하기');
+      assert.equal(await body.inputValue(), '산책하기');
+      assert.equal(await group(targets).count(), 0);
+      await button('이동·이탈', categories).click();
+      await pick('대표 항목', '도착하기·들어가기');
+      await pick('세부 목표', '교통편에 탑승하기');
+      await pick(targets, '막차');
+      assert.equal(await body.inputValue(), '교통편에 탑승하기 · 막차');
       // Viewing another category and selecting a goal never save without Apply.
       assert.equal((await savedWant()).body, '끼니 먹기');
 

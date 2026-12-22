@@ -83,7 +83,7 @@ const plotStructure = (() => {
     const linkedRole = isNeed?'reward':isWant?'cost':null;
     const linkedBlock = linkedRole && primary(board,linkedRole);
     let pendingResult = null;
-    const menu = isNeed ? NEED_CREATOR_V2.rows.map(r=>r.id==='A02'?{...r,details:[...new Set([...r.details,'먹고 싶은 음식'])],targets:[...new Set([...r.targets,'아이스크림','밥','간식','좋아하는 음식'])]}:r) : isStage ? [] : rows(role).filter(r => !r.status);
+    const menu = isNeed ? NEED_CREATOR_V2.rows : isStage ? [] : rows(role).filter(r => !r.status);
     const valueLabel = row => isValue ? row[role] || row.name : row.name;
     const categories = [...new Set(menu.map(r => r.group))];
     const popup = element('dialog', undefined, 'plot-workroom plot-compact');
@@ -136,9 +136,9 @@ const plotStructure = (() => {
     }
     const linked = element('section',undefined,'plot-linked-results');
     let category, active = draft, entries = [], filter = '전체', manual = Boolean(body.value && body.value !== draft.generatedBody);
-    let wantSelectionChanged = isWant && !body.value && Boolean(draft.subtype || draft.name);
-    function updateWantPreview() {
-      wantSelectionChanged = true;
+    let motiveSelectionChanged = isMotive && !body.value && Boolean(draft.subtype || draft.name);
+    function updateMotivePreview() {
+      motiveSelectionChanged = true;
       manual = false;
       pendingResult = null;
     }
@@ -151,9 +151,28 @@ const plotStructure = (() => {
     const searchBox = element('div', undefined, 'plot-search');
     searchBox.append(query);
     const costList=element('div',undefined,'plot-cost-list');
+    const needChoice = row => row?.options?.[active.subtype];
+    function selectNeedSubtype(value) {
+      const previous = needChoice(currentRow());
+      if (active.subtype !== value) {
+        const next = currentRow()?.options?.[value];
+        if (active.direction && active.directionSource !== 'manual' &&
+            (active.directionSource === 'choice' || previous?.directions?.includes(active.direction) ||
+             currentRow()?.directionHints?.[active.direction]) && !next?.directions?.includes(active.direction)) {
+          delete active.direction; delete active.directionSource;
+        }
+        if (active.target && active.targetSource !== 'manual' &&
+            (active.targetSource === 'choice' || previous?.targets?.includes(active.target) ||
+             currentRow()?.targets?.includes(active.target)) && !next?.targets?.includes(active.target)) {
+          delete active.target; delete active.targetSource;
+        }
+      }
+      active.subtype = value;
+      updateMotivePreview();
+    }
     const directions = () => {
       const row=currentRow();
-      if(isNeed) return Object.keys(row?.directionHints || {}).filter(x=>x!=='기본');
+      if(isNeed) return needChoice(row)?.directions || [];
       if(isValue) return row?.[role+'Directions'] || [];
       return [];
     };
@@ -164,15 +183,47 @@ const plotStructure = (() => {
         const name=a.subtype||a.name||'', d=a.direction||'', t=a.target||'';
         if(!name) return '';
         if(isNeed) {
-          const id=currentRow()?.id;
-          if(id==='C01' && t) return t+'에게 '+particle(a.subtype||'인정','을','를')+' '+(verb[d]||'받고')+' 싶다.';
-          if(id==='C06' && t) return t+'와 관련된 '+particle(name,'을','를')+' '+(verb[d]||'얻고')+' 싶다.';
-          if(id==='A02' && t && !/갈망하는 맛/.test(t))return particle(t,'을','를')+' '+(a.subtype==='갈증 해소'||/^(물|음료|주스)$/.test(t)?'마시고':'먹고')+' 싶다.';
-          if(id==='A01')return (d==='늘리기'?'수명을 늘리고':'살아남고')+' 싶다.';
+          const id=currentRow()?.id, removeDot = x=>x.replace(/[.!?。]+$/, '');
+          const relationalFrom = ['B04','B06','B07'].includes(id) || (id==='B05' && name==='신뢰받기');
+          const prefix = t && !name.includes(t) ? t+(relationalFrom?'에게 ':'에 관해 ') : '';
+          const changeWord = d==='되찾기'?'다시 ':d==='지키기'?'계속 ':d==='늘리기'?'더 ':'';
+          if(id==='A01')return (name==='수명 연장'||d==='늘리기'?'수명을 늘리고':'살아남고')+' 싶다.';
+          if(id==='A02' && t) return changeWord+particle(t,'을','를')+' '+(name==='갈증 해소'||/^(물|음료|주스)$/.test(t)?'마시고':'먹고')+' 싶다.';
+          if(id==='A02') return changeWord+(name==='갈증 해소'?'갈증을 해소하고':name==='맛·미식'?'좋아하는 맛을 즐기고':name==='허기 해소'?'허기를 해소하고':'먹고')+' 싶다.';
+          if(id==='C01' && t) {
+            const n=name==='인정·명예'?'인정':name==='평판·명예'?'좋은 평판과 명예':name;
+            const end=d==='되찾기'?'되찾고':d==='지키기'?'지키고':d==='늘리기'?'더 많이 받고':'받고';
+            return t+'에게 '+particle(n,'을','를')+' '+end+' 싶다.';
+          }
           if(id==='G01' && t)return particle(t,'을','를')+' 안전하게 지키고 싶다.';
           if(id==='H07' && t)return t+'에게 앙갚음하고 싶다.';
-          if(d==='벗어나기'||d==='해소') return (t?particle(t,'에서','에서')+' ':'')+'벗어나 '+particle(name,'을','를')+' 되찾고 싶다.';
-          return (t?t+'에 관해 ':'')+particle(name,'을','를')+' '+(verb[d]||'충족하고')+' 싶다.';
+          if(id==='A05' && name==='신변 안전')return prefix+(d==='되찾기'?'안전한 상태를 되찾고':d==='지키기'?'안전하게 지내고':'안전을 확보하고')+' 싶다.';
+          if(id==='F07' && name==='미래에 대한 희망') return (t?t+'에 대한 희망':'미래에 대한 희망')+'을 '+(d==='되찾기'?'되찾고':d==='지키기'?'간직하고':'갖고')+' 싶다.';
+          if(id==='A03' && name==='수면·피로 회복')return prefix+(d==='지키기'?'충분히 쉴 수 있는 상태를 유지하고':'충분히 쉬고 피로를 풀고')+' 싶다.';
+          // Phrase-shaped subtypes already express their direction. Do not append a second verb.
+          // Marked fixed-direction choices and editable direct input remain readable.
+          const n=removeDot(name);
+          if(n.endsWith('싶음')) {
+            return prefix+changeWord+n.slice(0,-2)+'싶다.';
+          }
+          if(n.endsWith('필요함')) return prefix+changeWord+n.slice(0,-3)+'필요하다.';
+          if(n.endsWith('바람')) return prefix+n.slice(0,-2)+'바란다.';
+          if(n.endsWith('벗어남')) return prefix+n.slice(0,-3)+'벗어나고 싶다.';
+          if(n.endsWith('기')) {
+            // Conjugate fixed verbal labels using the final stem; use a plain quotation for
+            // exceptional labels rather than manufacturing an ungrammatical double predicate.
+            const stem=n.slice(0,-1);
+            const last=stem.at(-1);
+            if(last==='하'||last==='받'||last==='지'||last==='놓'||last==='되'||last==='알'||last==='먹'||last==='살'||last==='찾'||last==='내'||last==='이'||last==='들'||last==='나')return prefix+changeWord+stem+'고 싶다.';
+            return prefix+'“'+n+'”라는 바람을 이루고 싶다.';
+          }
+          if(n.endsWith('회복')||n.endsWith('해소')||n.endsWith('완화')||n.endsWith('극복')||n.endsWith('유지')) {
+            const k=n.slice(-2), base=n.slice(0,-2).trim();
+            if(base)return prefix+particle(base,'을','를')+' '+k+'하고 싶다.';
+          }
+          const ending=d==='벗어나기'||d==='해소'?particle(n,'에서','에서')+' 벗어나고'
+            :particle(n,'을','를')+' '+(verb[d]||'원하고');
+          return prefix+(d?ending+' 싶다.':particle(n,'을','를')+' 원한다.');
         }
         if(isValue) return [a.name,a.direction,a.target,a.detail].filter(Boolean).join(' · ');
         if(isWant) return [name,a.targetSource==='choice'?t:''].filter(Boolean).join(' · ');
@@ -220,13 +271,11 @@ const plotStructure = (() => {
         delete active.targetSource;
       }
       active.subtype = value;
-      updateWantPreview();
+      updateMotivePreview();
     }
     function clearWantChoice(key) {
-      delete active[key];
-      if (key === 'target') delete active.targetSource;
-      wantSelectionChanged = true;
-      pendingResult = null;
+      if (key === 'subtype') selectWantSubtype('');
+      else { delete active[key]; if (key === 'target') delete active.targetSource; updateMotivePreview(); }
       paint();
     }
     function paintWantOptions(row) {
@@ -241,7 +290,7 @@ const plotStructure = (() => {
         active.target = value;
         if (value) active.targetSource = 'choice';
         else delete active.targetSource;
-        updateWantPreview();
+        updateMotivePreview();
         paint();
       }, () => clearWantChoice('target')));
     }
@@ -259,8 +308,20 @@ const plotStructure = (() => {
           sync();drawLinked();
           return;
         }
+        if (isNeed && key === 'subtype') {
+          selectNeedSubtype(input.value);
+          for (const [label,k] of [['방향','direction'],['대상','target']]) {
+            const field=branches.querySelector('[aria-label="'+label+'"]');
+            if (field) field.value=active[k]||'';
+          }
+          paintNeedOptions(currentRow());
+          sync();drawLinked();
+          return;
+        }
         active[key]=input.value;
         if (isNeed) {
+          if(key === 'target' || key === 'direction') active[key+'Source']='manual';
+          updateMotivePreview();
           const clear = controls.querySelector(`[data-clear-option="${label}"]`);
           if (clear) clear.disabled = !input.value;
         }
@@ -272,7 +333,7 @@ const plotStructure = (() => {
             if (subtype) subtype.value = '';
             if (wantOptions.isConnected) paintWantOptions(null);
           }
-        } else if (isWant && key==='name') updateWantPreview();
+        } else if (isWant && key==='name') updateMotivePreview();
         pendingResult=null;sync();drawLinked();
       });
       box.append(element('span',label),input);container.append(box);
@@ -285,8 +346,8 @@ const plotStructure = (() => {
       }
     }
     function sync(){
-      if(!manual&&!isStage&&(!isWant||wantSelectionChanged))body.value=compose();
-      regenerate.hidden=!manual||isStage||(isWant&&!compose());
+      if(!manual&&!isStage&&(!isMotive||motiveSelectionChanged))body.value=compose();
+      regenerate.hidden=!manual||isStage||(isMotive&&!compose());
       fitText();
     }
     function refresh(){
@@ -308,7 +369,7 @@ const plotStructure = (() => {
     function clearSelection(all=false){
       const keep=all?[]:['fulfillment','outcome','additionalCosts'];
       for(const k of Object.keys(active))if(!keep.includes(k))delete active[k];
-      if (isWant) updateWantPreview();
+      if (isMotive) updateMotivePreview();
       else { body.value='';manual=false; }
       pendingResult=null;
     }
@@ -382,8 +443,8 @@ const plotStructure = (() => {
       if(!row){examples.append(element('p','대표 항목을 선택하세요.'));return;}
       const fake=[], real=[];
       if(isNeed){
-        fake.push(caseCard('가상 발상','',row.example,row.name,null));
-        fake.push(caseCard('가상 발상','',row.sample.idea,[row.name,row.sample.direction,row.sample.target].filter(Boolean).join(' · '),()=>applySample(row,row.sample)));
+        if(row.example) fake.push(caseCard('가상 발상','',row.example,row.name,null));
+        if(row.sample) fake.push(caseCard('가상 발상','',row.sample.idea,[row.name,row.sample.direction,row.sample.target].filter(Boolean).join(' · '),()=>applySample(row,row.sample)));
         for(const c of NEED_CREATOR_V2.cases.filter(c=>c.id===row.id))real.push(caseCard('실제 작품',c.title,c.summary,[c.sample.subtype,c.sample.direction,c.sample.target].filter(Boolean).join(' · '),()=>applySample(row,c.sample),c.url));
       }
       if(isWant){
@@ -393,6 +454,20 @@ const plotStructure = (() => {
       const list=[...(filter!=='실제 작품'?fake:[]),...(filter!=='가상 발상'?real:[])];
       examples.append(...list);
       if(!list.length)examples.append(element('p','이 항목에 표시할 사례가 없습니다.'));
+    }
+    function paintNeedOptions(row) {
+      controls.replaceChildren();
+      if (!row) return;
+      if (row.details?.length) controls.append(option('세부 욕구', row.details, active.subtype,
+        value => { selectNeedSubtype(value); paint(); }));
+      const choice=needChoice(row);
+      function choose(key,value) {
+        active[key]=value;
+        if(value) active[key+'Source']='choice'; else delete active[key+'Source'];
+        updateMotivePreview(); paint();
+      }
+      if(choice?.directions?.length) controls.append(option('방향',choice.directions,active.direction,v=>choose('direction',v)));
+      if(choice?.targets?.length) controls.append(option('대상',choice.targets,active.target,v=>choose('target',v)));
     }
     function paint(){
       paintCategories();
@@ -414,13 +489,14 @@ const plotStructure = (() => {
       if (isWant && row) {
         paintWantOptions(row);
         controls.append(wantOptions);
+      } else if (isNeed) {
+        paintNeedOptions(row);
       } else if (row?.details?.length) {
         controls.append(option('세부 욕구',row.details,active.subtype,v=>{active.subtype=v;pendingResult=null;paint();}));
       }
-      const ds=row?directions():[];
+      const ds=!isMotive&&row?directions():[];
       if(ds.length)controls.append(option('방향',ds,active.direction,v=>{active.direction=v;pendingResult=null;paint();}));
-      if(isNeed && active.direction && row?.directionHints?.[active.direction])controls.append(element('small',row.directionHints[active.direction]));
-      if(!isWant && row?.targets?.length)controls.append(option('대상',row.targets,active.target,v=>{active.target=v;pendingResult=null;paint();}));
+      if(!isMotive && row?.targets?.length)controls.append(option('대상',row.targets,active.target,v=>{active.target=v;pendingResult=null;paint();}));
       if(isWant && row && need?.body)controls.append(element('small','현재 Need · '+need.body));
       if(role==='cost'){
         controls.prepend(option('목표 결과',outcomes,draft.outcome,v=>{draft.outcome=v;paint();}));
@@ -464,7 +540,7 @@ const plotStructure = (() => {
     }
     function commit(linkedResult) {
       if(role==='cost'){const extra=entries.filter(e=>Object.values(e).some(Boolean));if(extra.length)draft.additionalCosts=JSON.stringify(extra);else delete draft.additionalCosts;}
-      if (isWant && body.value === block.body) {
+      if (isMotive && body.value === block.body) {
         if (block.plot?.generatedBody !== undefined) draft.generatedBody = block.plot.generatedBody;
       } else if(!isStage){if(manual)delete draft.generatedBody;else draft.generatedBody=body.value;}
       popup.close();
@@ -472,8 +548,8 @@ const plotStructure = (() => {
     }
     function confirmApply(linkedResult) {
       const replacements = [];
-      if (isWant && block.body.trim() && block.body !== body.value) {
-        replacements.push(['구체적 목표', block.body, body.value]);
+      if (isMotive && (block.body || '').trim() && block.body !== body.value) {
+        replacements.push([isNeed?'근본적 욕구':'구체적 목표', block.body, body.value]);
       }
       const existing = linkedBlock?.body?.trim();
       if (linkedResult && existing && existing !== linkedResult.body.trim()) {
@@ -517,7 +593,7 @@ const plotStructure = (() => {
     attachDialogSwipe(popup, () => {
       if (editState() === initialState) popup.close();
       // A swipe saves this block only. Linked replacements require their own confirmation.
-      else if (isWant) confirmApply(null);
+      else if (isMotive) confirmApply(null);
       else commit(null);
     });
     popup.addEventListener('close',()=>{

@@ -8,7 +8,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname,'../data/plot-structure-v1.js'),'utf8');
 const catalog = vm.runInNewContext(source + '\nPLOT_STRUCTURE_V1');
 const revised = vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../data/need-creator-v2.js'),'utf8')+'\nNEED_CREATOR_V2');
-assert.equal(revised.rows.length,51);
+assert.equal(revised.rows.length,56);
 assert.equal(new Set(revised.rows.map(r=>r.group)).size,8);
 const ids = new Set();
 for (const [key,count] of Object.entries({need:58,want:73,values:29,cards:47})) {
@@ -64,7 +64,7 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
           node.querySelector('svg') && node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1)));
         assert(await editor.locator('.plot-categories').evaluate(node => node.scrollWidth <= node.clientWidth));
       }
-      assert.equal(needCount, 51);
+      assert.equal(needCount, 56);
       assert.equal(await editor.locator('.plot-selection-summary .plot-node').count(),4);
       assert.equal(await editor.locator('.plot-wire').count(),0);
       assert.equal(await editor.getByLabel('메뉴 검색').count(),0);
@@ -100,7 +100,7 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       for (const [label, value] of [['세부 욕구', '직접 적은 욕구'], ['방향', '지키기'], ['대상', '마을 동료들']]) {
         await editor.getByRole('textbox', { name: label, exact: true }).fill(value);
       }
-      await button('방향 선택 해제').click();
+      await editor.getByRole('textbox', { name: '방향', exact: true }).fill('');
       assert.equal(await editor.getByRole('textbox', { name: '방향', exact: true }).inputValue(), '');
       assert.equal(await editor.getByRole('textbox', { name: '세부 욕구', exact: true }).inputValue(), '직접 적은 욕구');
       assert.equal(await editor.getByRole('textbox', { name: '대상', exact: true }).inputValue(), '마을 동료들');

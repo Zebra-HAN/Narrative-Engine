@@ -94,6 +94,7 @@ const plotMotiveIcons = (() => {
     "x": [["path",{"d":"M18 6 6 18"}],["path",{"d":"m6 6 12 12"}]]
   };
   const byId = {
+    'B08': 'users', 'C09': 'sparkles', 'D05': 'shield-check', 'F07': 'sprout', 'F08': 'compass',
     'A01': 'heart-pulse', 'A02': 'utensils', 'A03': 'bed', 'A04': 'hospital',
     'A05': 'shield-check', 'A06': 'house', 'A07': 'wallet', 'B01': 'users',
     'B02': 'heart', 'B03': 'handshake', 'B04': 'messages-square', 'B05': 'shield-check',

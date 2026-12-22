@@ -1,0 +1,61 @@
+const {openLegacyShort}=require('./legacy-short-fixture.cjs');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+ try {
+ for(const width of [393,1100]){
+ const page=await browser.newPage({viewport:{width,height:852},isMobile:width<500,hasTouch:width<500,serviceWorkers:'block'});
+ page.setDefaultTimeout(9000);
+ await page.route(/fonts\.(googleapis|gstatic)\.com/,x=>x.abort());
+ await page.goto(process.env.PERF_TEST_URL||'http://127.0.0.1:8000');
+ const btn=(name,scope=page)=>scope.getByRole('button',{name,exact:true});
+ const editor=page.locator('.plot-workroom'), group=name=>editor.getByRole('group',{name,exact:true});
+ const pick=(k,v)=>btn(v,group(k)).click();
+ const body=editor.getByLabel('작품 맥락 직접 입력',{exact:true});
+ const confirm=page.getByRole('dialog',{name:'기존 문장을 변경하시겠습니까?'});
+ const openBoard=async()=>{await page.locator('#btn-story-blueprint').click();await openLegacyShort(page);await btn('서사 보드 미니맵').click();await btn('서사 보드 열기').click();};
+ const openNeed=()=>btn('근본적 욕구 · Need 내용 편집').click();
+ const saved=()=>page.evaluate(()=>{const key=Object.keys(localStorage).find(k=>k.startsWith('narrative_blueprint_draft_v1:'));return JSON.parse(localStorage[key]).board.blocks.find(b=>b.plotRole==='need');});
+ await openBoard();
+ assert.deepEqual(await page.evaluate(()=>{const rr=NEED_CREATOR_V2.rows, opts=rr.flatMap(r=>Object.values(r.options));return [rr.length,new Set(rr.map(r=>r.group)).size,opts.length,opts.flatMap(x=>x.targets).length]}),[56,8,172,519]);
+ const oldBody='예전에 직접 설정한 욕구 문장.';
+ const oldPlot={id:'A02',name:'식욕·갈증·미식',subtype:'먹고 싶은 음식',direction:'얻기',target:'직접 쓴 음식',generatedBody:oldBody};
+ await page.evaluate(({oldBody,oldPlot})=>{const key=Object.keys(localStorage).find(k=>k.startsWith('narrative_blueprint_draft_v1:'));const project=JSON.parse(localStorage[key]);Object.assign(project.board.blocks.find(b=>b.plotRole==='need'),{body:oldBody,plot:oldPlot});localStorage[key]=JSON.stringify(project);},{oldBody,oldPlot});
+ await page.reload();await openBoard();await openNeed();
+ assert.equal(await body.inputValue(),oldBody);
+ assert.equal(await editor.getByRole('textbox',{name:'세부 욕구',exact:true}).inputValue(),oldPlot.subtype);
+ await btn('블록에 적용',editor).click();assert.deepEqual((await saved()).plot,oldPlot);
+ await openNeed();
+ await btn('생존·생활',editor).click();
+ await pick('대표 항목','안전');
+ assert.equal(await group('방향').count(),0);
+ await pick('세부 욕구','신변 안전');
+ assert.deepEqual(await group('방향').getByRole('button').allTextContents(),['얻기','지키기','되찾기']);
+ await pick('방향','되찾기');await pick('대상','생활 공간');
+ assert((await body.inputValue()).includes('되찾고 싶다'));
+ await pick('세부 욕구','위험에서 벗어남');
+ assert.deepEqual(await group('방향').getByRole('button').allTextContents(),['벗어나기']);
+ assert.equal(await editor.getByRole('textbox',{name:'대상',exact:true}).inputValue(),'');
+ assert.equal(await editor.getByRole('textbox',{name:'방향',exact:true}).inputValue(),'');
+ await pick('대표 항목','생존');await pick('세부 욕구','생명 유지');
+ assert.equal(await group('대상').count(),0);
+ await pick('방향','지키기');await pick('세부 욕구','수명 연장');await pick('방향','늘리기');
+ assert.equal(await body.inputValue(),'수명을 늘리고 싶다.');
+ await btn('마음·상실·의미',editor).click();await pick('대표 항목','희망·기대');
+ await pick('세부 욕구','미래에 대한 희망');await pick('방향','되찾기');await pick('대상','자신의 미래');
+ assert((await body.inputValue()).includes('희망'));
+ await btn('블록에 적용',editor).click();assert(await confirm.isVisible());
+ await btn('취소',confirm).click();assert.equal((await saved()).body,oldBody);
+ await btn('블록에 적용',editor).click();await btn('변경',confirm).click();
+ assert.equal((await saved()).plot.id,'F07');
+ assert((await btn('근본적 욕구 · Need 내용 편집').textContent()).includes('희망'));
+ await page.reload();await openBoard();await openNeed();
+ assert.equal(await btn('미래에 대한 희망',group('세부 욕구')).getAttribute('aria-pressed'),'true');
+ assert((await body.inputValue()).includes('희망'));
+ await btn('취소',editor).click();
+ console.log('PASS Need menu exact counts, conditional choices, new row, legacy and saved preview:',width);
+ await page.close();
+ }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
