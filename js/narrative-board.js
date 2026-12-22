@@ -69,7 +69,11 @@ const narrativeBoard = (() => {
   const isStage = block => Number.isInteger(block.stageSlot);
   const associations = { need: 0, want: 1, cost: 5, reward: 6 };
   const isCompanion = block => block.plotAnchor && Object.hasOwn(associations, block.plotRole);
-  const summary = block => plotStructure.displayBody(block) || plotStructure.costSummary(block.plot) || block.plot?.outcome || '';
+  const summary = (block, board) => {
+    const body = plotStructure.displayBody(block) || plotStructure.costSummary(block.plot) || '';
+    const outcome = plotStructure.endingOutcome(block, board);
+    return [outcome ? '목표: '+outcome : '', body].filter(Boolean).join(' / ');
+  };
   const histories = new WeakMap();
 
   function coreBlocks() {
@@ -303,7 +307,7 @@ const narrativeBoard = (() => {
       const title = element('div', undefined, 'narrative-board-mini-title');
       title.append(element('span', plotStructure.displayTitle(block, true)));
       const body = element('div', undefined, 'narrative-board-mini-body');
-      body.append(element('span', summary(block)));
+      body.append(element('span', summary(block, board)));
       card.append(title, body);
       tile.append(card);
       art.append(tile);
@@ -519,10 +523,12 @@ const narrativeBoard = (() => {
               const target = board.blocks.find(entry => entry.id === linkedResult.id);
               if (!target) return;
               target.body = linkedResult.body;
-              const { additionalCosts } = target.plot ?? {};
+              const { additionalCosts, additionalRewards } = target.plot ?? {};
               target.plot = { name: linkedResult.label, generatedBody: linkedResult.body,
+                ...(linkedResult.primaryBody ? { entryText: linkedResult.primaryBody } : {}),
                 ...(linkedResult.outcome ? { outcome: linkedResult.outcome } : {}),
-                ...(additionalCosts !== undefined ? { additionalCosts } : {}) };
+                ...(additionalCosts !== undefined ? { additionalCosts } : {}),
+                ...(additionalRewards !== undefined ? { additionalRewards } : {}) };
             }
           });
           timeline.querySelector(`[data-block="${block.id}"] .narrative-board-block-title`)?.focus({ preventScroll: true });
@@ -557,7 +563,7 @@ const narrativeBoard = (() => {
         pick.className = 'narrative-board-block-title';
         if (!title) pick.setAttribute('aria-label', '이름 없는 블록 선택');
         const edit = button('', () => openContent(block, rename));
-        edit.append(element('span', summary(block)));
+        edit.append(element('span', summary(block, board)));
         edit.setAttribute('aria-label', (title || '이름 없는 블록') + ' 내용 편집');
         edit.className = 'narrative-board-block-body';
         node.append(pick, edit);

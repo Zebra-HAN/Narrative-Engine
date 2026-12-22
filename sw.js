@@ -1,14 +1,14 @@
-const SHELL_CACHE = 'narrative-shell-v26.1222.1424';
+const SHELL_CACHE = 'narrative-shell-v26.1222.1627';
 const IMAGE_CACHE = 'narrative-images-v3';
 const SHELL = [
   './js/plot-motive-icons.js?v=v26.1222.1424',
   './docs/fun-design-v1.md', './data/fun-design.js?v=v26.1221.2337', './js/fun-design.js?v=v26.1221.2337', './css/fun-design.css?v=v26.1221.2337',
-  './css/narrative-board.css?v=v26.1222.1312',
+  './css/narrative-board.css?v=v26.1222.1627',
   './data/narrative-board-labels.js?v=v26.1221.2201',
-  './data/plot-structure-v1.js?v=v26.1222.1424',
+  './data/plot-structure-v1.js?v=v26.1222.1627',
   './data/need-creator-v2.js?v=v26.1222.1424',
-  './js/plot-structure-editor.js?v=v26.1222.1424',
-  './js/narrative-board.js?v=v26.1222.1105',
+  './js/plot-structure-editor.js?v=v26.1222.1627',
+  './js/narrative-board.js?v=v26.1222.1627',
   './data/narrative-short-long-review.js?v=v26.1221.2201',
   "./data/narrative-work-stories.js?v=v26.1221.2201",
   './images/core/blueprint/genres/adventure.webp',

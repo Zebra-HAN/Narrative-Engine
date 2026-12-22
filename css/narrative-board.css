@@ -704,3 +704,18 @@ dialog.plot-replace-confirm {
 @media (max-width: 360px) {
   .plot-motive .plot-representative-cards button { flex-basis: calc(33.333% - 5px); }
 }
+
+/* Results use small direct-choice menus; the optional ending outcome is separate. */
+.plot-value .plot-design { display: grid; gap: 5px; }
+.plot-value .plot-root .plot-node { width: min(100%, 480px); }
+.plot-value .plot-branches { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.plot-value .plot-cost-list { padding-bottom: 4px; border-bottom: 1px solid var(--work-border); }
+.plot-value .plot-choices { margin-top: 5px; }
+.plot-ending .plot-body { height: min(25dvh,160px) !important; min-height: 48px; }
+@media(max-width:600px) {
+  .plot-value .plot-branches { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .plot-value .plot-branches .plot-node:first-child { grid-column: 1/-1; }
+}
+@media(max-height:500px) {
+  .plot-ending .plot-body { height: 60px !important; }
+}

@@ -11,7 +11,7 @@ const revised = vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../data/
 assert.equal(revised.rows.length,56);
 assert.equal(new Set(revised.rows.map(r=>r.group)).size,8);
 const ids = new Set();
-for (const [key,count] of Object.entries({need:58,want:73,values:29,cards:47})) {
+for (const [key,count] of Object.entries({need:58,want:73,values:32,cards:47})) {
   assert.equal(catalog[key].length,count);
   for (const row of catalog[key]) {
     assert(!ids.has(row.id),row.id);
@@ -126,25 +126,34 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       await button('취소').click();
       assert.deepEqual(await board(),prior);
       await select('보상');
-      await editor.getByLabel('메뉴 검색').fill('V10');
-      await button('명예·외부 인정 획득').click();
-      await button('회복').click();
-      await editor.getByRole('button',{name:'실제 작품',exact:true}).click();
-      assert.equal(await editor.getByRole('button',{name:'충족',exact:true}).count(),0);
+      await button('지위·사회').click();
+      await button('인정·평판').click();
+      await button('명예 회복').click();
+      assert.equal(await editor.getByLabel('메뉴 검색').count(),0);
+      assert.equal(await completed.inputValue(),'명예 회복');
       await button('블록에 적용').click();
-      await select('대가/실패');
-      await button('실패').click();
-      await button('대가 추가').click();
-      await editor.getByLabel('메뉴 검색').fill('V19');
-      await editor.getByRole('group',{name:'대표 항목'}).getByRole('button').first().click();
+      await select('대가·손실');
+      assert.equal(await editor.getByRole('group',{name:'목표 결과 (선택)'}).count(),0);
+      await button('능력·경험').click();
+      await button('시간·여유').click();
+      await button('시간 소모').click();
+      await button('대가·손실 추가').click();
+      await button('관계·소속').click();
+      await button('사랑·유대').click();
+      await button('이별').click();
+      await button('블록에 적용').click();
+      await select('결말');
+      await button('달성').click();
+      await completed.fill('우승했지만 친구와 헤어졌다');
       await button('블록에 적용').click();
       await button('닫기').click();
       const saved = await board();
       assert.equal(saved.blocks.length,11);
-      assert.equal(saved.blocks.find(b=>b.plotRole==='reward').plot.direction,'회복');
+      assert.equal(saved.blocks.find(b=>b.plotRole==='reward').plot.subtype,'명예 회복');
       assert.equal(saved.blocks.find(b=>b.plotRole==='need').plot.name,'인정·명예');
-      assert.equal(saved.blocks.find(b=>b.plotRole==='cost').plot.id,undefined);
-      assert.equal(JSON.parse(saved.blocks.find(b=>b.plotRole==='cost').plot.additionalCosts)[0].id,'V19');
+      assert.equal(saved.blocks.find(b=>b.plotRole==='cost').plot.id,'V19');
+      assert.equal(saved.blocks.find(b=>b.stageSlot===6).plot.outcome,'달성');
+      assert.equal(JSON.parse(saved.blocks.find(b=>b.plotRole==='cost').plot.additionalCosts)[0].id,'V07');
       assert((await mini.textContent()).includes('마을'));
       await mini.click();
       assert.deepEqual((await board()).blocks,saved.blocks);
@@ -172,73 +181,29 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       const confirm = page.getByRole('dialog', {name:'기존 문장을 변경하시겠습니까?'});
       const byRole = async role => (await board()).blocks.find(b => b.plotRole===role);
       const pickResult = prefix => editor.locator('.plot-linked-results').getByRole('button', {name:new RegExp('^'+prefix+' ·')}).click();
-
-      await select('대가/실패');
+      await select('대가·손실');
       await completed.fill('직접 작성한 기존 대가');
       await button('블록에 적용').click();
+      await confirm.getByRole('button',{name:'변경',exact:true}).click();
       const priorCost = await byRole('cost');
       assert.equal(priorCost.plot.additionalCosts, saved.blocks.find(b=>b.plotRole==='cost').plot.additionalCosts);
-
       await select('Want');
       await completed.fill('불량아가 되고 싶다');
-      await pickResult('실패');
+      assert.equal(await editor.locator('.plot-linked-results button').count(),0);
       const beforeApply = await board();
       await button('블록에 적용').click();
       assert(await confirm.isVisible());
-      assert((await confirm.textContent()).includes('직접 작성한 기존 대가'));
-      assert((await confirm.textContent()).includes('불량아가 되지 못했다'));
       await confirm.getByRole('button',{name:'취소',exact:true}).click();
-      assert.equal(await confirm.count(),0);
-      assert.equal(await completed.inputValue(),'불량아가 되고 싶다');
       assert.deepEqual(await board(),beforeApply);
-
-      await button('블록에 적용').click();
-      if (width === 393) {
-        const cdp = await page.context().newCDPSession(page);
-        const rect = await confirm.locator('h3').boundingBox();
-        const x = Math.round(rect.x + rect.width / 2);
-        const y = Math.round(rect.y + rect.height / 2);
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-        for (let offset = 15; offset <= 120; offset += 15) {
-          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + offset, y }] });
-        }
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        await cdp.detach();
-      } else await page.keyboard.press('Escape');
-      await confirm.waitFor({state:'hidden'});
-      assert.deepEqual(await board(),beforeApply);
-      assert(await completed.isVisible());
-
       await button('블록에 적용').click();
       await confirm.getByRole('button',{name:'변경',exact:true}).click();
-      const changed = await byRole('cost');
-      assert.equal(changed.body,'불량아가 되지 못했다');
-      assert.equal(changed.plot.outcome,'실패');
-      assert.equal(changed.plot.additionalCosts,priorCost.plot.additionalCosts);
-      await button('실행 취소').click();
       assert.deepEqual(await byRole('cost'),priorCost);
-      assert.deepEqual(await byRole('want'),beforeApply.blocks.find(b=>b.plotRole==='want'));
-
-      // A blank linked result needs no replacement prompt of its own; separate costs still survive.
-      await select('대가/실패');
-      await completed.fill('');
+      await select('결말');
+      assert.equal(await button('달성').getAttribute('aria-pressed'),'true');
+      await button('실패').click();
       await button('블록에 적용').click();
-      await select('Want');
-      await completed.fill('불량아가 되고 싶다');
-      await pickResult('실패');
-      await button('블록에 적용').click();
-      // Want itself now stored the selected '이기기'; its replacement still needs consent.
-      assert(await confirm.isVisible());
-      assert.deepEqual(await confirm.locator('.plot-replace-preview strong').allTextContents(), ['구체적 목표']);
-      await confirm.getByRole('button',{name:'변경',exact:true}).click();
-      assert.equal((await byRole('cost')).body,'불량아가 되지 못했다');
-      assert.equal((await byRole('cost')).plot.additionalCosts,priorCost.plot.additionalCosts);
-
-      // Reapplying the same result does not prompt. The same guard also covers Need → reward.
-      await select('Want');
-      await pickResult('실패');
-      await button('블록에 적용').click();
-      assert.equal(await confirm.count(),0);
+      assert.equal((await board()).blocks.find(b=>b.stageSlot===6).plot.outcome,'실패');
+      assert.deepEqual(await byRole('cost'),priorCost);
       await select('Need');
       await completed.fill('아이스크림을 먹고 싶다');
       await pickResult('획득');
@@ -248,7 +213,7 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       assert(await confirm.isVisible());
       await confirm.getByRole('button',{name:'변경',exact:true}).click();
       assert.equal((await byRole('reward')).body,'아이스크림을 얻었다.');
-      console.log('PASS plot selections, migration, linked confirmation and cost preservation:',width);
+      console.log('PASS plot selections, independent outcomes, migration and cost preservation:',width);
       await page.close();
     }
   } finally {await browser.close();}

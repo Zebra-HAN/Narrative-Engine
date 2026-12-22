@@ -35,7 +35,7 @@ const { chromium } = require('playwright');
       const reset = button('초기화', dialog);
       const rows = () => dialog.locator('.narrative-board-row').evaluateAll(nodes =>
         nodes.map(row => [...row.querySelectorAll('.narrative-board-block-title')].map(card => card.textContent)));
-      const baseRows = [['도입', '근본적 욕구 · Need'], ['계기', '구체적 목표 · Want'], ['전개'], ['전환'], ['위기'], ['클라이맥스', '대가/실패'], ['결말', '보상']];
+      const baseRows = [['도입', '근본적 욕구 · Need'], ['계기', '구체적 목표 · Want'], ['전개'], ['전환'], ['위기'], ['클라이맥스', '대가·손실'], ['결말', '보상']];
       await openBlueprint();
       const dots = await page.locator('.blueprint-status-dot').evaluateAll(nodes => nodes.map(node => ({
         x: node.getBoundingClientRect().x, color: getComputedStyle(node, '::before').backgroundColor
@@ -229,7 +229,7 @@ const { chromium } = require('playwright');
         title.whitespace === 'nowrap' && title.weight === '400' && title.color !== 'rgb(0, 0, 0)' && title.align === 'right'));
       const geometry = Object.fromEntries((await miniGeometry()).map(card => [card.title, card]));
       const expandedAxis = await axis();
-      for (const [stage, companion] of [['도입', '욕구'], ['계기', '목표'], ['클라이맥스', '대가/실패'], ['결말', '보상']]) {
+      for (const [stage, companion] of [['도입', '욕구'], ['계기', '목표'], ['클라이맥스', '대가·손실'], ['결말', '보상']]) {
         assert.equal(geometry[stage].x, geometry[companion].x);
         assert(geometry[companion].y + geometry[companion].h < geometry[stage].y);
         assert(geometry[stage].y + geometry[stage].h < expandedAxis);
@@ -272,7 +272,7 @@ const { chromium } = require('playwright');
         await confirm.waitFor({ state: 'hidden' });
         assert(await dialog.isVisible());
         assert.deepEqual(await read(), saved);
-        for (const [index, title] of ['근본적 욕구 · Need', '구체적 목표 · Want', '보상', '대가/실패'].entries()) {
+        for (const [index, title] of ['근본적 욕구 · Need', '구체적 목표 · Want', '보상', '대가·손실'].entries()) {
           await button(title + ' 내용 편집', dialog).click();
           await editor.getByRole('heading', { name: title, exact: true }).waitFor();
           const field = editor.getByLabel('작품 맥락 직접 입력');

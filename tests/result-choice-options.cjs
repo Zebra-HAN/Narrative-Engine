@@ -1,0 +1,76 @@
+const assert = require('node:assert/strict');
+const {chromium}=require('playwright');
+const {openLegacyShort}=require('./legacy-short-fixture.cjs');
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const rows=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../data/plot-structure-v1.js'),'utf8')+'\nPLOT_STRUCTURE_V1.values');
+assert.equal(rows.length,32);
+assert.equal(rows.reduce((n,r)=>n+r.rewardChoices.length,0),169);
+assert.equal(rows.reduce((n,r)=>n+r.costChoices.length,0),136);
+assert.equal(rows.filter(r=>r.costChoices.length).length,31);
+assert(rows.every(r=>r.rewardChoices.length));
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+ try {
+  for(const width of [393,1100]){
+   const page=await browser.newPage({viewport:{width,height:852},serviceWorkers:'block'});
+   await page.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.abort());
+   await page.goto(process.env.PERF_TEST_URL||'http://127.0.0.1:8000');
+   await page.locator('#btn-story-blueprint').click();await openLegacyShort(page);
+   const btn=n=>page.getByRole('button',{name:n,exact:true});
+   await btn('서사 보드 미니맵').click();await btn('서사 보드 열기').click();
+   const board=page.locator('.narrative-board-dialog'),editor=page.locator('.plot-workroom'),body=editor.getByLabel('작품 맥락 직접 입력');
+   const saved=await page.evaluate(()=>JSON.parse(localStorage[Object.keys(localStorage).find(k=>k.startsWith('narrative_blueprint_draft_v1:'))]).board);
+   await btn('닫기').click();
+   await page.evaluate(initial=>{
+    window.testOwner={board:initial};
+    const legacy=initial.blocks.find(b=>b.plotRole==='cost');
+    legacy.title='대가/실패';legacy.body='기존 실패와 대가 문장';legacy.plot={id:'V21',name:'기존 경험 상실',direction:'상실',outcome:'실패',additionalCosts:JSON.stringify([{id:'V19',name:'시간 소모',direction:'소모'}]),generatedBody:legacy.body};
+    const reward=initial.blocks.find(b=>b.plotRole==='reward');reward.body='직접 작성한 보상';reward.plot={name:'보상'};
+    const ending=initial.blocks.find(b=>b.stageSlot===6);ending.body='기존 결말';
+    window.originalLegacy=structuredClone(legacy);
+    narrativeBoard.open(window.testOwner,{persist(){},updateMini(){}});
+   },saved);
+   const open=async title=>board.getByRole('button',{name:title+' 내용 편집',exact:true}).click();
+   const state=()=>page.evaluate(()=>structuredClone(window.testOwner.board));
+   const confirm=page.getByRole('dialog',{name:'기존 문장을 변경하시겠습니까?'});
+   const assertLegacy=async()=>assert.deepEqual((await state()).blocks.find(b=>b.plotRole==='cost'),await page.evaluate(()=>window.originalLegacy));
+   await open('대가·손실');
+   assert.equal(await body.inputValue(),'기존 실패와 대가 문장');
+   assert.equal(await editor.getByLabel('기존 방향').inputValue(),'상실');
+   await btn('블록에 적용').click();await assertLegacy();
+   await open('결말');
+   assert.equal(await body.inputValue(),'기존 결말');
+   assert.equal(await btn('실패').getAttribute('aria-pressed'),'true');
+   await btn('달성').click();await btn('블록에 적용').click();await assertLegacy();
+   let b=await state();assert.equal(b.blocks.find(x=>x.stageSlot===6).plot.outcome,'달성');
+   assert.equal(b.blocks.find(x=>x.stageSlot===6).body,'기존 결말');
+   await open('결말');await btn('미선택').click();await btn('블록에 적용').click();
+   await open('결말');assert.equal(await btn('미선택').getAttribute('aria-pressed'),'true');await btn('취소').click();
+   await open('보상');
+   await btn('보상 추가').click();await btn('관계·소속').click();await btn('지원·협력').click();await btn('협력자 확보').click();
+   assert.equal(await body.inputValue(),'직접 작성한 보상 / 협력자 확보');
+   await btn('블록에 적용').click();await confirm.getByRole('button',{name:'변경',exact:true}).click();
+   b=await state();let reward=b.blocks.find(x=>x.plotRole==='reward');
+   assert.equal(JSON.parse(reward.plot.additionalRewards)[0].subtype,'협력자 확보');
+   assert.equal(reward.body,'직접 작성한 보상 / 협력자 확보');
+   await open('근본적 욕구 · Need');await body.fill('아이스크림을 먹고 싶다');
+   await editor.locator('.plot-linked-results').getByRole('button',{name:/^획득 ·/}).click();
+   await btn('블록에 적용').click();await confirm.getByRole('button',{name:'변경',exact:true}).click();
+   reward=(await state()).blocks.find(x=>x.plotRole==='reward');
+   assert.equal(reward.body,'아이스크림을 얻었다. / 협력자 확보');
+   assert.equal(JSON.parse(reward.plot.additionalRewards)[0].subtype,'협력자 확보');
+   await open('보상');assert.equal(await body.inputValue(),reward.body);await btn('블록에 적용').click();
+   await assertLegacy();
+   await open('대가·손실');await editor.getByRole('button',{name:'초기화',exact:true}).click();assert.equal(await body.inputValue(),'');
+   await btn('블록에 적용').click();await confirm.getByRole('button',{name:'취소',exact:true}).click();await assertLegacy();
+   await btn('블록에 적용').click();await confirm.getByRole('button',{name:'변경',exact:true}).click();
+   b=await state();assert.equal(b.blocks.find(x=>x.plotRole==='cost').body,'');
+   assert.equal(b.blocks.find(x=>x.plotRole==='cost').plot.additionalCosts,undefined);
+   await open('결말');await btn('달성').click();await btn('블록에 적용').click();
+   b=await state();assert.equal(b.blocks.find(x=>x.stageSlot===6).plot.outcome,'달성');assert.equal(b.blocks.find(x=>x.plotRole==='cost').body,'');
+   assert(await page.evaluate(()=>narrativeBoard.isValid(window.testOwner.board)));
+   console.log('PASS independent outcome, legacy cost, extra rewards, manual primary and shortcut:',width);
+   await page.close();
+  }
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
