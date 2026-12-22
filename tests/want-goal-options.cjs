@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
     for (const width of [393, 1100]) {
       const page = await browser.newPage({ viewport: { width, height: 852 }, isMobile: width < 500,
@@ -50,7 +50,8 @@ const { chromium } = require('playwright');
       await openBoard();
       await openWant();
       assert.equal(await body.inputValue(), oldBody);
-      assert.equal(await target.inputValue(), oldPlot.target);
+      assert.equal(await target.count(), 0);
+      assert.equal(await editor.getByRole('textbox', { name: '달성 기준', exact: true }).count(), 0);
       assert.equal(await goal.inputValue(), oldPlot.subtype);
       await button('블록에 적용', editor).click();
       assert.deepEqual((await savedWant()).plot, oldPlot);
@@ -71,33 +72,54 @@ const { chromium } = require('playwright');
       assert.equal(await group('대표 항목').getByRole('button').count(), 0);
       await button('일상·경험', categories).click();
       await pick('대표 항목', '쉬기·잠자기');
+      assert.equal(await body.inputValue(), '쉬기·잠자기');
       await pick('대표 항목', '먹기');
+      assert.equal(await body.inputValue(), '먹기');
       await pick('세부 목표', '원하는 맛 먹기');
-      assert.deepEqual(await group('대상').getByRole('button').allTextContents(), ['미선택', '아이스크림', '간식', '특정 요리']);
-      await pick('대상', '아이스크림');
+      assert.equal(await body.inputValue(), '원하는 맛 먹기');
+      const targets = '대상 후보 (선택)';
+      assert.deepEqual(await group(targets).getByRole('button').allTextContents(), ['미선택', '아이스크림', '간식', '특정 요리']);
+      await pick(targets, '아이스크림');
+      assert.equal(await body.inputValue(), '원하는 맛 먹기 · 아이스크림');
       await pick('세부 목표', '끼니 먹기');
-      assert.equal(await target.inputValue(), '');
-      assert.deepEqual(await group('대상').getByRole('button').allTextContents(), ['미선택', '아침', '점심', '저녁']);
-      await target.fill('직접 적은 아침 메뉴');
-      await goal.fill('원하는 맛 먹기');
-      assert.equal(await target.inputValue(), '직접 적은 아침 메뉴');
-      await pick('대상', '아이스크림');
-      assert.equal(await body.inputValue(), oldBody);
+      assert.equal(await body.inputValue(), '끼니 먹기');
+      assert.deepEqual(await group(targets).getByRole('button').allTextContents(), ['미선택', '아침', '점심', '저녁']);
       assert.equal(await editor.getByLabel('방향', { exact: true }).count(), 0);
+      const fake = editor.locator('.plot-case').filter({ hasText: '가상 발상' }).first();
+      if (await fake.count()) {
+        assert.notEqual(await fake.getAttribute('role'), 'button');
+        await fake.click();
+        assert.equal(await body.inputValue(), '끼니 먹기');
+      }
       await button('블록에 적용', editor).click();
+      assert((await confirm.textContent()).includes(oldBody));
+      await button('취소', confirm).click();
       assert.equal((await savedWant()).body, oldBody);
-      assert.equal((await savedWant()).plot.target, '아이스크림');
-
+      await button('블록에 적용', editor).click();
+      await button('변경', confirm).click();
+      const auto = (await savedWant());
+      assert.equal(await button('구체적 목표 · Want 내용 편집').textContent(), '끼니 먹기');
+      assert.equal(auto.body, '끼니 먹기');
+      assert.equal(auto.plot.generatedBody, '끼니 먹기');
+      assert.equal(auto.plot.target, undefined);
       await openWant();
+      assert.equal(await body.inputValue(), '끼니 먹기');
+      await button('성취·성장', categories).click();
+      await pick('대표 항목', '배우기·익히기');
+      await pick('세부 목표', '혼자 해낼 수준까지 숙달하기');
+      assert.equal(await body.inputValue(), '혼자 해낼 수준까지 숙달하기');
+      // Viewing another category and selecting a goal never save without Apply.
+      assert.equal((await savedWant()).body, '끼니 먹기');
+
       await button('관계·교류', categories).click();
       await pick('대표 항목', '관계의 거리 정하기');
       await pick('세부 목표', '관계를 유지하며 거리 두기');
-      await pick('대상', '친구');
-      assert.equal(await body.inputValue(), oldBody);
+      await pick(targets, '친구');
+      assert.equal(await body.inputValue(), '관계를 유지하며 거리 두기 · 친구');
       const newBody = '친구와 관계를 유지하면서 거리를 둔다.';
       await body.fill(newBody);
       await button('블록에 적용', editor).click();
-      assert((await confirm.textContent()).includes(oldBody));
+      assert((await confirm.textContent()).includes('끼니 먹기'));
       assert((await confirm.textContent()).includes(newBody));
       await button('취소', confirm).click();
       assert.equal((await savedWant()).plot.id, 'W10-01');
@@ -109,7 +131,7 @@ const { chromium } = require('playwright');
       assert.equal(await body.inputValue(), newBody);
       assert.equal((await savedWant()).plot.id, 'W06-09');
       assert.equal(await button('관계를 유지하며 거리 두기', group('세부 목표')).getAttribute('aria-pressed'), 'true');
-      assert.equal(await button('친구', group('대상')).getAttribute('aria-pressed'), 'true');
+      assert.equal(await button('친구', group(targets)).getAttribute('aria-pressed'), 'true');
       console.log('PASS Want menu counts, both selection paths, legacy and new saves, overwrite confirmation:', width);
       await page.close();
     }

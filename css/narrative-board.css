@@ -374,6 +374,7 @@
 .plot-compact .plot-node span,.plot-compact .plot-result-head span { font-size: 10px; color: #b3bed0; }
 .plot-compact .plot-node input { border: 0; padding: 1px 2px; width: 100%; text-align: center; background: transparent; color: var(--plot-accent); font-size: 13px; }
 .plot-compact .plot-branches { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.plot-compact.plot-want .plot-branches { grid-template-columns: minmax(0,1fr); }
 .plot-compact .plot-wire { height: 9px; position: relative; width: 66.666%; margin: auto; color: #a58c60; }
 .plot-compact .plot-wire::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid currentColor; }
 .plot-compact .plot-wire::after { content: ""; position: absolute; left: 50%; height: 100%; border-left: 1px solid currentColor; }

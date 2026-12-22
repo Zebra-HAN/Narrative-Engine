@@ -91,6 +91,7 @@ const plotStructure = (() => {
     heading.id = 'plot-workroom-title'; popup.setAttribute('aria-labelledby', heading.id);
     header.append(heading, button('닫기', () => popup.close()));
     if (isNeed || isWant) popup.classList.add('plot-motive');
+    if (isWant) popup.classList.add('plot-want');
     const diagram = element('div', undefined, 'plot-design');
     const root = element('div', undefined, 'plot-root');
     const branches = element('div', undefined, 'plot-branches');
@@ -101,8 +102,8 @@ const plotStructure = (() => {
     body.placeholder = isStage ? '이 단계에서 일어나는 일을 작성하세요.' : '완성된 문장을 직접 작성하거나 선택지를 조합하세요.';
     const previewBox = element('div',undefined,'plot-result');
     const resultHead = element('div',undefined,'plot-result-head');
-    const resultLabel = element('span', isStage ? '단계 내용' : isNeed ? '완성된 욕구' : isWant ? '완성된 목표' : '완성된 내용');
-    const regenerate = button('조합 반영',()=>{body.value=compose();manual=false;pendingResult=null;refresh();drawLinked();});
+    const resultLabel = element('span', isStage ? '단계 내용' : isNeed ? '완성된 욕구' : isWant ? '보드에 표시될 목표' : '완성된 내용');
+    const regenerate = button(isWant?'선택 내용으로 되돌리기':'조합 반영',()=>{body.value=compose();manual=false;pendingResult=null;refresh();drawLinked();});
     resultHead.append(resultLabel, regenerate); previewBox.append(resultHead,body);
     const content = element('div',undefined,'plot-workroom-content');
     const footer = element('footer');
@@ -113,6 +114,12 @@ const plotStructure = (() => {
     const examples = element('div',undefined,'plot-examples');
     const linked = element('section',undefined,'plot-linked-results');
     let category, active = draft, entries = [], filter = '전체', manual = Boolean(body.value && body.value !== draft.generatedBody);
+    let wantSelectionChanged = isWant && !body.value && Boolean(draft.subtype || draft.name);
+    function updateWantPreview() {
+      wantSelectionChanged = true;
+      manual = false;
+      pendingResult = null;
+    }
     if(role==='cost' && draft.additionalCosts) try { entries=JSON.parse(draft.additionalCosts).filter(x=>x && typeof x==='object' && !Array.isArray(x) && Object.values(x).every(v=>typeof v==='string')); } catch {}
     const oldIds = id => NEED_CREATOR_V2.legacy[id] || [id];
     const currentRow = () => menu.find(r=>r.id===active.id) || (isNeed ? menu.find(r=>oldIds(active.id).includes(r.id)) : undefined);
@@ -146,6 +153,7 @@ const plotStructure = (() => {
           return (t?t+'에 관해 ':'')+particle(name,'을','를')+' '+(verb[d]||'충족하고')+' 싶다.';
         }
         if(isValue) return [a.name,a.direction,a.target,a.detail].filter(Boolean).join(' · ');
+        if(isWant) return [name,a.targetSource==='choice'?t:''].filter(Boolean).join(' · ');
         return (t?t+'을 대상으로 ':'')+name+'를 목표로 한다.';
       };
       if(role==='cost') return [draft.outcome,...[draft,...entries].map(one)].filter(Boolean).join(' / ');
@@ -170,7 +178,7 @@ const plotStructure = (() => {
         delete active.targetSource;
       }
       active.subtype = value;
-      pendingResult = null;
+      updateWantPreview();
     }
     function paintWantOptions(row) {
       wantOptions.replaceChildren();
@@ -180,11 +188,11 @@ const plotStructure = (() => {
         paint();
       }));
       const targets = wantTargets(row);
-      if (targets.length) wantOptions.append(option('대상', targets, active.target, value => {
+      if (targets.length) wantOptions.append(option('대상 후보 (선택)', targets, active.target, value => {
         active.target = value;
         if (value) active.targetSource = 'choice';
         else delete active.targetSource;
-        pendingResult = null;
+        updateWantPreview();
         paint();
       }));
     }
@@ -198,18 +206,20 @@ const plotStructure = (() => {
       input.addEventListener('input',()=>{
         if (isWant && key === 'subtype') {
           selectWantSubtype(input.value);
-          const target = diagram.querySelector('[aria-label="대상"]');
-          if (target && target.value !== (active.target || '')) target.value = active.target || '';
           if (wantOptions.isConnected) paintWantOptions(currentRow());
-          drawLinked();
+          sync();drawLinked();
           return;
         }
         active[key]=input.value;
-        if (isWant && key === 'target') {
-          active.targetSource = 'manual';
-          if (wantOptions.isConnected) paintWantOptions(currentRow());
-        }
-        if(key==='name'&&currentRow()?.name!==input.value)delete active.id;
+        if(key==='name'&&currentRow()?.name!==input.value) {
+          delete active.id;
+          if (isWant) {
+            selectWantSubtype('');
+            const subtype = branches.querySelector('[aria-label="세부 목표"]');
+            if (subtype) subtype.value = '';
+            if (wantOptions.isConnected) paintWantOptions(null);
+          }
+        } else if (isWant && key==='name') updateWantPreview();
         pendingResult=null;sync();drawLinked();
       });
       box.append(element('span',label),input);container.append(box);
@@ -222,8 +232,8 @@ const plotStructure = (() => {
       }
     }
     function sync(){
-      if(!manual&&!isStage&&!isWant)body.value=compose();
-      regenerate.hidden=!manual||isStage;
+      if(!manual&&!isStage&&(!isWant||wantSelectionChanged))body.value=compose();
+      regenerate.hidden=!manual||isStage||(isWant&&!compose());
       fitText();
     }
     function refresh(){
@@ -234,8 +244,10 @@ const plotStructure = (() => {
       } else {
         boxEdit(isNeed?'근본적 욕구':isWant?'구체적 목표':role==='reward'?'보상':'대가·실패','name',root);
         boxEdit(isValue?'구체값':'세부 '+(isWant?'목표':'욕구'),isValue?'detail':'subtype',branches);
-        boxEdit(isWant?'달성 기준':'방향',isWant?'criterion':'direction',branches);
-        boxEdit(role==='reward'?'수혜자':role==='cost'?'비용 부담자':'대상','target',branches);
+        if (!isWant) {
+          boxEdit('방향','direction',branches);
+          boxEdit(role==='reward'?'수혜자':role==='cost'?'비용 부담자':'대상','target',branches);
+        }
       }
       sync();
     }
@@ -243,7 +255,8 @@ const plotStructure = (() => {
     function clearSelection(all=false){
       const keep=all?[]:['fulfillment','outcome','additionalCosts'];
       for(const k of Object.keys(active))if(!keep.includes(k))delete active[k];
-      if (!isWant) { body.value='';manual=false; }
+      if (isWant) updateWantPreview();
+      else { body.value='';manual=false; }
       pendingResult=null;
     }
     function selectRow(row){
@@ -311,7 +324,7 @@ const plotStructure = (() => {
         for(const c of NEED_CREATOR_V2.cases.filter(c=>c.id===row.id))real.push(caseCard('실제 작품',c.title,c.summary,[c.sample.subtype,c.sample.direction,c.sample.target].filter(Boolean).join(' · '),()=>applySample(row,c.sample),c.url));
       }
       if(isWant){
-        for(const c of data.cards.filter(c=>c.want===row.id))fake.push(caseCard('가상 발상','',c.idea+' / '+c.conflict,row.name+' · '+c.tag,()=>{if(currentRow()?.id!==row.id)selectRow(row);body.value=c.idea;manual=true;pendingResult=null;sync();drawLinked();}));
+        for(const c of data.cards.filter(c=>c.want===row.id))fake.push(caseCard('가상 발상','',c.idea+' / '+c.conflict,row.name+' · '+c.tag,null));
       }
       if(!isNeed)for(const c of works(row.id,role).filter(c=>c.status==='기존' && !/작은 거인|서큐버스|마루하다카|카츠|오리지널/.test(c.title)))real.push(caseCard('실제 작품',c.title,c.summary,null,null));
       const list=[...(filter!=='실제 작품'?fake:[]),...(filter!=='가상 발상'?real:[])];

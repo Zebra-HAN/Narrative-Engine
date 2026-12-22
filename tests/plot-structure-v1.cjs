@@ -185,7 +185,7 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       assert.deepEqual(await byRole('cost'),priorCost);
       assert.deepEqual(await byRole('want'),beforeApply.blocks.find(b=>b.plotRole==='want'));
 
-      // A blank linked result is filled without a prompt; separate costs still survive.
+      // A blank linked result needs no replacement prompt of its own; separate costs still survive.
       await select('대가/실패');
       await completed.fill('');
       await button('블록에 적용').click();
@@ -193,7 +193,10 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       await completed.fill('불량아가 되고 싶다');
       await pickResult('실패');
       await button('블록에 적용').click();
-      assert.equal(await confirm.count(),0);
+      // Want itself now stored the selected '이기기'; its replacement still needs consent.
+      assert(await confirm.isVisible());
+      assert.deepEqual(await confirm.locator('.plot-replace-preview strong').allTextContents(), ['구체적 목표']);
+      await confirm.getByRole('button',{name:'변경',exact:true}).click();
       assert.equal((await byRole('cost')).body,'불량아가 되지 못했다');
       assert.equal((await byRole('cost')).plot.additionalCosts,priorCost.plot.additionalCosts);
 
