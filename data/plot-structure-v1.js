@@ -6341,6 +6341,72 @@ const PLOT_STRUCTURE_V1 = {
         "https://naruto-official.com/en/news/01_1611",
         "https://naruto-official.com/en/news/01_1904"
       ]
+    },
+    {
+      "id": "S17",
+      "title": "대탈주 (1963)",
+      "format": "장편 영화·전쟁/집단",
+      "fact": "바틀렛은 250명의 집단 탈출을 계획한다. 일부가 수용소를 빠져나오고 그중 일부만 자유에 도달한다.",
+      "need": "자유·선택권, 책임·의리 (해석)",
+      "want": "집단 탈출을 성사시키기",
+      "outcome": [
+        "부분 달성"
+      ],
+      "reward": "일부 인물의 자유",
+      "cost": "생명과 동료의 상실",
+      "note": "집단 범위의 부분 달성. 개인의 탈출 및 다른 목적의 달성 여부와 구별한다.",
+      "needIds": [
+        "C06",
+        "G03"
+      ],
+      "wantIds": [
+        "W05-03"
+      ],
+      "rewardIds": [
+        "V13"
+      ],
+      "costIds": [
+        "V01",
+        "V07"
+      ],
+      "sources": [
+        "https://catalog.afi.com/Film/23871-THE-GREATESCAPE",
+        "https://www.criterion.com/films/29149"
+      ]
+    },
+    {
+      "id": "S18",
+      "title": "아파트 열쇠를 빌려드립니다 (1960)",
+      "format": "장편 영화·사회/로맨스",
+      "fact": "백스터는 상사에게 집을 빌려주며 승진을 추구해 실제 직위를 얻지만 이후 요구를 거절하고 사직한다.",
+      "need": "지위·권력, 존중·존엄, 원칙·신념 (해석)",
+      "want": "직장에서 승진하기",
+      "outcome": [
+        "달성 후 내려놓음"
+      ],
+      "reward": "자존감과 양심, 관계 가능성 (해석)",
+      "cost": "지위 및 기존 직업 상실",
+      "note": "이미 획득한 승진을 자발적으로 내려놓음. 달성 직전 포기나 외부 강제 상실과 다르다.",
+      "needIds": [
+        "H02",
+        "C02",
+        "G07"
+      ],
+      "wantIds": [
+        "W09-06"
+      ],
+      "rewardIds": [
+        "V22",
+        "V29",
+        "V07"
+      ],
+      "costIds": [
+        "V11",
+        "V06"
+      ],
+      "sources": [
+        "https://catalog.afi.com/Film/53080-THE-APARTMENT"
+      ]
     }
   ]
 };

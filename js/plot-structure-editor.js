@@ -87,6 +87,9 @@ const plotStructure = (() => {
     const role = block.plotRole, isValue = role === 'reward' || role === 'cost';
     const isNeed = role === 'need', isWant = role === 'want', isStage = !role;
     const isMotive = isNeed || isWant;
+    const stageData = isStage ? (Number.isInteger(block.stageSlot)
+      ? STORY_STAGE_CHOICES_V1.stages[block.stageSlot]
+      : STORY_STAGE_CHOICES_V1.stages.find(s => s.stage === block.title)) : null;
     const draft = {...block.plot}, need = primary(board,'need'), want = primary(board,'want');
     const isEnding = isStage && (block.stageSlot === 6 || (block.stageSlot === undefined && block.title === '결말'));
     const originalEndingOutcome = isEnding ? endingOutcome(block,board) : '';
@@ -113,6 +116,7 @@ const plotStructure = (() => {
     if (isWant) popup.classList.add('plot-want');
     if (isValue) popup.classList.add('plot-value');
     if (isEnding) popup.classList.add('plot-ending');
+    if (stageData) popup.classList.add('plot-stage-menu');
     const diagram = element('div', undefined, 'plot-design');
     const root = element('div', undefined, 'plot-root');
     const branches = element('div', undefined, 'plot-branches');
@@ -152,6 +156,116 @@ const plotStructure = (() => {
     const endingCaseList = element('div');
     endingCases.append(element('summary','실제 작품 사례 (스포일러 포함)'),endingCaseList);
     let category, active = draft, entries = [], filter = '전체', manual = Boolean(body.value && body.value !== draft.generatedBody);
+    const stageRows = stageData?.groups.flatMap(g => g.rows) || [];
+    const stageRow = id => stageRows.find(r => r.id === id);
+    let stageSelected = [], stageFocused, stageGroup = stageData?.groups[0]?.name;
+    let stageChanged = false, stageAuto = !body.value || body.value === draft.stageGeneratedBody;
+    if (stageData && draft.stageChoices) {
+      try {
+        const parsed = JSON.parse(draft.stageChoices);
+        if (Array.isArray(parsed)) stageSelected = parsed.filter(e => e && typeof e.id === 'string' &&
+          Array.isArray(e.details) && e.details.every(d => typeof d === 'string'));
+      } catch {}
+      stageFocused = stageSelected.find(e => stageRow(e.id))?.id;
+      if (stageFocused) stageGroup = stageData.groups.find(g => g.rows.some(r => r.id === stageFocused)).name;
+    }
+    const stageSummary = element('div', undefined, 'plot-stage-selected');
+    const stageCases = element('details', undefined, 'plot-examples plot-stage-cases');
+    const stageCaseList = element('div');
+    stageCases.append(element('summary','단계별 실제 작품 사례 (스포일러 포함)'),stageCaseList);
+    const stageText = () => stageSelected.map(e => {
+      const row = stageRow(e.id);
+      return row ? (e.details.length ? row.name + ' · ' + e.details.join(' / ') : row.name) : e.details.join(' / ');
+    }).filter(Boolean).join('\n');
+    function stageChange() {
+      stageChanged = true;
+      if (stageAuto) body.value = stageText();
+      paint();
+    }
+    function drawStageMenu() {
+      if (!stageData) return;
+      sidebar.replaceChildren();
+      for (const g of stageData.groups) {
+        const control = button(g.name, () => {
+          stageGroup = g.name;
+          stageFocused = stageSelected.find(e => g.rows.some(r => r.id === e.id))?.id;
+          paint();
+        });
+        control.setAttribute('aria-pressed', String(g.name === stageGroup));
+        sidebar.append(control);
+      }
+      stageSummary.replaceChildren(element('h3','선택한 내용 (' + stageSelected.length + ')'));
+      if (!stageSelected.length) stageSummary.append(element('small','선택지는 자유롭게 조합하고 필요 없으면 비워두세요.'));
+      const selectedList = element('div', undefined,'plot-stage-selected-list');
+      for (const e of stageSelected) {
+        const label = stageRow(e.id)?.name || e.id;
+        const chip = button(label + ' ×', () => {
+          stageSelected = stageSelected.filter(x => x !== e);
+          if (stageFocused === e.id) stageFocused = undefined;
+          stageChange();
+        });
+        chip.setAttribute('aria-label', label + ' 선택 제거');
+        selectedList.append(chip);
+      }
+      stageSummary.append(selectedList);
+      if (stageSelected.length && !stageAuto) {
+        const addText = button('선택 내용 추가', () => {
+          const existing = new Set(body.value.split('\n'));
+          const add = stageText().split('\n').filter(x=>x && !existing.has(x));
+          if (!add.length) return;
+          body.value = [body.value, ...add].filter(Boolean).join('\n');
+          stageChanged = true;
+          paint();
+        });
+        stageSummary.append(element('small','직접 작성한 문장은 유지됩니다. 선택 내용을 추가하려면 아래 버튼을 누르세요.'),addText);
+      }
+      const group = stageData.groups.find(g => g.name === stageGroup) || stageData.groups[0];
+      choices.replaceChildren(element('h3',group.name));
+      const buttons = element('div',undefined,'plot-stage-representatives');
+      for (const row of group.rows) {
+        const item = button(row.name, () => {
+          stageFocused = row.id;
+          if (!stageSelected.some(e=>e.id===row.id)) {
+            stageSelected.push({id:row.id,details:[]}); stageChange();
+          } else paint();
+        });
+        item.dataset.stageChoice = row.id;
+        item.classList.toggle('plot-stage-focused', stageFocused === row.id);
+        item.setAttribute('aria-pressed',String(stageSelected.some(e=>e.id===row.id)));
+        buttons.append(item);
+      }
+      choices.append(buttons);
+      detail.replaceChildren();
+      const selected = stageSelected.find(e=>e.id===stageFocused);
+      const activeRow = stageRow(stageFocused);
+      if (selected && activeRow) {
+        const box = element('section', undefined,'plot-option plot-stage-details');
+        box.append(element('h3',activeRow.name+' · 세부 선택 (복수 선택 가능)'));
+        const detailButtons = element('div',undefined,'plot-buttons');
+        for (const d of activeRow.details) {
+          const control = button(d, () => {
+            selected.details = selected.details.includes(d) ? selected.details.filter(x=>x!==d) : [...selected.details,d];
+            stageChange();
+          });
+          control.setAttribute('aria-pressed',String(selected.details.includes(d)));
+          detailButtons.append(control);
+        }
+        box.append(detailButtons); detail.append(box);
+      }
+      stageCaseList.replaceChildren();
+      const i = STORY_STAGE_CHOICES_V1.stages.indexOf(stageData);
+      const candidates = STORY_STAGE_CHOICES_V1.cases.filter(c => c.stageMatches[i].length &&
+        (!stageFocused || c.stageMatches[i].includes(stageFocused)));
+      if (!candidates.length) stageCaseList.append(element('small','현재 항목에 연결된 확인 사례는 아직 없습니다.'));
+      for (const c of candidates) {
+        const summary = c.steps[i].replace(/P\d{2}-\d{2}\s*/g,'');
+        const card = caseCard('실제 작품 · 단계 해석',c.title,summary,c.note || c.format,null,null);
+        for (const [index,url] of c.sources.entries()) {
+          const a=element('a','출처 '+(index+1));a.href=url;a.target='_blank';a.rel='noopener noreferrer';card.append(a);
+        }
+        stageCaseList.append(card);
+      }
+    }
     let motiveSelectionChanged = isMotive && !body.value && Boolean(draft.subtype || draft.name);
     let valueSelectionChanged = isValue && !body.value && Boolean(draft.subtype || draft.name);
     let endingSelectionChanged = false;
@@ -394,7 +508,10 @@ const plotStructure = (() => {
       }
       sync();
     }
-    body.addEventListener('input',()=>{manual=true;pendingResult=null;sync();drawLinked();});
+    body.addEventListener('input',()=>{
+      manual=true;pendingResult=null;sync();drawLinked();
+      if (stageData && stageAuto) { stageAuto=false; drawStageMenu(); }
+    });
     function clearSelection(all=false){
       const keep=all?[]:['fulfillment','outcome','additionalCosts','additionalRewards'];
       for(const k of Object.keys(active))if(!keep.includes(k))delete active[k];
@@ -518,6 +635,7 @@ const plotStructure = (() => {
     function paint(){
       paintCategories();
       if(isStage){
+        if (stageData) drawStageMenu();
         if (isEnding) {
           controls.replaceChildren();
           if (want?.body) controls.append(element('p','현재 Want · '+want.body));
@@ -572,7 +690,14 @@ const plotStructure = (() => {
     if(isStage){
       diagram.append(root,previewBox);
       const prompt=['주인공의 일상과 현재 상황','이야기를 움직이게 하는 사건','목표를 향한 행동과 갈등','판세나 인식이 바뀌는 사건','가장 어려운 상황과 선택','결정적인 행동과 충돌','사건의 결과와 변화'][block.stageSlot]||'이 블록의 내용을 작성하세요.';
-      right.append(element('p',prompt));if(isEnding)right.append(controls,endingCases);content.classList.add('plot-stage-content');content.append(right);
+      right.append(element('p',stageData?.purpose || prompt));
+      if (stageData) {
+        right.append(stageSummary,choices,detail,stageCases);
+        content.classList.add('plot-stage-catalog');content.append(sidebar,right);
+      } else {
+        content.classList.add('plot-stage-content');content.append(right);
+      }
+      if(isEnding)right.append(controls,endingCases);
     } else {
       if (isMotive) {
         const summary = element('div', undefined, 'plot-selection-summary');
@@ -587,6 +712,10 @@ const plotStructure = (() => {
     if(isNeed||isWant){
       const reset=button('초기화',()=>{active=draft;clearSelection(true);entries=[];filter='전체';category=categories[0];query.value='';paint();});
       reset.classList.add('plot-reset');footer.append(reset);
+    } else if(stageData){
+      footer.append(button('선택 초기화',()=>{
+        stageSelected=[];stageFocused=undefined;stageChange();
+      }));
     } else if(isValue){
       const reset=button('초기화',()=>{
         active=draft;clearSelection();entries=[];delete draft[extraKey];
@@ -599,17 +728,28 @@ const plotStructure = (() => {
         const extra=entries.filter(e=>Object.values(e).some(Boolean));
         if(extra.length)draft[extraKey]=JSON.stringify(extra);else delete draft[extraKey];
       }
+      if (stageData) {
+        if (stageChanged) {
+          if (stageSelected.length) draft.stageChoices=JSON.stringify(stageSelected);
+          else delete draft.stageChoices;
+          if (stageAuto && body.value) draft.stageGeneratedBody=body.value;
+          else delete draft.stageGeneratedBody;
+        } else if (draft.stageGeneratedBody !== undefined && body.value !== block.body && body.value !== draft.stageGeneratedBody) {
+          delete draft.stageGeneratedBody;
+        }
+      }
       if(isEnding && (endingSelectionChanged || originalEndingOutcome)) draft.outcome=outcomeValue;
       if ((isMotive || isValue) && body.value === block.body) {
         if (block.plot?.generatedBody !== undefined) draft.generatedBody = block.plot.generatedBody;
       } else if(!isStage){if(manual)delete draft.generatedBody;else draft.generatedBody=body.value;}
       popup.close();
-      apply(isStage&&!isEnding?block.plot:isEnding&&!Object.keys(draft).length?block.plot:draft,body.value,null,undefined,linkedResult,rename ? name.value.trim() : undefined);
+      const nextPlot = isStage ? (stageData || isEnding ? (Object.keys(draft).length ? draft : block.plot ? {} : undefined) : block.plot) : draft;
+      apply(nextPlot,body.value,null,undefined,linkedResult,rename ? name.value.trim() : undefined);
     }
     function confirmApply(linkedResult) {
       const replacements = [];
-      if ((isMotive || isValue) && (block.body || '').trim() && block.body !== body.value) {
-        replacements.push([isNeed?'근본적 욕구':isWant?'구체적 목표':valueName, block.body, body.value]);
+      if ((isMotive || isValue || (stageData && stageChanged)) && (block.body || '').trim() && block.body !== body.value) {
+        replacements.push([stageData?block.title:isNeed?'근본적 욕구':isWant?'구체적 목표':valueName, block.body, body.value]);
       }
       const existing = linkedBlock?.body?.trim();
       if (linkedResult && existing && existing !== linkedResult.body.trim()) {
@@ -648,12 +788,12 @@ const plotStructure = (() => {
     });
     footer.append(button('취소',()=>popup.close()), applyButton);
     paint();popup.append(header,diagram,content,footer);
-    const editState = () => JSON.stringify([draft, entries, body.value, name.value,outcomeValue]);
+    const editState = () => JSON.stringify([draft, entries, body.value, name.value,outcomeValue,stageSelected]);
     const initialState = editState();
     attachDialogSwipe(popup, () => {
       if (editState() === initialState) popup.close();
       // A swipe saves this block only. Linked replacements require their own confirmation.
-      else if (isMotive || isValue) confirmApply(null);
+      else if (isMotive || isValue || (stageData && stageChanged)) confirmApply(null);
       else commit(null);
     });
     popup.addEventListener('close',()=>{

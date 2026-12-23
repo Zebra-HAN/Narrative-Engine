@@ -725,3 +725,23 @@ dialog.plot-replace-confirm {
 .plot-story-case-line strong { color: var(--plot-accent); }
 .plot-case a + a { margin-left: 8px; }
 .plot-ending-cases > summary { cursor: pointer; font-weight: 650; color: #d5c7aa; }
+
+/* Seven-stage reference menu. Existing manually composed stage text is never replaced merely by browsing. */
+.plot-compact.plot-stage-menu .plot-body { min-height: 62px; height: clamp(64px, 13dvh, 115px); max-height: 27dvh; }
+.plot-compact .plot-stage-catalog { grid-template-columns: clamp(86px,24%,170px) minmax(0,1fr); }
+.plot-stage-menu .plot-stage-selected { margin: 6px 0 8px; padding: 7px; border-radius: 6px; background: #162338; border: 1px solid var(--work-border); }
+.plot-stage-menu .plot-stage-selected-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.plot-stage-menu .plot-stage-selected-list button { font-size: 11px; min-height: 26px; }
+.plot-stage-menu .plot-stage-representatives { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+.plot-stage-menu .plot-stage-representatives button { text-align: left; min-width: 0; min-height: 38px; overflow-wrap: anywhere; }
+.plot-stage-menu .plot-stage-representatives .plot-stage-focused { outline: 1px solid var(--plot-accent); outline-offset: -2px; }
+.plot-stage-menu .plot-stage-details { margin-top: 7px; }
+.plot-stage-menu .plot-stage-cases summary { cursor: pointer; font-size: 12px; color: #c9c3ae; }
+@media (max-width: 400px) {
+  .plot-compact .plot-stage-catalog { grid-template-columns: minmax(74px,25%) minmax(0,1fr); }
+  .plot-stage-menu .plot-stage-representatives button { font-size: 11px; padding: 4px 5px; }
+  .plot-stage-menu .plot-body { font-size: 16px; }
+}
+@media (max-height: 500px) {
+  .plot-compact.plot-stage-menu .plot-body { min-height: 36px; height: 42px; }
+}

@@ -15,7 +15,7 @@ const validation=await page.evaluate(()=>{
  const buckets={needIds:new Set(n.map(x=>x.id)),wantIds:new Set(want.map(x=>x.id)),rewardIds:new Set(values.map(x=>x.id)),costIds:new Set(values.map(x=>x.id))};
  return {count:storyCases.length,allMapped:storyCases.every(c=>Object.entries(buckets).every(([k,ids])=>c[k].every(id=>ids.has(id)))&&c.sources.length&&c.sources.every(u=>u.startsWith('https://'))),noIce:n.every(r=>Object.values(r.options).every(o=>!o.targets.includes('아이스크림')))&&want.every(r=>Object.values(r.goals).every(t=>!t.includes('아이스크림')))};
 });
-assert.deepEqual(validation,{count:16,allMapped:true,noIce:true});
+assert.deepEqual(validation,{count:18,allMapped:true,noIce:true});
 const open=title=>btn(title+' 내용 편집').click();
 const reference=async label=>{
  const c=editor.locator('.plot-case').filter({hasText:label}).filter({hasText:'실제 작품 · 분석'}).first();
@@ -30,8 +30,8 @@ await open('구체적 목표 · Want');await btn('일상·경험',editor).click(
 await editor.locator('.plot-case-disclosure summary').click();await reference('파이퍼');await btn('취소',editor).click();
 await open('보상');await btn('생명·신체',editor).click();await pick('대표 항목','기본 욕구 충족·체력');await pick('세부 보상','허기 해소');await reference('파이퍼');await btn('취소',editor).click();
 await open('대가·손실');await btn('물질·생활',editor).click();await pick('대표 항목','소유물');await pick('세부 대가·손실','물건을 내놓음');await reference('크리스마스 선물');await btn('취소',editor).click();
-await open('결말');await editor.locator('.plot-ending-cases summary').click();assert.equal(await editor.locator('.plot-ending-cases .plot-case').count(),16);await btn('목표 없음·미명시',editor).click();assert.equal(await editor.locator('.plot-ending-cases .plot-case').count(),1);await reference('1950-10-02');await btn('취소',editor).click();
-console.log('PASS 16 linked non-interactive cases, source links, filter and food menu:',width);await page.close();
+await open('결말');await editor.locator('.plot-ending-cases summary').click();assert.equal(await editor.locator('.plot-ending-cases .plot-case').count(),18);await btn('목표 없음·미명시',editor).click();assert.equal(await editor.locator('.plot-ending-cases .plot-case').count(),1);await reference('1950-10-02');await btn('취소',editor).click();
+console.log('PASS 18 linked non-interactive cases, source links, filter and food menu:',width);await page.close();
 }
 }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
