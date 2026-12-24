@@ -131,6 +131,39 @@ const plotMotiveIcons = (() => {
     need: ['sprout', 'users', 'mountain', 'heart', 'layers'],
     want: ['wallet', 'compass', 'messages-square', 'trophy', 'scale']
   };
+  const supportingGroups = {
+    '출발 상태': 'house', '인물과 관계 소개': 'users', '변화의 씨앗': 'sprout',
+    '발동 사건': 'flag', '첫 반응': 'radio', '행동 시작': 'play',
+    '행동과 시도': 'wrench', '방해와 긴장': 'shield-alert', '진척과 축적': 'layers',
+    '상황의 전환': 'refresh-cw', '정보·인식의 전환': 'lightbulb', '이후 방향': 'compass',
+    '막다른 상황': 'shield-alert', '대응 가능성': 'life-buoy', '마지막 선택의 압박': 'timer',
+    '결정적 행동': 'flag', '결정적 결과': 'trophy',
+    '사건과 변화': 'move-right', '마지막 장면의 기능': 'images',
+    '생명·신체': 'heart-pulse', '물질·생활': 'wallet', '관계·소속': 'users',
+    '지위·사회': 'crown', '자유·안전': 'shield-check', '능력·경험': 'book-open',
+    '내면·가치': 'heart', '사회·윤리': 'scale'
+  };
+  const valueIcons = {
+    V01: 'heart-pulse', V02: 'hospital', V03: 'utensils', V04: 'wallet', V05: 'package-open',
+    V06: 'house', V07: 'heart', V08: 'shield-check', V09: 'users', V10: 'award',
+    V11: 'crown', V12: 'trophy', V13: 'bird', V14: 'shield-check', V15: 'key-round',
+    V16: 'lock', V17: 'book-open', V18: 'wrench', V19: 'timer', V20: 'door-open',
+    V21: 'compass', V22: 'badge-check', V23: 'fingerprint', V24: 'flame', V25: 'cloud-sun',
+    V26: 'smile', V27: 'sprout', V28: 'scale', V29: 'flag', V31: 'megaphone',
+    V32: 'handshake', V33: 'list-checks'
+  };
+  const stageSignals = [
+    [/평온|편안|휴식/, 'cloud-sun'], [/불편|마찰|갈등/, 'git-fork'],
+    [/제약|막힘|금지/, 'lock'], [/낯선|모험|탐색/, 'compass'],
+    [/행동 중|직접 실행|시작/, 'play'], [/직후|여파|회수/, 'undo-2'],
+    [/위기|위협|위험/, 'shield-alert'],
+    [/복선|약속|장치|기회/, 'key-round'], [/위험|위협|압박|불안|사고/, 'shield-alert'],
+    [/관계|만남|협력|교류|도움/, 'handshake'], [/가치|원칙|신념/, 'scale'],
+    [/진실|정보|발견|단서|사실|궁금/, 'lightbulb'], [/되돌|반복|재도전|다시|돌아/, 'refresh-cw'],
+    [/일상|생활|평소/, 'house'], [/성공|해결|결실/, 'circle-check-big'],
+    [/목표|선택|결정/, 'flag'], [/실패|상실|좌절/, 'shield-alert'],
+    [/감정|진심|수용|여운/, 'heart'], [/미래|변화|전환/, 'move-right']
+  ];
   const namespace = 'http://www.w3.org/2000/svg';
 
   function icon(name) {
@@ -146,5 +179,11 @@ const plotMotiveIcons = (() => {
     return svg;
   }
 
-  return { icon, choice: id => icon(byId[id]), group: (role, index) => icon(groups[role][index]) };
+  return {
+    icon,
+    choice: id => icon(byId[id] ?? valueIcons[id]),
+    group: (role, index) => icon(groups[role][index]),
+    supportingGroup: label => icon(supportingGroups[label]),
+    stageChoice: (name, group) => icon(stageSignals.find(([pattern]) => pattern.test(name))?.[1] ?? supportingGroups[group])
+  };
 })();

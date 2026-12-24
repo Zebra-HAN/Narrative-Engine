@@ -44,9 +44,16 @@ for(const c of data.cases){assert.equal(c.steps.length,7);assert(c.sources.every
   const confirm=page.getByRole('dialog',{name:'기존 문장을 변경하시겠습니까?'});
   for(const [i,s] of data.stages.entries()){
     await open(s.stage);assert(await editor.locator('.plot-stage-catalog').isVisible());
+    assert.equal(await editor.locator('.plot-result').evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(255, 255, 255)');
+    assert.equal(await editor.locator('.plot-categories button:not(:has(svg))').count(),0);
+    assert.equal(await editor.getByLabel('메뉴 검색').count(),0);
+    assert.equal(await editor.locator('.plot-stage-cases').evaluate(node=>node.open),false);
     for(const g of s.groups){
       await btn(g.name,editor.locator('.plot-categories')).click();
-      assert.deepEqual(await editor.locator('.plot-stage-representatives button').allTextContents(),g.rows.map(r=>r.name));
+      const entries=editor.locator('.plot-stage-representatives button');
+      assert.deepEqual(await entries.allTextContents(),g.rows.map(r=>r.name));
+      assert(await entries.evaluateAll(nodes=>nodes.every(node=>node.querySelector('svg') &&
+        node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1)));
     }
     const g=s.groups[0],r=g.rows[0];
     await btn(g.name,editor.locator('.plot-categories')).click();await btn(r.name,editor.locator('.plot-stage-representatives')).click();
@@ -69,7 +76,14 @@ for(const c of data.cases){assert.equal(c.steps.length,7);assert(c.sources.every
     const b=(await state()).blocks.find(b=>b.stageSlot===i);
     const choices=JSON.parse(b.plot.stageChoices);assert(choices.some(x=>x.id===r.id&&x.details.includes(r.details[0])));
     await open(s.stage);assert.equal(await body.inputValue(),b.body);assert(await btn(r.name+' 선택 제거',editor).isVisible());
-    if(i===6){assert.equal(await btn('부분 달성',editor).getAttribute('aria-pressed'),'true');}
+    if(i===6){
+      assert.equal(await btn('부분 달성',editor).getAttribute('aria-pressed'),'true');
+      assert.equal(await btn('미선택',editor).count(),0);
+      await btn('목표 결과 (선택) 선택 해제',editor).click();
+      assert.equal(await btn('부분 달성',editor).getAttribute('aria-pressed'),'false');
+      assert.equal(await body.inputValue(),b.body);
+      assert(await btn(r.name+' 선택 제거',editor).isVisible());
+    }
     await editor.locator('.plot-stage-cases summary').click();
     const card=editor.locator('.plot-stage-cases .plot-case').first();
     if(await card.count()){const before=await body.inputValue();await card.locator('.plot-case-head').click();assert.equal(await body.inputValue(),before);assert(await card.locator('a').count());}

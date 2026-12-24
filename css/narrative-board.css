@@ -477,15 +477,15 @@ dialog.plot-replace-confirm {
   border: 0;
 }
 
-/* Need and Want share the same visual hierarchy and keep independent scrolling. */
-.plot-workroom.plot-motive {
+/* Board editors share the same visual hierarchy and keep independent scrolling. */
+.plot-workroom.plot-board-theme {
   --work-bg: #0d1b2c;
   --work-panel: #172a40;
   --work-border: #486079;
   --work-text: #edf2f8;
   background: var(--work-bg);
 }
-.plot-motive svg {
+.plot-board-theme svg {
   width: 18px;
   height: 18px;
   flex: 0 0 auto;
@@ -495,15 +495,15 @@ dialog.plot-replace-confirm {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.plot-motive > header,
-.plot-motive > footer {
+.plot-board-theme > header,
+.plot-board-theme > footer {
   background: #102036;
   padding: 7px clamp(8px, 2vw, 18px);
 }
-.plot-motive > header { border-bottom-color: var(--plot-accent); }
-.plot-motive > header h2 { font-size: clamp(16px, 3.9vw, 22px); }
-.plot-motive > header button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 7px; }
-.plot-compact.plot-motive .plot-design {
+.plot-board-theme > header { border-bottom-color: var(--plot-accent); }
+.plot-board-theme > header h2 { font-size: clamp(16px, 3.9vw, 22px); }
+.plot-board-theme > header button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 7px; }
+.plot-compact.plot-board-theme .plot-design {
   display: grid;
   gap: 8px;
   padding: 8px clamp(5px, 2vw, 14px);
@@ -519,7 +519,7 @@ dialog.plot-replace-confirm {
 }
 .plot-want .plot-selection-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .plot-selection-summary :is(.plot-root, .plot-branches) { display: contents; }
-.plot-motive .plot-selection-summary .plot-node {
+.plot-board-theme .plot-selection-summary .plot-node {
   width: auto;
   min-width: 0;
   align-self: stretch;
@@ -529,9 +529,9 @@ dialog.plot-replace-confirm {
   gap: 0;
   background: transparent;
 }
-.plot-motive .plot-selection-summary .plot-branches > .plot-node { border-left: 1px solid #657284; }
-.plot-motive .plot-node span { color: #c6cfdb; font-size: 10px; }
-.plot-motive :is(.plot-node textarea, .plot-body) {
+.plot-board-theme .plot-selection-summary .plot-branches > .plot-node { border-left: 1px solid #657284; }
+.plot-board-theme .plot-node span { color: #c6cfdb; font-size: 10px; }
+.plot-board-theme :is(.plot-node textarea, .plot-body) {
   max-height: none;
   height: auto;
   resize: none;
@@ -542,7 +542,7 @@ dialog.plot-replace-confirm {
   overflow-wrap: anywhere;
   overflow: hidden;
 }
-.plot-motive .plot-node textarea {
+.plot-board-theme .plot-node textarea {
   text-align: center;
   font-size: 16px;
   line-height: 1.15;
@@ -550,8 +550,8 @@ dialog.plot-replace-confirm {
   min-height: 23px;
   overflow-wrap: anywhere;
 }
-.plot-motive .plot-node textarea::placeholder { color: #a9b5c3; font-size: 10px; }
-.plot-compact.plot-motive .plot-result {
+.plot-board-theme .plot-node textarea::placeholder { color: #a9b5c3; font-size: 10px; }
+.plot-compact.plot-board-theme .plot-result {
   position: relative;
   min-width: 0;
   padding: 6px 48px 7px 10px;
@@ -560,10 +560,10 @@ dialog.plot-replace-confirm {
   border: 1px solid #dce4ee;
   border-radius: 8px;
 }
-.plot-motive .plot-result-head { justify-content: flex-start; flex-wrap: wrap; gap: 3px 8px; }
-.plot-motive .plot-result-head span { order: 0; margin: 0; color: #526175; font-weight: 650; text-align: left; }
-.plot-motive .plot-result-head button { background: #eef2f8; color: #193958; border-color: #afbed1; }
-.plot-motive .plot-result .plot-body {
+.plot-board-theme .plot-result-head { justify-content: flex-start; flex-wrap: wrap; gap: 3px 8px; }
+.plot-board-theme .plot-result-head span { order: 0; margin: 0; color: #526175; font-weight: 650; text-align: left; }
+.plot-board-theme .plot-result-head button { background: #eef2f8; color: #193958; border-color: #afbed1; }
+.plot-board-theme .plot-result .plot-body {
   min-height: 24px;
   color: #112744;
   font-size: 16px;
@@ -571,8 +571,8 @@ dialog.plot-replace-confirm {
   line-height: 1.35;
   text-align: left;
 }
-.plot-motive .plot-body::placeholder { color: #536479; font-weight: 500; font-size: 13px; }
-.plot-motive .plot-result .plot-edit-result {
+.plot-board-theme .plot-body::placeholder { color: #536479; font-weight: 500; font-size: 13px; }
+.plot-board-theme .plot-result .plot-edit-result {
   position: absolute;
   inset: 0 5px 0 auto;
   display: grid;
@@ -585,8 +585,8 @@ dialog.plot-replace-confirm {
   color: #153150;
   border-color: transparent;
 }
-.plot-motive .plot-workroom-content { grid-template-columns: clamp(72px, 25%, 175px) minmax(0, 1fr); }
-.plot-motive .plot-categories {
+.plot-board-theme .plot-workroom-content { grid-template-columns: clamp(72px, 25%, 175px) minmax(0, 1fr); }
+.plot-board-theme .plot-categories {
   padding: 6px 4px;
   gap: 0;
   overflow-x: hidden;
@@ -596,7 +596,7 @@ dialog.plot-replace-confirm {
 .plot-category-group { padding: 7px 0; border-bottom: 1px solid #40536b; }
 .plot-category-group:first-child { padding-top: 0; }
 .plot-category-group:last-child { border-bottom: 0; }
-.plot-motive .plot-category-heading {
+.plot-board-theme .plot-category-heading {
   display: flex;
   align-items: flex-start;
   gap: 4px;
@@ -608,8 +608,8 @@ dialog.plot-replace-confirm {
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.plot-motive .plot-category-heading svg { width: 13px; height: 13px; }
-.plot-motive .plot-categories button {
+.plot-board-theme .plot-category-heading svg { width: 13px; height: 13px; }
+.plot-board-theme .plot-categories button {
   width: 100%;
   min-height: 31px;
   padding: 4px 3px 4px 5px;
@@ -619,22 +619,22 @@ dialog.plot-replace-confirm {
   font-size: clamp(10px, 2.7vw, 13px);
   overflow-wrap: anywhere;
 }
-.plot-motive .plot-categories button[aria-pressed="true"] {
+.plot-board-theme .plot-categories button[aria-pressed="true"] {
   background: #273e56;
   border-left-color: var(--plot-accent);
   color: var(--plot-accent);
 }
-.plot-motive .plot-options-pane {
+.plot-board-theme .plot-options-pane {
   overflow-x: hidden;
   padding: 8px clamp(5px, 2vw, 14px);
 }
-.plot-motive .plot-choices > h3 {
+.plot-board-theme .plot-choices > h3 {
   margin-bottom: 6px;
   color: var(--plot-accent);
   font-size: clamp(14px, 3.2vw, 18px);
 }
-.plot-motive .plot-representative-cards { gap: 5px; }
-.plot-motive .plot-representative-cards button {
+.plot-board-theme .plot-representative-cards { gap: 5px; }
+.plot-board-theme .plot-representative-cards button {
   display: flex;
   flex: 1 1 calc(25% - 5px);
   flex-direction: column;
@@ -652,38 +652,38 @@ dialog.plot-replace-confirm {
   overflow-wrap: anywhere;
   word-break: keep-all;
 }
-.plot-motive .plot-representative-cards svg {
+.plot-board-theme .plot-representative-cards svg {
   width: clamp(21px, 5vw, 32px);
   height: clamp(21px, 5vw, 32px);
   color: var(--plot-accent);
 }
-.plot-motive .plot-representative-cards button[aria-pressed="true"],
-.plot-motive .plot-option button[aria-pressed="true"] { background: var(--plot-accent); color: #15243b; }
-.plot-motive .plot-representative-cards button[aria-pressed="true"] svg { color: #15243b; }
-.plot-motive .plot-option { margin-top: 7px; padding-block: 5px 2px; border-top-color: #405670; }
+.plot-board-theme .plot-representative-cards button[aria-pressed="true"],
+.plot-board-theme .plot-option button[aria-pressed="true"] { background: var(--plot-accent); color: #15243b; }
+.plot-board-theme .plot-representative-cards button[aria-pressed="true"] svg { color: #15243b; }
+.plot-board-theme .plot-option { margin-top: 7px; padding-block: 5px 2px; border-top-color: #405670; }
 .plot-option-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.plot-motive .plot-option-head h3 { margin: 0; color: var(--plot-accent); }
-.plot-motive .plot-option-head button {
+.plot-board-theme .plot-option-head h3 { margin: 0; color: var(--plot-accent); }
+.plot-board-theme .plot-option-head button {
   display: grid;
   place-items: center;
   width: 30px;
   min-height: 30px;
   padding: 0;
 }
-.plot-motive .plot-option-head button:disabled { opacity: .55; cursor: default; }
-.plot-motive .plot-option .plot-buttons button {
+.plot-board-theme .plot-option-head button:disabled { opacity: .55; cursor: default; }
+.plot-board-theme .plot-option .plot-buttons button {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 31px;
   overflow-wrap: anywhere;
 }
-.plot-motive .plot-case-disclosure {
+.plot-board-theme .plot-case-disclosure {
   margin-top: 10px;
   border: 1px solid #647c98;
   border-radius: 8px;
   background: #12253a;
 }
-.plot-motive .plot-case-disclosure summary {
+.plot-board-theme .plot-case-disclosure summary {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -694,54 +694,85 @@ dialog.plot-replace-confirm {
   cursor: pointer;
   list-style: none;
 }
-.plot-motive .plot-case-disclosure summary::-webkit-details-marker { display: none; }
-.plot-motive .plot-case-disclosure summary svg:last-child { margin-left: auto; color: var(--work-text); }
-.plot-motive .plot-case-disclosure[open] summary svg:last-child { transform: rotate(180deg); }
-.plot-motive .plot-case-disclosure .plot-examples { margin: 0; padding: 5px; }
-.plot-motive > footer > button { min-height: 40px; padding-inline: clamp(9px, 3vw, 25px); border-radius: 7px; }
-.plot-motive > footer > button:last-child { min-width: min(29vw, 154px); font-size: 14px; font-weight: 750; }
-.plot-motive summary:focus-visible { outline: 2px solid var(--plot-accent); outline-offset: -2px; }
+.plot-board-theme .plot-case-disclosure summary::-webkit-details-marker { display: none; }
+.plot-board-theme .plot-case-disclosure summary svg:last-child { margin-left: auto; color: var(--work-text); }
+.plot-board-theme .plot-case-disclosure[open] summary svg:last-child { transform: rotate(180deg); }
+.plot-board-theme .plot-case-disclosure .plot-examples { margin: 0; padding: 5px; }
+.plot-board-theme > footer > button { min-height: 40px; padding-inline: clamp(9px, 3vw, 25px); border-radius: 7px; }
+.plot-board-theme > footer > button:last-child { min-width: min(29vw, 154px); font-size: 14px; font-weight: 750; }
+.plot-board-theme summary:focus-visible { outline: 2px solid var(--plot-accent); outline-offset: -2px; }
 @media (max-width: 360px) {
-  .plot-motive .plot-representative-cards button { flex-basis: calc(33.333% - 5px); }
+  .plot-board-theme .plot-representative-cards button { flex-basis: calc(33.333% - 5px); }
 }
 
-/* Results use small direct-choice menus; the optional ending outcome is separate. */
-.plot-value .plot-design { display: grid; gap: 5px; }
-.plot-value .plot-root .plot-node { width: min(100%, 480px); }
-.plot-value .plot-branches { grid-template-columns: repeat(3,minmax(0,1fr)); }
-.plot-value .plot-cost-list { padding-bottom: 4px; border-bottom: 1px solid var(--work-border); }
-.plot-value .plot-choices { margin-top: 5px; }
-.plot-ending .plot-body { height: min(25dvh,160px) !important; min-height: 48px; }
-@media(max-width:600px) {
-  .plot-value .plot-branches { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .plot-value .plot-branches .plot-node:first-child { grid-column: 1/-1; }
+/* Result records retain their dedicated fields and optional legacy direction. */
+.plot-value .plot-selection-summary {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
 }
-@media(max-height:500px) {
-  .plot-ending .plot-body { height: 60px !important; }
+.plot-value .plot-cost-list:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--work-border);
+  margin-bottom: 8px;
 }
+.plot-value .plot-cost-list .plot-buttons { flex: 1 1 110px; margin: 0; }
+.plot-value .plot-cost-list button { overflow-wrap: anywhere; }
+.plot-board-theme:is(.plot-value, .plot-stage-menu) .plot-categories button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.plot-board-theme:is(.plot-value, .plot-stage-menu) .plot-categories button svg {
+  width: 13px;
+  height: 13px;
+  color: var(--plot-accent);
+}
+.plot-board-theme:is(.plot-value, .plot-stage-menu) .plot-categories button span { min-width: 0; }
 
-/* Reference cases are non-interactive; they never modify a selected motive. */
+/* Stage reference cases remain read-only and selection remains independent of manual text. */
 .plot-story-case-line { overflow-wrap: anywhere; }
 .plot-story-case-line strong { color: var(--plot-accent); }
 .plot-case a + a { margin-left: 8px; }
-.plot-ending-cases > summary { cursor: pointer; font-weight: 650; color: #d5c7aa; }
-
-/* Seven-stage reference menu. Existing manually composed stage text is never replaced merely by browsing. */
-.plot-compact.plot-stage-menu .plot-body { min-height: 62px; height: clamp(64px, 13dvh, 115px); max-height: 27dvh; }
-.plot-compact .plot-stage-catalog { grid-template-columns: clamp(86px,24%,170px) minmax(0,1fr); }
-.plot-stage-menu .plot-stage-selected { margin: 6px 0 8px; padding: 7px; border-radius: 6px; background: #162338; border: 1px solid var(--work-border); }
-.plot-stage-menu .plot-stage-selected-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
-.plot-stage-menu .plot-stage-selected-list button { font-size: 11px; min-height: 26px; }
-.plot-stage-menu .plot-stage-representatives { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
-.plot-stage-menu .plot-stage-representatives button { text-align: left; min-width: 0; min-height: 38px; overflow-wrap: anywhere; }
-.plot-stage-menu .plot-stage-representatives .plot-stage-focused { outline: 1px solid var(--plot-accent); outline-offset: -2px; }
-.plot-stage-menu .plot-stage-details { margin-top: 7px; }
-.plot-stage-menu .plot-stage-cases summary { cursor: pointer; font-size: 12px; color: #c9c3ae; }
-@media (max-width: 400px) {
-  .plot-compact .plot-stage-catalog { grid-template-columns: minmax(74px,25%) minmax(0,1fr); }
-  .plot-stage-menu .plot-stage-representatives button { font-size: 11px; padding: 4px 5px; }
-  .plot-stage-menu .plot-body { font-size: 16px; }
+.plot-board-theme.plot-stage-menu .plot-result .plot-body {
+  min-height: 36px;
+  max-height: min(23dvh, 130px);
+  overflow-y: auto;
 }
+.plot-stage-menu .plot-stage-selected {
+  margin: 6px 0 8px;
+  padding: 5px 0 7px;
+  border-block: 1px solid var(--work-border);
+}
+.plot-stage-menu .plot-stage-selected h3 { color: var(--plot-accent); }
+.plot-stage-menu .plot-stage-selected-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.plot-stage-menu .plot-stage-selected-list button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  min-width: 0;
+  min-height: 29px;
+  overflow-wrap: anywhere;
+  border-color: var(--plot-accent);
+  color: var(--plot-accent);
+}
+.plot-stage-menu .plot-stage-selected-list button svg { width: 13px; height: 13px; }
+.plot-stage-menu .plot-stage-selected > button { margin-top: 4px; }
+.plot-stage-menu .plot-stage-representatives .plot-stage-focused {
+  outline: 2px solid #fff1c8;
+  outline-offset: -3px;
+}
+.plot-board-theme.plot-stage-menu .plot-stage-details { margin-top: 7px; }
+.plot-board-theme .plot-case-disclosure:is(.plot-stage-cases, .plot-ending-cases) > div {
+  padding: 5px;
+  border-top: 1px solid var(--work-border);
+}
+.plot-board-theme .plot-options-pane > p { overflow-wrap: anywhere; }
 @media (max-height: 500px) {
-  .plot-compact.plot-stage-menu .plot-body { min-height: 36px; height: 42px; }
+  .plot-board-theme.plot-stage-menu .plot-result .plot-body { max-height: 19dvh; }
 }

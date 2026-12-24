@@ -125,14 +125,34 @@ for (const row of catalog.variants) assert(ids.has(row[2].split(' ')[0]),row[0])
       await editor.getByRole('button',{name:'자유·선택권',exact:true}).click();
       await button('취소').click();
       assert.deepEqual(await board(),prior);
+      async function checkValueLayout() {
+        assert.equal(await editor.locator('.plot-result').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(255, 255, 255)');
+        assert.equal(await editor.locator('.plot-selection-summary .plot-node').count(), 4);
+        assert.equal(await editor.locator('.plot-categories button:not(:has(svg))').count(), 0);
+        for (const category of await editor.locator('.plot-categories button').all()) {
+          await category.click();
+          assert(await editor.locator('.plot-representative-cards button').evaluateAll(nodes => nodes.every(node =>
+            node.querySelector('svg') && node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1)));
+        }
+        assert(await editor.locator('.plot-options-pane').evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+      }
       await select('보상');
+      await checkValueLayout();
       await button('지위·사회').click();
       await button('인정·평판').click();
       await button('명예 회복').click();
       assert.equal(await editor.getByLabel('메뉴 검색').count(),0);
       assert.equal(await completed.inputValue(),'명예 회복');
+      assert.equal(await editor.locator('.plot-case-disclosure').evaluate(node => node.open),false);
+      await editor.locator('.plot-case-disclosure summary').click();
+      assert(await editor.getByRole('group',{name:'사례 종류'}).isVisible());
+      await button('세부 보상 선택 해제').click();
+      assert.equal(await editor.getByRole('textbox',{name:'세부 선택',exact:true}).inputValue(),'');
+      assert.equal(await editor.getByRole('group',{name:'대표 항목'}).getByRole('button',{name:'인정·평판',exact:true}).getAttribute('aria-pressed'),'true');
+      await button('명예 회복').click();
       await button('블록에 적용').click();
       await select('대가·손실');
+      await checkValueLayout();
       assert.equal(await editor.getByRole('group',{name:'목표 결과 (선택)'}).count(),0);
       await button('능력·경험').click();
       await button('시간·여유').click();
