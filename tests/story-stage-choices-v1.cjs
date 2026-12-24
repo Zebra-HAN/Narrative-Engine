@@ -42,6 +42,14 @@ for(const c of data.cases){assert.equal(c.steps.length,7);assert(c.sources.every
   const open=n=>btn(n+' 내용 편집',board).click();
   const state=()=>page.evaluate(()=>structuredClone(window.testOwner.board));
   const confirm=page.getByRole('dialog',{name:'기존 문장을 변경하시겠습니까?'});
+  const representativeIcons = new Set();
+  const categoryIcons = new Set();
+  const examples = new Map([
+    ['P02-15', 'tornado'], ['P04-01', 'trending-up'], ['P04-05', 'scan-eye'],
+    ['P04-06', 'flip-horizontal-2'], ['P04-07', 'scan-face']
+  ]);
+  const expectedIcons = await page.evaluate(names => Object.fromEntries(names.map(name =>
+    [name, plotMotiveIcons.icon(name).innerHTML])), [...examples.values(), 'circle', 'signpost-big']);
   for(const [i,s] of data.stages.entries()){
     await open(s.stage);assert(await editor.locator('.plot-stage-catalog').isVisible());
     assert.equal(await editor.locator('.plot-result').evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(255, 255, 255)');
@@ -51,6 +59,16 @@ for(const c of data.cases){assert.equal(c.steps.length,7);assert(c.sources.every
     for(const g of s.groups){
       await btn(g.name,editor.locator('.plot-categories')).click();
       const entries=editor.locator('.plot-stage-representatives button');
+      const categoryIcon = await btn(g.name, editor.locator('.plot-categories')).locator('svg').innerHTML();
+      categoryIcons.add(categoryIcon);
+      if (g.name === '행동 시작') assert.equal(categoryIcon, expectedIcons['signpost-big']);
+      const signatures = await entries.evaluateAll(nodes => nodes.map(node => node.querySelector('svg')?.innerHTML));
+      for (const [index, signature] of signatures.entries()) {
+        assert(signature && signature !== expectedIcons.circle && !representativeIcons.has(signature), g.rows[index].name);
+        representativeIcons.add(signature);
+        const example = examples.get(g.rows[index].id);
+        if (example) assert.equal(signature, expectedIcons[example]);
+      }
       assert.deepEqual(await entries.allTextContents(),g.rows.map(r=>r.name));
       assert(await entries.evaluateAll(nodes=>nodes.every(node=>node.querySelector('svg') &&
         node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1)));
@@ -90,6 +108,9 @@ for(const c of data.cases){assert.equal(c.steps.length,7);assert(c.sources.every
     assert(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
     await btn('취소',editor).click();
   }
+  assert.equal(representativeIcons.size, 105);
+  assert.equal(categoryIcons.size, 19);
+  assert([...categoryIcons].every(icon => !representativeIcons.has(icon)));
   // Selecting or clearing a menu must not rewrite manual text or unrelated blocks.
   await open('도입');const before=await body.inputValue();await btn('선택 초기화',editor).click();assert.equal(await body.inputValue(),before);await btn('블록에 적용',editor).click();
   let b=await state();assert.equal(b.blocks.find(x=>x.stageSlot===0).body,before);assert.equal(b.blocks.find(x=>x.stageSlot===0).plot.stageChoices,undefined);

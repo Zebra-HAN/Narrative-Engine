@@ -232,7 +232,7 @@ const plotStructure = (() => {
             stageSelected.push({id:row.id,details:[]}); stageChange();
           } else paint();
         });
-        item.replaceChildren(plotMotiveIcons.stageChoice(row.name, group.name), element('span', row.name));
+        item.replaceChildren(plotMotiveIcons.stageChoice(row.id), element('span', row.name));
         item.dataset.stageChoice = row.id;
         item.classList.toggle('plot-stage-focused', stageFocused === row.id);
         item.setAttribute('aria-pressed',String(stageSelected.some(e=>e.id===row.id)));

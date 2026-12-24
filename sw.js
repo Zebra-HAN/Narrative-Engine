@@ -1,14 +1,14 @@
-const SHELL_CACHE = 'narrative-shell-v26.1224.1452';
+const SHELL_CACHE = 'narrative-shell-v26.1224.1511';
 const IMAGE_CACHE = 'narrative-images-v3';
 const SHELL = [
-  './js/plot-motive-icons.js?v=v26.1224.1452',
+  './js/plot-motive-icons.js?v=v26.1224.1511',
   './docs/fun-design-v1.md', './data/fun-design.js?v=v26.1221.2337', './js/fun-design.js?v=v26.1221.2337', './css/fun-design.css?v=v26.1221.2337',
   './css/narrative-board.css?v=v26.1224.1452',
   './data/narrative-board-labels.js?v=v26.1221.2201',
   './data/plot-structure-v1.js?v=v26.1223.1301',
   './data/story-stage-choices-v1.js?v=v26.1223.1301',
   './data/need-creator-v2.js?v=v26.1222.1710',
-  './js/plot-structure-editor.js?v=v26.1224.1452',
+  './js/plot-structure-editor.js?v=v26.1224.1511',
   './js/narrative-board.js?v=v26.1222.1627',
   './data/narrative-short-long-review.js?v=v26.1221.2201',
   "./data/narrative-work-stories.js?v=v26.1221.2201",
