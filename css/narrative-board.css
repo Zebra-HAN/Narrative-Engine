@@ -806,20 +806,20 @@ dialog.kw-room.plot-stage-menu .plot-categories button { display:flex;align-item
 .kw-room .plot-result .plot-body { min-height:38px;max-height:11dvh; }
 @media(max-width:740px){
   dialog.plot-workroom.kw-room { width:calc(100% - 6px);height:calc(100dvh - 6px); }
-  .kw-room .plot-workroom-content { grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto; }
-  .kw-room .plot-categories { display:flex;flex-flow:row nowrap;overflow:auto;grid-row:1;padding:3px;gap:4px; }
-  dialog.kw-room.plot-stage-menu .plot-categories button { width:auto;flex:none;min-height:38px;padding:5px 9px;gap:5px;font-size:13px; }
-  .kw-room .plot-options-pane { padding:0 8px 12px; }
-  .kw-room .plot-detail { grid-column:1; }
-  .kw-room .kw-grid { grid-template-columns:repeat(3,minmax(0,1fr));gap:5px; }
-  .kw-room .kw-grid button { font-size:13px; }
+  .kw-room .plot-workroom-content { grid-template-columns:clamp(104px,29vw,150px) minmax(0,1fr); }
+  .kw-room .plot-categories { padding:4px 2px; }
+  dialog.kw-room.plot-stage-menu .plot-categories button { flex:none;min-height:40px;padding:5px 3px;gap:4px;font-size:clamp(12px,3.2vw,14px); }
+  .kw-room .plot-categories button svg { flex:none; }
+  .kw-room .plot-categories button span { word-break:keep-all; }
+  .kw-room .plot-options-pane { padding:0 7px 12px; }
+  .kw-room .kw-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,94px),1fr));gap:5px; }
+  .kw-room .kw-grid button { font-size:13px;overflow-wrap:anywhere; }
   .kw-room .plot-options-pane > p { font-size:12px; }
   .kw-room .plot-choices > h3 { margin:11px 0 6px; }
   .kw-room .kw-search input { font-size:16px; }
+  .kw-room.plot-stage-menu .plot-detail .plot-stage-details { padding:7px; }
 }
-.kw-room .plot-categories select { display:none; }
+@media(max-width:520px){
+  .kw-room .plot-categories small { display:none; }
+}
 .kw-room .plot-detail:empty { display:none; }
-@media(max-width:740px){
-  dialog.kw-room.plot-stage-menu .plot-categories button { display:none; }
-  .kw-room .plot-categories select { display:block; width:100%; min-height:38px; padding:4px 10px; color:#f1cc7c; background:#172d45; border:1px solid #425d7a; border-radius:7px; font-size:16px; }
-}

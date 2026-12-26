@@ -182,8 +182,6 @@ const plotStructure = (() => {
     let filterGroup = '';
     function drawKeywords() {
       const term = query.value.trim().toLowerCase();
-      const menuSelect = element('select');
-      menuSelect.setAttribute('aria-label','카테고리 선택');
       sidebar.replaceChildren();
       const tabs = [{name:'', icon:'layers', rows:stageRows}, ...stageData.groups];
       for (const group of tabs) {
@@ -199,18 +197,7 @@ const plotStructure = (() => {
         tab.append(plotMotiveIcons.icon(group.icon),element('span',group.name || '전체'),element('small',group.rows.length));
         tab.setAttribute('aria-pressed',String(filterGroup === group.name));
         sidebar.append(tab);
-        const option = element('option',(group.name || '전체')+' · '+group.rows.length);
-        option.value = group.name;
-        menuSelect.append(option);
       }
-      menuSelect.value = filterGroup;
-      menuSelect.onchange = () => {
-        filterGroup = menuSelect.value;
-        query.value = '';
-        drawKeywords();
-        right.scrollTop = 0;
-      };
-      sidebar.prepend(menuSelect);
       choices.replaceChildren();
       for (const group of stageData.groups) {
         if (filterGroup && group.name !== filterGroup) continue;
