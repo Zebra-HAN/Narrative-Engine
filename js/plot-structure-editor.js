@@ -171,6 +171,78 @@ const plotStructure = (() => {
       stageFocused = stageSelected.find(e => stageRow(e.id))?.id;
       if (stageFocused) stageGroup = stageData.groups.find(g => g.rows.some(r => r.id === stageFocused)).name;
     }
+    // A saved draft may still reference a retired P02/P03 option.
+    // Keep the actual writing as manual text instead of regenerating from stale IDs.
+    const catalog = stageData?.keywordVersion;
+    if (catalog && stageSelected.some(e => !stageRow(e.id))) {
+      stageSelected = stageSelected.filter(e => stageRow(e.id));
+      stageAuto = !body.value;
+    }
+    const searchBox = element('label', undefined, 'plot-search kw-search');
+    let filterGroup = '';
+    function drawKeywords() {
+      const term = query.value.trim().toLowerCase();
+      const menuSelect = element('select');
+      menuSelect.setAttribute('aria-label','카테고리 선택');
+      sidebar.replaceChildren();
+      const tabs = [{name:'', icon:'layers', rows:stageRows}, ...stageData.groups];
+      for (const group of tabs) {
+        const tab = button('', () => {
+          filterGroup = group.name;
+          query.value = '';
+          drawKeywords();
+          right.scrollTop = 0;
+          const current = sidebar.querySelector('[aria-pressed=true]');
+          current.focus({preventScroll:true});
+          current.scrollIntoView({block:'nearest',inline:'nearest'});
+        });
+        tab.append(plotMotiveIcons.icon(group.icon),element('span',group.name || '전체'),element('small',group.rows.length));
+        tab.setAttribute('aria-pressed',String(filterGroup === group.name));
+        sidebar.append(tab);
+        const option = element('option',(group.name || '전체')+' · '+group.rows.length);
+        option.value = group.name;
+        menuSelect.append(option);
+      }
+      menuSelect.value = filterGroup;
+      menuSelect.onchange = () => {
+        filterGroup = menuSelect.value;
+        query.value = '';
+        drawKeywords();
+        right.scrollTop = 0;
+      };
+      sidebar.prepend(menuSelect);
+      choices.replaceChildren();
+      for (const group of stageData.groups) {
+        if (filterGroup && group.name !== filterGroup) continue;
+        const matches = group.rows.filter(row =>
+          [group.name,row.name,row.desc,...row.details].some(v=>v.toLowerCase().includes(term)));
+        if (!matches.length) continue;
+        const title = element('h3',group.name);
+        title.append(element('small',matches.length));
+        const grid = element('div',undefined,'kw-grid');
+        for (const row of matches) {
+          const selected = stageSelected.find(e=>e.id===row.id);
+          const item = button(row.name, () => {
+            if (selected && stageFocused === row.id) {
+              stageSelected = stageSelected.filter(e=>e!==selected);
+              stageFocused = undefined;
+            } else {
+              stageFocused = row.id;
+              if (!selected) stageSelected.push({id:row.id,details:[]});
+            }
+            stageChange();
+            choices.querySelector('[data-stage-choice="'+row.id+'"]')?.focus({preventScroll:true});
+          });
+          item.dataset.stageChoice = row.id;
+          item.title = row.desc;
+          item.setAttribute('aria-pressed',String(!!selected));
+          if (selected) item.prepend(element('small',stageSelected.indexOf(selected)+1));
+          grid.append(item);
+        }
+        choices.append(title,grid);
+      }
+      if (!choices.childElementCount) choices.append(element('p','검색 결과가 없습니다. 다른 키워드로 검색해 보세요.'));
+    }
     const stageSummary = element('div', undefined, 'plot-stage-selected');
     const stageCaseList = element('div');
     const stageCases = caseDisclosure('단계별 실제 작품 사례 (스포일러 포함)', stageCaseList, 'plot-stage-cases');
@@ -185,6 +257,8 @@ const plotStructure = (() => {
     }
     function drawStageMenu() {
       if (!stageData) return;
+      if (catalog) drawKeywords();
+      else {
       sidebar.replaceChildren();
       for (const g of stageData.groups) {
         const control = button(g.name, () => {
@@ -195,6 +269,7 @@ const plotStructure = (() => {
         control.setAttribute('aria-pressed', String(g.name === stageGroup));
         control.replaceChildren(plotMotiveIcons.supportingGroup(g.name), element('span', g.name));
         sidebar.append(control);
+      }
       }
       stageSummary.replaceChildren(element('h3','선택한 내용 (' + stageSelected.length + ')'));
       if (!stageSelected.length) stageSummary.append(element('small','선택지는 자유롭게 조합하고 필요 없으면 비워두세요.'));
@@ -222,6 +297,7 @@ const plotStructure = (() => {
         });
         stageSummary.append(element('small','직접 작성한 문장은 유지됩니다. 선택 내용을 추가하려면 아래 버튼을 누르세요.'),addText);
       }
+      if (!catalog) {
       const group = stageData.groups.find(g => g.name === stageGroup) || stageData.groups[0];
       choices.replaceChildren(element('h3',group.name));
       const buttons = element('div',undefined,'plot-buttons plot-representative-cards plot-stage-representatives');
@@ -239,12 +315,14 @@ const plotStructure = (() => {
         buttons.append(item);
       }
       choices.append(buttons);
+      }
       detail.replaceChildren();
       const selected = stageSelected.find(e=>e.id===stageFocused);
       const activeRow = stageRow(stageFocused);
       if (selected && activeRow) {
         const box = element('section', undefined,'plot-option plot-stage-details');
         box.append(element('h3',activeRow.name+' · 세부 선택 (복수 선택 가능)'));
+        if (catalog) box.append(element("p",activeRow.desc));
         const detailButtons = element('div',undefined,'plot-buttons');
         for (const d of activeRow.details) {
           const control = button(d, () => {
@@ -256,6 +334,7 @@ const plotStructure = (() => {
         }
         box.append(detailButtons); detail.append(box);
       }
+      if (catalog) return;
       stageCaseList.replaceChildren();
       const i = STORY_STAGE_CHOICES_V1.stages.indexOf(stageData);
       const candidates = STORY_STAGE_CHOICES_V1.cases.filter(c => c.stageMatches[i].length &&
@@ -521,6 +600,7 @@ const plotStructure = (() => {
     }
     body.addEventListener('input',()=>{
       manual=true;pendingResult=null;sync();drawLinked();
+      if (catalog) { stageAuto = !body.value; drawStageMenu(); return; }
       if (stageData && stageAuto) { stageAuto=false; drawStageMenu(); }
     });
     function clearSelection(all=false){
@@ -539,8 +619,8 @@ const plotStructure = (() => {
       query.value='';paint();
     }
     function paintCategories(){
-      sidebar.replaceChildren();
       if(isStage)return;
+      sidebar.replaceChildren();
       const groups=motiveGroups[role]||[['',categories]];
       for (const [index, [label, names]] of groups.entries()) {
         const group = isMotive ? element('div', undefined, 'plot-category-group') : sidebar;
@@ -704,8 +784,17 @@ const plotStructure = (() => {
       const prompt=['주인공의 일상과 현재 상황','이야기를 움직이게 하는 사건','목표를 향한 행동과 갈등','판세나 인식이 바뀌는 사건','가장 어려운 상황과 선택','결정적인 행동과 충돌','사건의 결과와 변화'][block.stageSlot]||'이 블록의 내용을 작성하세요.';
       right.append(element('p',stageData?.purpose || prompt));
       if (stageData) {
-        right.append(stageSummary,choices,detail,stageCases);
-        content.classList.add('plot-stage-catalog');content.append(sidebar,right);
+        if (catalog) {
+          popup.classList.add('kw-room');
+          query.placeholder = '키워드·아이디어 검색';
+          query.oninput = () => { filterGroup=''; drawKeywords(); right.scrollTop=0; };
+          searchBox.append(query);
+          header.insertBefore(searchBox,close);
+          right.append(choices);
+          diagram.append(stageSummary);
+          content.append(detail);
+        } else right.append(stageSummary,choices,detail,stageCases);
+        content.classList.add('plot-stage-catalog');content.prepend(sidebar,right);
       } else {
         content.classList.add('plot-stage-content');content.append(right);
       }
