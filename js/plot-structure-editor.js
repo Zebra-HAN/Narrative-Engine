@@ -179,13 +179,51 @@ const plotStructure = (() => {
       stageAuto = !body.value;
     }
     const searchBox = element('label', undefined, 'plot-search kw-search');
-    let filterGroup = '';
+    let filterGroup = '', available = [];
+    const randomPick = button('무작위', () => {
+      const row = available[Math.floor(Math.random() * available.length)];
+      if (!row) return;
+      stageFocused = row.id;
+      stageSelected.push({id:row.id,details:[]});
+      stageChange();
+      choices.querySelector('[data-stage-choice="'+row.id+'"]')?.scrollIntoView({block:'nearest'});
+    });
+    randomPick.title = '현재 목록에서 선택하지 않은 키워드 하나 추가';
+    function dismissDetails() {
+      stageFocused = undefined;
+      detail.replaceChildren();
+    }
+    if (catalog) {
+      stageFocused = undefined;
+      close.autofocus = true;
+      popup.addEventListener('click', e => {
+        if (!e.target.closest('button,input,textarea,select')) dismissDetails();
+      });
+      const scrollDismiss = e => {
+        if (Math.abs(e.deltaY) > 1 && !detail.contains(e.target)) dismissDetails();
+      };
+      popup.addEventListener('wheel', scrollDismiss, {passive:true});
+      let start;
+      popup.addEventListener('touchstart', e => {
+        start = detail.contains(e.target) ? null : e.touches[0];
+      }, {passive:true});
+      popup.addEventListener('touchmove', e => {
+        if (!start) return;
+        const dy = Math.abs(e.touches[0].clientY - start.clientY);
+        if (dy > 10 && dy > Math.abs(e.touches[0].clientX - start.clientX)) {
+          dismissDetails();
+          start = null;
+        }
+      }, {passive:true});
+    }
     function drawKeywords() {
+      available = [];
       const term = query.value.trim().toLowerCase();
       sidebar.replaceChildren();
       const tabs = [{name:'', icon:'layers', rows:stageRows}, ...stageData.groups];
       for (const group of tabs) {
         const tab = button('', () => {
+          dismissDetails();
           filterGroup = group.name;
           query.value = '';
           drawKeywords();
@@ -209,6 +247,7 @@ const plotStructure = (() => {
         const grid = element('div',undefined,'kw-grid');
         for (const row of matches) {
           const selected = stageSelected.find(e=>e.id===row.id);
+          if (!selected) available.push(row);
           const item = button(row.name, () => {
             if (selected && stageFocused === row.id) {
               stageSelected = stageSelected.filter(e=>e!==selected);
@@ -222,24 +261,46 @@ const plotStructure = (() => {
           });
           item.dataset.stageChoice = row.id;
           item.title = row.desc;
+          if (row.name.length >= 6) item.classList.add('kw-long');
           item.setAttribute('aria-pressed',String(!!selected));
           if (selected) item.prepend(element('small',stageSelected.indexOf(selected)+1));
           grid.append(item);
         }
         choices.append(title,grid);
       }
+      randomPick.disabled = !available.length;
       if (!choices.childElementCount) choices.append(element('p','검색 결과가 없습니다. 다른 키워드로 검색해 보세요.'));
     }
     const stageSummary = element('div', undefined, 'plot-stage-selected');
     const stageCaseList = element('div');
     const stageCases = caseDisclosure('단계별 실제 작품 사례 (스포일러 포함)', stageCaseList, 'plot-stage-cases');
-    const stageText = () => stageSelected.map(e => {
+    const stageParts = () => stageSelected.map(e => {
       const row = stageRow(e.id);
+      if (catalog) return row.name + (e.details.length ? ' ・ ' + e.details.join('/') : '');
       return row ? (e.details.length ? row.name + ' · ' + e.details.join(' / ') : row.name) : e.details.join(' / ');
-    }).filter(Boolean).join('\n');
+    }).filter(Boolean);
+    const stageText = () => stageParts().join(catalog ? ' | ' : '\n');
+    let previousParts = stageParts();
+    if (catalog && stageAuto && stageSelected.length && body.value !== stageText()) {
+      body.value = stageText();
+      stageChanged = true;
+    }
     function stageChange() {
       stageChanged = true;
       if (stageAuto) body.value = stageText();
+      else if (catalog) {
+        // Only update intact keyword segments. Leave free-form writing untouched.
+        const next = stageParts();
+        const changed = next.filter(t=>!previousParts.includes(t));
+        const removed = previousParts.filter(t=>!next.includes(t));
+        const parts = body.value.split(' | ').filter(Boolean);
+        for (const old of removed) {
+          const at = parts.indexOf(old);
+          if (at >= 0) parts.splice(at,1,...changed.splice(0,1));
+        }
+        body.value = parts.concat(changed.filter(t=>!parts.includes(t))).join(' | ');
+      }
+      previousParts = stageParts();
       paint();
     }
     function drawStageMenu() {
@@ -258,8 +319,8 @@ const plotStructure = (() => {
         sidebar.append(control);
       }
       }
-      stageSummary.replaceChildren(element('h3','선택한 내용 (' + stageSelected.length + ')'));
-      if (!stageSelected.length) stageSummary.append(element('small','선택지는 자유롭게 조합하고 필요 없으면 비워두세요.'));
+      if (!catalog) {
+      stageSummary.replaceChildren();
       const selectedList = element('div', undefined,'plot-stage-selected-list');
       for (const e of stageSelected) {
         const label = stageRow(e.id)?.name || e.id;
@@ -284,7 +345,6 @@ const plotStructure = (() => {
         });
         stageSummary.append(element('small','직접 작성한 문장은 유지됩니다. 선택 내용을 추가하려면 아래 버튼을 누르세요.'),addText);
       }
-      if (!catalog) {
       const group = stageData.groups.find(g => g.name === stageGroup) || stageData.groups[0];
       choices.replaceChildren(element('h3',group.name));
       const buttons = element('div',undefined,'plot-buttons plot-representative-cards plot-stage-representatives');
@@ -308,7 +368,14 @@ const plotStructure = (() => {
       const activeRow = stageRow(stageFocused);
       if (selected && activeRow) {
         const box = element('section', undefined,'plot-option plot-stage-details');
-        box.append(element('h3',activeRow.name+' · 세부 선택 (복수 선택 가능)'));
+        box.append(element('h3',activeRow.name+' · 세부 선택'));
+        if (catalog) {
+          const hide = button('',dismissDetails);
+          hide.className = 'kw-dismiss';
+          hide.setAttribute('aria-label','세부 선택 닫기');
+          hide.append(plotMotiveIcons.icon('x'));
+          box.append(hide);
+        }
         if (catalog) box.append(element("p",activeRow.desc));
         const detailButtons = element('div',undefined,'plot-buttons');
         for (const d of activeRow.details) {
@@ -319,6 +386,7 @@ const plotStructure = (() => {
           control.setAttribute('aria-pressed',String(selected.details.includes(d)));
           detailButtons.append(control);
         }
+        balanceButtons(detailButtons);
         box.append(detailButtons); detail.append(box);
       }
       if (catalog) return;
@@ -428,6 +496,25 @@ const plotStructure = (() => {
       if(isValue) return [draft,...entries].map(one).filter(Boolean).join(' / ');
       return one(draft);
     }
+    function balanceButtons(box) {
+      const items = Array.from(box.children);
+      const n = items.length;
+      if (!n) return;
+      const lines = Math.ceil(n / 3);
+      const short = Math.floor(n / lines);
+      const extra = n % lines;
+      if (extra) {
+        const wideCount = short * (lines - extra);
+        const longest = new Set(items.slice().sort((a,b)=>b.textContent.length-a.textContent.length).slice(0,wideCount));
+        items.sort((a,b)=>Number(longest.has(a))-Number(longest.has(b)));
+        box.replaceChildren(...items);
+      }
+      box.classList.add('balanced-options');
+      items.forEach((item,i)=>{
+        const count = i < extra*(short+1) ? short+1 : short;
+        item.style.gridColumn = 'span ' + 6/count;
+      });
+    }
     function pickGroup(label, values, current, choose, cards = false) {
       const box = element('div', undefined, cards ? 'plot-buttons plot-representative-cards' : 'plot-buttons');
       box.setAttribute('role','group');
@@ -438,6 +525,7 @@ const plotStructure = (() => {
         if (cards) control.replaceChildren(plotMotiveIcons.choice(value), element('span', label));
         box.append(control);
       }
+      if (!cards) balanceButtons(box);
       return box;
     }
     function option(label, values, current, choose, clear = () => choose('')) {
@@ -587,7 +675,11 @@ const plotStructure = (() => {
     }
     body.addEventListener('input',()=>{
       manual=true;pendingResult=null;sync();drawLinked();
-      if (catalog) { stageAuto = !body.value; drawStageMenu(); return; }
+      if (catalog) {
+        stageAuto = !body.value;
+        if (stageAuto) { stageSelected=[]; previousParts=[]; dismissDetails(); stageChanged=true; }
+        drawStageMenu(); return;
+      }
       if (stageData && stageAuto) { stageAuto=false; drawStageMenu(); }
     });
     function clearSelection(all=false){
@@ -773,12 +865,12 @@ const plotStructure = (() => {
       if (stageData) {
         if (catalog) {
           popup.classList.add('kw-room');
-          query.placeholder = '키워드·아이디어 검색';
-          query.oninput = () => { filterGroup=''; drawKeywords(); right.scrollTop=0; };
+          query.placeholder = '키워드 검색';
+          query.oninput = () => { dismissDetails(); filterGroup=''; drawKeywords(); right.scrollTop=0; };
           searchBox.append(query);
           header.insertBefore(searchBox,close);
           right.append(choices);
-          diagram.append(stageSummary);
+          footer.append(randomPick);
           content.append(detail);
         } else right.append(stageSummary,choices,detail,stageCases);
         content.classList.add('plot-stage-catalog');content.prepend(sidebar,right);
@@ -801,7 +893,10 @@ const plotStructure = (() => {
       const reset=button('초기화',()=>{active=draft;clearSelection(true);entries=[];filter='전체';category=categories[0];query.value='';paint();});
       reset.classList.add('plot-reset');footer.append(reset);
     } else if(stageData){
-      const reset = button('선택 초기화', () => {
+      const reset = button('초기화', () => {
+        stageAuto=true;body.value='';query.value='';filterGroup='';
+        delete draft.stageChoices;
+        delete draft.stageGeneratedBody;
         stageSelected=[];stageFocused=undefined;stageChange();
       });
       reset.classList.add('plot-reset');
@@ -873,7 +968,7 @@ const plotStructure = (() => {
       attachDialogSwipe(confirm);
       confirm.showModal();
     }
-    const applyButton = button('블록에 적용', () => {
+    const applyButton = button('적용', () => {
       confirmApply(pendingResult && linkedBlock ? {id:linkedBlock.id,...pendingResult} : null);
     });
     footer.append(button('취소',()=>popup.close()), applyButton);

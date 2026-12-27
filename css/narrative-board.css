@@ -782,10 +782,11 @@ dialog.plot-workroom.kw-room { width:min(1200px,98vw);height:min(920px,98dvh); }
 .kw-room * { box-sizing:border-box; }
 .kw-room .kw-search { width:min(55%,300px);margin-left:auto; }
 .kw-room .kw-search input { width:100%;min-height:34px; }
-.kw-room .plot-workroom-content { grid-template-columns:182px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto; }
-.kw-room .plot-categories { grid-row:1/3;padding:10px 6px; }
-dialog.kw-room.plot-stage-menu .plot-categories button { display:flex;align-items:center;gap:9px;min-height:45px;padding:7px 10px;font-size:14px;text-align:left; }
+.kw-room .plot-workroom-content { grid-template-rows:minmax(0,1fr) auto; }
+.kw-room .plot-categories { grid-row:1; }
+.kw-room .plot-categories button { flex:none; }
 .kw-room .plot-categories small { margin-left:auto;color:#afc5de; }
+.kw-room .kw-search input::placeholder { font-size:12px;color:var(--work-text);opacity:.5; }
 .kw-room .plot-options-pane { padding:0 20px 18px;overflow-y:auto; }
 .kw-room .plot-options-pane > p { margin:12px 0;color:#b9cce2; }
 .kw-room .plot-choices > h3 { display:flex;gap:9px;align-items:center;font-size:15px;margin:16px 0 8px; }
@@ -796,24 +797,15 @@ dialog.kw-room.plot-stage-menu .plot-categories button { display:flex;align-item
 .kw-room .kw-grid button[aria-pressed=true] { background:#40382b;color:#ffdf99;border-color:#dfb761; }
 .kw-room .kw-grid button small { background:#f1cc7c;color:#102036;border-radius:50%;min-width:18px;line-height:18px; }
 @media (hover:hover) { .kw-room .kw-grid button:hover { border-color:#f1cc7c; } }
-.kw-room .plot-detail { grid-column:2;margin:0;overflow-y:auto;max-height:24dvh; }
+.kw-room .plot-detail { grid-column:1/-1;grid-row:2;margin:0;overflow-y:auto;max-height:24dvh; }
 .kw-room.plot-stage-menu .plot-detail .plot-stage-details { margin:0;padding:10px 16px;border-radius:0;background:#162b41; }
 .kw-room .plot-detail p { margin:4px 0 8px;color:#dae7f6; }
-.kw-room .plot-stage-selected { padding:4px 8px;max-height:12dvh;overflow:auto; }
-.kw-room .plot-stage-selected:has(.plot-stage-selected-list:not(:empty)) h3 { display:none; }
-.kw-room .plot-stage-selected h3 { display:inline;margin-right:10px; }
-.kw-room .plot-stage-selected small { font-size:12px; }
 .kw-room .plot-result .plot-body { min-height:38px;max-height:11dvh; }
 @media(max-width:740px){
   dialog.plot-workroom.kw-room { width:calc(100% - 6px);height:calc(100dvh - 6px); }
-  .kw-room .plot-workroom-content { grid-template-columns:clamp(104px,29vw,150px) minmax(0,1fr); }
-  .kw-room .plot-categories { padding:4px 2px; }
-  dialog.kw-room.plot-stage-menu .plot-categories button { flex:none;min-height:40px;padding:5px 3px;gap:4px;font-size:clamp(12px,3.2vw,14px); }
-  .kw-room .plot-categories button svg { flex:none; }
-  .kw-room .plot-categories button span { word-break:keep-all; }
   .kw-room .plot-options-pane { padding:0 7px 12px; }
-  .kw-room .kw-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,94px),1fr));gap:5px; }
-  .kw-room .kw-grid button { font-size:13px;overflow-wrap:anywhere; }
+  .kw-room .kw-grid { grid-template-columns:repeat(3,minmax(0,1fr));gap:5px; }
+  .kw-room .kw-grid button { font-size:clamp(10px,3vw,13px);overflow-wrap:anywhere;padding:4px 1px;gap:1px; }
   .kw-room .plot-options-pane > p { font-size:12px; }
   .kw-room .plot-choices > h3 { margin:11px 0 6px; }
   .kw-room .kw-search input { font-size:16px; }
@@ -823,3 +815,21 @@ dialog.kw-room.plot-stage-menu .plot-categories button { display:flex;align-item
   .kw-room .plot-categories small { display:none; }
 }
 .kw-room .plot-detail:empty { display:none; }
+
+.plot-workroom .plot-buttons.balanced-options { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); }
+.plot-workroom .balanced-options button { min-width:0;word-break:keep-all;overflow-wrap:anywhere; }
+.kw-room .plot-stage-details { position:relative; }
+.kw-room .plot-stage-details h3 { padding-right:32px; }
+.kw-room .plot-stage-details .kw-dismiss { position:absolute;top:3px;right:7px;display:grid;place-items:center;padding:4px;min-width:30px; }
+.kw-room footer button:disabled { opacity:.45; }
+@media(max-width:520px){
+  .kw-room .kw-grid button.kw-long { font-size:clamp(10px,2.7vw,12px); }
+  .kw-room .kw-grid button { position:relative; }
+  .kw-room .kw-grid button small { position:absolute;left:1px;top:0;min-width:0;background:none;color:#ffdf99;font-size:9px;line-height:11px; }
+  .kw-room .kw-grid button[aria-pressed=true] { padding-block:10px 2px; }
+  .kw-room .plot-categories button svg { flex:none; }
+}
+@media(max-width:380px){
+  .kw-room > footer > button { padding-inline:6px; }
+  .kw-room > footer > button:last-child { min-width:22vw; }
+}
