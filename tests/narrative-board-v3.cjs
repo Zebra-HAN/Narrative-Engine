@@ -89,7 +89,7 @@ const { chromium } = require('playwright');
       const sizes = await cardSizes();
       const bodies = dialog.locator('.narrative-board-block-body');
       assert((await bodies.allTextContents()).every(text => text === ''));
-      assert(sizes.every(([w, h]) => w > 0 && h >= 68));
+      assert(sizes.every(([w, h]) => w > 0 && h >= 50));
       assert(sizes[4][0] > sizes[0][0] + sizes[1][0]);
       assert.equal(await cards.first().evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(27, 44, 62)');
       assert(await dialog.locator('.narrative-board-viewport').evaluate(node => node.scrollWidth === node.clientWidth));
@@ -115,7 +115,7 @@ const { chromium } = require('playwright');
           return Math.abs((after.top + after.bottom) / 2 - center) <= 2;
         };
         const enough = node.scrollHeight > node.clientHeight && initial > 0 &&
-          Math.abs(first.getBoundingClientRect().top - rect.top - 14) <= 2;
+          Math.abs(first.getBoundingClientRect().top - rect.top - Math.max(10, (rect.height - (last.getBoundingClientRect().bottom - first.getBoundingClientRect().top)) / 2)) <= 2;
         const firstCentered = canCenter(first), lastCentered = canCenter(last);
         node.scrollTop = initial;
         return enough && firstCentered && lastCentered;
@@ -165,6 +165,20 @@ const { chromium } = require('playwright');
       })));
       assert.equal(await miniCards.filter({ hasText: '도입' }).locator('.narrative-board-mini-body')
         .evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(181, 211, 231)');
+
+      // Board-wide random picks exactly one representative per default block.
+      const beforeRoll = await read();
+      await button('무작위', dialog).click();
+      const rolled = await read();
+      assert.equal(rolled.blocks.length, 11);
+      assert(rolled.blocks.every(block => block.body.trim() &&
+        (['need', 'want'].includes(block.plotRole) ? block.plot.id && !block.plot.subtype :
+          JSON.parse(block.plot.stageChoices).length === 1 && JSON.parse(block.plot.stageChoices)[0].details.length === 0)));
+      await undo.click();
+      assert.deepEqual(await read(), beforeRoll);
+      await redo.click();
+      assert.deepEqual(await read(), rolled);
+      await undo.click();
 
       const introText = '도입에서 시작되는 긴 문장입니다.\n주인공의 일상과 사건의 단서를 함께 기록합니다.\n마지막 문장까지 미니맵에 표시합니다.';
       const extraTitle = '나중에 반드시 다시 회수할 매우 긴 이름의 추가 블록';
@@ -217,9 +231,9 @@ const { chromium } = require('playwright');
       assert(mobile ? expandedSizes[0][0] === sizes[0][0] : expandedSizes[0][0] < sizes[0][0]);
       assert(expandedSizes.every(([w, h]) => w > 0 && h >= 44));
       assert(await dialog.locator('.is-extra').evaluateAll(nodes => nodes.every(node =>
-        node.offsetHeight < 68 && getComputedStyle(node).backgroundColor === 'rgb(195, 217, 237)' &&
+        node.offsetHeight < 50 && getComputedStyle(node).backgroundColor === 'rgb(195, 217, 237)' &&
         node.querySelector('.narrative-board-block-title').hidden &&
-        node.querySelector('.narrative-board-block-body').textContent === '추가')));
+        node.querySelector('.narrative-board-block-body').textContent === '')));
       assert(await timeline.evaluate(node => {
         const box = node.getBoundingClientRect();
         const extraRows = [...node.querySelectorAll('.narrative-board-row')].filter(row => row.querySelector('.is-extra'));
@@ -235,8 +249,8 @@ const { chromium } = require('playwright');
       const extras = (await read()).blocks.filter(block => block.afterStage === 0);
       const extra = dialog.locator(`[data-block="${extras[1].id}"]`);
       await button('이름 없는 블록 내용 편집', extra).click();
-      await editor.getByLabel('추가 이름').fill(extraTitle);
-      await editor.getByLabel('담긴 내용').fill('여기에 적어 둔 단서');
+      await editor.getByLabel('제목').fill(extraTitle);
+      await editor.getByLabel('내용').fill('여기에 적어 둔 단서');
       await button('적용', editor).click();
       assert.equal(await extra.locator('.narrative-board-block-title').textContent(), extraTitle);
       assert.equal(await extra.locator('.narrative-board-extra-text').textContent(), '여기에 적어 둔 단서');

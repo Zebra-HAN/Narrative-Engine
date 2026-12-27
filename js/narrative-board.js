@@ -387,8 +387,7 @@ const narrativeBoard = (() => {
       title.hidden = extra && !label;
       title.append(element('span', label));
       const body = element('div', undefined, 'narrative-board-mini-body');
-      body.append(element('span', preview || (extra && !label ? '추가' : '')));
-      card.classList.toggle('is-empty-extra', extra && !label && !preview);
+      body.append(element('span', preview));
       card.append(title, body);
       tile.append(card);
       art.append(tile);
@@ -404,6 +403,7 @@ const narrativeBoard = (() => {
     undo: 'M9 14 4 9l5-5 M4 9h10a5 5 0 0 1 0 10h-3',
     redo: 'm15 14 5-5-5-5 M20 9H10a5 5 0 0 0 0 10h3',
     reset: 'M4 4v6h6 M4 10a8 8 0 1 1 1 7',
+    dice: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M7 7h.01 M17 7h.01 M12 12h.01 M7 17h.01 M17 17h.01',
     close: 'm6 6 12 12 M18 6 6 18',
     add: 'M12 5v14 M5 12h14',
     delete: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5',
@@ -455,13 +455,14 @@ const narrativeBoard = (() => {
 
     const undoButton = decorate(button('', () => restore(undo, redo)), '실행 취소', 'undo');
     const redoButton = decorate(button('', () => restore(redo, undo)), '다시 실행', 'redo');
-    const reset = decorate(button('', showReset), '초기화', 'reset');
+    const reset = decorate(button('', showReset), '초기화', 'reset', true);
+    const randomButton = decorate(button('', randomize), '무작위', 'dice', true);
     const close = decorate(button('', () => dialog.close()), '닫기', 'close');
     close.className = 'narrative-board-close';
-    actions.append(undoButton, redoButton, reset, close);
+    const addButton = decorate(button('', add), '블록 추가', 'add');
+    const removeButton = decorate(button('', remove), '블록 삭제', 'delete');
+    actions.append(undoButton, redoButton, addButton, removeButton, close);
     header.append(title, actions);
-    const addButton = decorate(button('', add), '블록 추가', 'add', true);
-    const removeButton = decorate(button('', remove), '블록 삭제', 'delete', true);
     const visibilityButton = button('', () => {
       board.hideExtras = !board.hideExtras;
       if (board.hideExtras && !boardRows(board, true).some(row => row.block?.id === selectedId || row.companion?.id === selectedId)) {
@@ -470,7 +471,7 @@ const narrativeBoard = (() => {
       save();
       render();
     });
-    footer.append(addButton, removeButton, visibilityButton);
+    footer.append(reset, randomButton, visibilityButton);
     dialog.append(header, viewport, footer);
 
     function template() {
@@ -489,34 +490,74 @@ const narrativeBoard = (() => {
       return result;
     }
 
-    function change(run) {
+    function change(run, position = capturePosition()) {
       undo.push(structuredClone(board));
       redo.length = 0;
       run();
       save();
-      render();
+      render(position);
     }
 
     function restore(from, to) {
       if (!from.length) return;
       to.push(structuredClone(board));
+      const position = capturePosition();
       const hidden = board.hideExtras;
       board = from.pop();
       // Visibility is a view preference, independent of the edit history.
       if (hidden !== undefined) board.hideExtras = hidden;
       selectedId = undefined;
       save();
-      render();
+      render(position);
       if (document.activeElement === document.body || document.activeElement.disabled) {
-        (from === undo ? redoButton : undoButton).focus();
+        (from === undo ? redoButton : undoButton).focus({ preventScroll: true });
       }
     }
 
-    // Start at the ordinary first row, while leaving room to scroll backwards
-    // and bring that first row (or forwards to the last) into the middle.
-    function showFirstRow() {
-      const leading = parseFloat(getComputedStyle(timeline).paddingTop) || 0;
-      viewport.scrollTop = Math.max(0, leading - 14);
+    // Center the whole group if it fits, otherwise begin with its first row visible.
+    // The large real scroll padding still lets both ends reach the viewport center.
+    function centerRows() {
+      const first = timeline.firstElementChild, last = timeline.lastElementChild;
+      if (!first || !last) return;
+      const view = viewport.getBoundingClientRect();
+      const start = first.getBoundingClientRect().top;
+      const end = last.getBoundingClientRect().bottom;
+      const space = Math.max(0, (view.height - (end - start)) / 2);
+      viewport.scrollTop += start - view.top - Math.max(10, space);
+    }
+
+    function capturePosition(blockId) {
+      const view = viewport.getBoundingClientRect();
+      const middle = (view.top + view.bottom) / 2;
+      const cards = [...timeline.querySelectorAll('[data-block]')];
+      const card = cards.find(node => node.dataset.block === blockId) ||
+        cards.reduce((closest, node) => {
+          const distance = item => Math.abs(item.getBoundingClientRect().top + item.getBoundingClientRect().height / 2 - middle);
+          return !closest || distance(node) < distance(closest) ? node : closest;
+        }, null);
+      return { top: viewport.scrollTop, id: card?.dataset.block,
+        offset: card ? card.getBoundingClientRect().top - view.top : 0 };
+    }
+
+    function restorePosition(position) {
+      if (!position) return;
+      viewport.scrollTop = position.top;
+      const card = position.id && timeline.querySelector(`[data-block="${position.id}"]`);
+      if (card) viewport.scrollTop += card.getBoundingClientRect().top - viewport.getBoundingClientRect().top - position.offset;
+    }
+
+    function randomize() {
+      const choices = boardRows(board).flatMap(({block, companion, phase}) =>
+        phase === undefined ? [] : [block, companion].filter(Boolean).map(item =>
+          [item, plotStructure.randomChoice(item, phase)]));
+      if (!choices.length) return;
+      change(() => {
+        for (const [block, choice] of choices) {
+          if (!choice) continue;
+          block.body = choice.body;
+          block.plot = choice.plot;
+        }
+      });
     }
 
     function showReset() {
@@ -531,10 +572,10 @@ const narrativeBoard = (() => {
         confirm.close();
         selectedId = undefined;
         change(() => { board = { ...template(), hideExtras: board.hideExtras }; });
-        showFirstRow();
+        centerRows();
       }));
       confirm.append(message, controls);
-      confirm.addEventListener('close', () => { confirm.remove(); reset.focus(); }, { once: true });
+      confirm.addEventListener('close', () => { confirm.remove(); reset.focus({ preventScroll: true }); }, { once: true });
       dialog.append(confirm);
       attachDialogSwipe(confirm);
       confirm.showModal();
@@ -594,6 +635,7 @@ const narrativeBoard = (() => {
     }
 
     function openContent(block, rename) {
+      const position = capturePosition(block.id);
       select(block.id);
       plotStructure.editor(block, board, { element, button, rename, attachDialogSwipe,
         labelControl: (label, control) => {
@@ -623,7 +665,7 @@ const narrativeBoard = (() => {
                   ...(additionalRewards !== undefined ? { additionalRewards } : {}) };
               }
             }
-          });
+          }, position);
           timeline.querySelector(`[data-block="${block.id}"] button:not([hidden])`)?.focus({ preventScroll: true });
         }
       });
@@ -644,7 +686,7 @@ const narrativeBoard = (() => {
       removeButton.disabled = !blockId;
     }
 
-    function render() {
+    function render(position = capturePosition()) {
       const rows = boardRows(board, board.hideExtras);
       const grid = document.createDocumentFragment();
       function card(block, { companion = false, stage, rename = false } = {}) {
@@ -665,7 +707,7 @@ const narrativeBoard = (() => {
           node.classList.toggle('has-name', Boolean(title));
           const value = block.body || '';
           if (value.trim()) edit.append(element('span', value, 'narrative-board-extra-text'));
-          else if (!title) edit.append(element('span', '추가', 'narrative-board-extra-placeholder'));
+
         } else {
           for (const value of boardBannerTexts(block, board)) {
             edit.append(element('span', value, 'narrative-board-banner'));
@@ -701,6 +743,8 @@ const narrativeBoard = (() => {
       visibilityButton.disabled = !boardRows(board).some(row => row.phase === undefined);
       decorate(visibilityButton, board.hideExtras ? '추가 블록 표시' : '추가 블록 숨기기',
         board.hideExtras ? 'show' : 'hide', true);
+      visibilityButton.lastElementChild.textContent = board.hideExtras ? '표시' : '숨기기';
+      restorePosition(position);
     }
 
     function keyboard(event) {
@@ -732,7 +776,7 @@ const narrativeBoard = (() => {
       render();
     }
     close.focus({ preventScroll: true });
-    showFirstRow();
+    centerRows();
   }
 
   return { isValid, open, renderMini };

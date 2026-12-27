@@ -139,13 +139,15 @@
 .narrative-board-dialog button:focus-visible { outline: 2px solid #ffd878; outline-offset: -2px; }
 .narrative-board-footer {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: auto auto minmax(0, 1fr);
   padding-bottom: max(5px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--board-border);
   background: #182d48;
 }
 .narrative-board-footer button { font-size: .74rem; word-break: keep-all; }
-.narrative-board-footer button:first-child {
+.narrative-board-footer button { padding-inline: 9px; }
+.narrative-board-footer button:last-child { justify-self: end; min-width: 80px; }
+.narrative-board-footer button:nth-child(2) {
   border-color: #e8c783;
   background: #e7c580;
   color: #2d3741;
@@ -158,12 +160,13 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  overflow-anchor: none;
   overscroll-behavior: contain;
   touch-action: pan-y;
   background: radial-gradient(circle, #b2cce532 .7px, transparent 1px) center / 14px 14px, #334b61;
 }
 .narrative-board-timeline {
-  --board-card-height: 68px;
+  --board-card-height: 50px;
   --board-row-gap: 7px;
   --rail-column: 1;
   --stage-column: 2;
@@ -175,8 +178,8 @@
   padding-inline: 6px;
   /* Keep both ends reachable at the center even with only the default rows.
      Reserve real scrollable space, not alignment-only margins. */
-  padding-block: max(14px, calc(50dvh - 65px));
-  padding-block: max(14px, calc(50cqh - 18px));
+  padding-block: max(14px, calc(50dvh - 45px));
+  padding-block: max(14px, 50cqh);
   min-width: 0;
 }
 .narrative-board-timeline:empty { padding-block: 14px; }
@@ -241,7 +244,7 @@
   --board-banner-ink: color-mix(in srgb, var(--block-color) 25%, #102236);
   grid-area: 1 / var(--stage-column);
   display: grid;
-  grid-template-rows: auto minmax(44px, 1fr);
+  grid-template-rows: auto minmax(26px, 1fr);
   min-width: 0;
   border: 1px solid #60778b;
   border-radius: 8px;
@@ -296,7 +299,6 @@
 .narrative-board-mini-card.is-extra:not(.has-name) { grid-template-rows: minmax(0, 1fr); }
 .narrative-board-mini-card.is-extra .narrative-board-mini-title { background: transparent; color: #52718a; }
 .narrative-board-mini-card.is-extra .narrative-board-mini-title[hidden] { display: none; }
-.narrative-board-mini-card.is-empty-extra .narrative-board-mini-body span { color: #52718a; font-weight: 500; }
 .narrative-board-mini-body > span.is-truncated {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -306,7 +308,7 @@
 }
 .narrative-board-block .narrative-board-block-title {
   display: block;
-  padding: 6px 8px 2px;
+  padding: 4px 8px 1px;
   font: 600 .74rem/1.35 system-ui, sans-serif;
   color: var(--board-accent);
   white-space: normal;
@@ -337,7 +339,6 @@
 }
 .narrative-board-block.is-extra.has-name .narrative-board-block-body { min-height: 26px; padding-top: 2px; }
 .narrative-board-extra-text { white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; min-width: 0; }
-.narrative-board-extra-placeholder { color: #52718a; font-size: .72rem; font-weight: 500; }
 .narrative-board-block .narrative-board-block-body {
   display: flex;
   flex-wrap: wrap;
@@ -345,8 +346,8 @@
   align-items: flex-start;
   justify-content: flex-start;
   gap: 4px;
-  min-height: 44px;
-  padding: 4px 7px 7px;
+  min-height: 26px;
+  padding: 2px 7px 4px;
   font: 600 .85rem/1.4 system-ui, sans-serif;
 }
 .narrative-board-block-body > .narrative-board-banner {

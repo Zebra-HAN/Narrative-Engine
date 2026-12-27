@@ -100,7 +100,7 @@ const plotStructure = (() => {
     const body = element('textarea');
     body.value = block.body || '';
     const fields = element('div', undefined, 'plot-extra-fields');
-    fields.append(labelControl('추가 이름', name), labelControl('담긴 내용', body));
+    fields.append(labelControl('제목', name), labelControl('내용', body));
     const footer = element('footer');
     const reset = button('초기화', () => { name.value = ''; body.value = ''; });
     reset.classList.add('plot-reset');
@@ -119,6 +119,74 @@ const plotStructure = (() => {
     document.body.append(popup);
     close.autofocus = true;
     popup.showModal();
+  }
+
+  const verb = {'얻기':'얻고','지키기':'지키고','되찾기':'되찾고','벗어나기':'벗어나고','바꾸기':'바꾸고','늘리기':'늘리고','획득(충족)':'얻고','획득':'얻고','유지':'지키고','회복':'되찾고','해소':'해소하고','변화':'바꾸고','강화':'늘리고'};
+  const particle = (s,a,b) => {const n=s.charCodeAt(s.length-1)-0xAC00;return s+(n>=0&&n<11172&&n%28?a:b);};
+  function composeNeed(a, id) {
+    const name=a.subtype||a.name||'', d=a.direction||'', t=a.target||'';
+    if (!name) return '';
+    const removeDot = x=>x.replace(/[.!?。]+$/, '');
+    const relationalFrom = ['B04','B06','B07'].includes(id) || (id==='B05' && name==='신뢰받기');
+    const prefix = t && !name.includes(t) ? t+(relationalFrom?'에게 ':'에 관해 ') : '';
+    const changeWord = d==='되찾기'?'다시 ':d==='지키기'?'계속 ':d==='늘리기'?'더 ':'';
+    if(id==='A01')return (name==='수명 연장'||d==='늘리기'?'수명을 늘리고':'살아남고')+' 싶다.';
+    if(id==='A02' && t) return changeWord+particle(t,'을','를')+' '+(name==='갈증 해소'||/^(물|음료|주스)$/.test(t)?'마시고':'먹고')+' 싶다.';
+    if(id==='A02') return changeWord+(name==='갈증 해소'?'갈증을 해소하고':name==='맛·미식'?'좋아하는 맛을 즐기고':name==='허기 해소'?'허기를 해소하고':'먹고')+' 싶다.';
+    if(id==='C01' && t) {
+      const n=name==='인정·명예'?'인정':name==='평판·명예'?'좋은 평판과 명예':name;
+      const end=d==='되찾기'?'되찾고':d==='지키기'?'지키고':d==='늘리기'?'더 많이 받고':'받고';
+      return t+'에게 '+particle(n,'을','를')+' '+end+' 싶다.';
+    }
+    if(id==='G01' && t)return particle(t,'을','를')+' 안전하게 지키고 싶다.';
+    if(id==='H07' && t)return t+'에게 앙갚음하고 싶다.';
+    if(id==='A05' && name==='신변 안전')return prefix+(d==='되찾기'?'안전한 상태를 되찾고':d==='지키기'?'안전하게 지내고':'안전을 확보하고')+' 싶다.';
+    if(id==='F07' && name==='미래에 대한 희망') return (t?t+'에 대한 희망':'미래에 대한 희망')+'을 '+(d==='되찾기'?'되찾고':d==='지키기'?'간직하고':'갖고')+' 싶다.';
+    if(id==='A03' && name==='수면·피로 회복')return prefix+(d==='지키기'?'충분히 쉴 수 있는 상태를 유지하고':'충분히 쉬고 피로를 풀고')+' 싶다.';
+    // Phrase-shaped subtypes already express their direction. Do not append a second verb.
+    // Marked fixed-direction choices and editable direct input remain readable.
+    const n=removeDot(name);
+    if(n.endsWith('싶음')) {
+      return prefix+changeWord+n.slice(0,-2)+'싶다.';
+    }
+    if(n.endsWith('필요함')) return prefix+changeWord+n.slice(0,-3)+'필요하다.';
+    if(n.endsWith('바람')) return prefix+n.slice(0,-2)+'바란다.';
+    if(n.endsWith('벗어남')) return prefix+n.slice(0,-3)+'벗어나고 싶다.';
+    if(n.endsWith('기')) {
+      // Conjugate fixed verbal labels using the final stem; use a plain quotation for
+      // exceptional labels rather than manufacturing an ungrammatical double predicate.
+      const stem=n.slice(0,-1);
+      const last=stem.at(-1);
+      if(last==='하'||last==='받'||last==='지'||last==='놓'||last==='되'||last==='알'||last==='먹'||last==='살'||last==='찾'||last==='내'||last==='이'||last==='들'||last==='나')return prefix+changeWord+stem+'고 싶다.';
+      return prefix+'“'+n+'”라는 바람을 이루고 싶다.';
+    }
+    if(n.endsWith('회복')||n.endsWith('해소')||n.endsWith('완화')||n.endsWith('극복')||n.endsWith('유지')) {
+      const k=n.slice(-2), base=n.slice(0,-2).trim();
+      if(base)return prefix+particle(base,'을','를')+' '+k+'하고 싶다.';
+    }
+    const ending=d==='벗어나기'||d==='해소'?particle(n,'에서','에서')+' 벗어나고'
+      :particle(n,'을','를')+' '+(verb[d]||'원하고');
+    return prefix+(d?ending+' 싶다.':particle(n,'을','를')+' 원한다.');
+  }
+
+  // A board-wide roll selects one independent representative per built-in block.
+  // Persist the same choice IDs and generated text as the individual editor.
+  function randomChoice(block, phase, random = Math.random) {
+    const pick = list => list[Math.floor(random() * list.length)];
+    const role = block.plotRole;
+    if (role === 'need' || role === 'want') {
+      const row = pick(role === 'need' ? NEED_CREATOR_V2.rows : rows(role).filter(r => !r.status));
+      if (!row) return null;
+      const plot = { id: row.id, name: row.name };
+      const body = role === 'need' ? composeNeed(plot, row.id) : row.name;
+      return { body, plot: { ...plot, generatedBody: body } };
+    }
+    const catalog = STORY_STAGE_CHOICES_V1.values?.[role] ?? STORY_STAGE_CHOICES_V1.stages[phase];
+    // Combination/detail groups are deliberately excluded: each roll is a single idea.
+    const row = pick(catalog?.groups.flatMap(group => group.rows) || []);
+    if (!row) return null;
+    const body = row.name;
+    return { body, plot: { stageChoices: JSON.stringify([{id: row.id, details: []}]), stageGeneratedBody: body } };
   }
 
   function editor(block, board, {element, button, labelControl, apply, attachDialogSwipe, rename = false}) {
@@ -498,56 +566,12 @@ const plotStructure = (() => {
       active.subtype = value;
       updateMotivePreview();
     }
-    const verb = {'얻기':'얻고','지키기':'지키고','되찾기':'되찾고','벗어나기':'벗어나고','바꾸기':'바꾸고','늘리기':'늘리고','획득(충족)':'얻고','획득':'얻고','유지':'지키고','회복':'되찾고','해소':'해소하고','변화':'바꾸고','강화':'늘리고'};
-    const particle = (s,a,b) => {const n=s.charCodeAt(s.length-1)-0xAC00;return s+(n>=0&&n<11172&&n%28?a:b);};
     function compose() {
       const one = a => {
         const name=a.subtype||a.name||'', d=a.direction||'', t=a.target||'';
         if(isValue) return valueText(a);
         if(!name) return '';
-        if(isNeed) {
-          const id=currentRow()?.id, removeDot = x=>x.replace(/[.!?。]+$/, '');
-          const relationalFrom = ['B04','B06','B07'].includes(id) || (id==='B05' && name==='신뢰받기');
-          const prefix = t && !name.includes(t) ? t+(relationalFrom?'에게 ':'에 관해 ') : '';
-          const changeWord = d==='되찾기'?'다시 ':d==='지키기'?'계속 ':d==='늘리기'?'더 ':'';
-          if(id==='A01')return (name==='수명 연장'||d==='늘리기'?'수명을 늘리고':'살아남고')+' 싶다.';
-          if(id==='A02' && t) return changeWord+particle(t,'을','를')+' '+(name==='갈증 해소'||/^(물|음료|주스)$/.test(t)?'마시고':'먹고')+' 싶다.';
-          if(id==='A02') return changeWord+(name==='갈증 해소'?'갈증을 해소하고':name==='맛·미식'?'좋아하는 맛을 즐기고':name==='허기 해소'?'허기를 해소하고':'먹고')+' 싶다.';
-          if(id==='C01' && t) {
-            const n=name==='인정·명예'?'인정':name==='평판·명예'?'좋은 평판과 명예':name;
-            const end=d==='되찾기'?'되찾고':d==='지키기'?'지키고':d==='늘리기'?'더 많이 받고':'받고';
-            return t+'에게 '+particle(n,'을','를')+' '+end+' 싶다.';
-          }
-          if(id==='G01' && t)return particle(t,'을','를')+' 안전하게 지키고 싶다.';
-          if(id==='H07' && t)return t+'에게 앙갚음하고 싶다.';
-          if(id==='A05' && name==='신변 안전')return prefix+(d==='되찾기'?'안전한 상태를 되찾고':d==='지키기'?'안전하게 지내고':'안전을 확보하고')+' 싶다.';
-          if(id==='F07' && name==='미래에 대한 희망') return (t?t+'에 대한 희망':'미래에 대한 희망')+'을 '+(d==='되찾기'?'되찾고':d==='지키기'?'간직하고':'갖고')+' 싶다.';
-          if(id==='A03' && name==='수면·피로 회복')return prefix+(d==='지키기'?'충분히 쉴 수 있는 상태를 유지하고':'충분히 쉬고 피로를 풀고')+' 싶다.';
-          // Phrase-shaped subtypes already express their direction. Do not append a second verb.
-          // Marked fixed-direction choices and editable direct input remain readable.
-          const n=removeDot(name);
-          if(n.endsWith('싶음')) {
-            return prefix+changeWord+n.slice(0,-2)+'싶다.';
-          }
-          if(n.endsWith('필요함')) return prefix+changeWord+n.slice(0,-3)+'필요하다.';
-          if(n.endsWith('바람')) return prefix+n.slice(0,-2)+'바란다.';
-          if(n.endsWith('벗어남')) return prefix+n.slice(0,-3)+'벗어나고 싶다.';
-          if(n.endsWith('기')) {
-            // Conjugate fixed verbal labels using the final stem; use a plain quotation for
-            // exceptional labels rather than manufacturing an ungrammatical double predicate.
-            const stem=n.slice(0,-1);
-            const last=stem.at(-1);
-            if(last==='하'||last==='받'||last==='지'||last==='놓'||last==='되'||last==='알'||last==='먹'||last==='살'||last==='찾'||last==='내'||last==='이'||last==='들'||last==='나')return prefix+changeWord+stem+'고 싶다.';
-            return prefix+'“'+n+'”라는 바람을 이루고 싶다.';
-          }
-          if(n.endsWith('회복')||n.endsWith('해소')||n.endsWith('완화')||n.endsWith('극복')||n.endsWith('유지')) {
-            const k=n.slice(-2), base=n.slice(0,-2).trim();
-            if(base)return prefix+particle(base,'을','를')+' '+k+'하고 싶다.';
-          }
-          const ending=d==='벗어나기'||d==='해소'?particle(n,'에서','에서')+' 벗어나고'
-            :particle(n,'을','를')+' '+(verb[d]||'원하고');
-          return prefix+(d?ending+' 싶다.':particle(n,'을','를')+' 원한다.');
-        }
+        if(isNeed) return composeNeed(a, currentRow()?.id);
         if(isWant) return [name,a.targetSource==='choice'?t:''].filter(Boolean).join(' · ');
         return (t?t+'을 대상으로 ':'')+name+'를 목표로 한다.';
       };
@@ -1077,5 +1101,5 @@ const plotStructure = (() => {
     try { return [plot.subtype||plot.name,...JSON.parse(extra).map(entry=>entry.subtype||entry.name)].filter(Boolean).join(' · '); }
     catch { return plot.subtype||plot.name; }
   }
-  return {roles,colors,editor,evidence,costSummary,displayBody,displayTitle,endingOutcome,resultOptions,motiveGroups};
+  return {roles,colors,editor,evidence,costSummary,displayBody,displayTitle,endingOutcome,resultOptions,motiveGroups,randomChoice};
 })();
