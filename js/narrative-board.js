@@ -117,7 +117,7 @@ const narrativeBoard = (() => {
       } catch {}
     }
     if (!body) return result.concat(fallback);
-    if (block.plotRole) return result.concat(body);
+    if (block.plotRole && !plot.stageChoices) return result.concat(body);
     // Retired catalog IDs can still have their original generated text saved.
     const generated = plot.stageGeneratedBody === body;
     const generatedParts = segment => {
@@ -126,7 +126,7 @@ const narrativeBoard = (() => {
     };
     if (!plot.stageChoices) return result.concat(generated ? body.split(/ \| |\n/).flatMap(generatedParts) : [body]);
 
-    const stage = STORY_STAGE_CHOICES_V1.stages[block.stageSlot] ??
+    const stage = STORY_STAGE_CHOICES_V1.values?.[block.plotRole] ?? STORY_STAGE_CHOICES_V1.stages[block.stageSlot] ??
       STORY_STAGE_CHOICES_V1.stages.find(item => item.stage === block.title);
     if (!stage) return result.concat(generated ? body.split(/ \| |\n/).flatMap(generatedParts) : [body]);
     const parts = new Map();
@@ -611,12 +611,17 @@ const narrativeBoard = (() => {
               const target = board.blocks.find(entry => entry.id === linkedResult.id);
               if (!target) return;
               target.body = linkedResult.body;
-              const { additionalCosts, additionalRewards } = target.plot ?? {};
-              target.plot = { name: linkedResult.label, generatedBody: linkedResult.body,
-                ...(linkedResult.primaryBody ? { entryText: linkedResult.primaryBody } : {}),
-                ...(linkedResult.outcome ? { outcome: linkedResult.outcome } : {}),
-                ...(additionalCosts !== undefined ? { additionalCosts } : {}),
-                ...(additionalRewards !== undefined ? { additionalRewards } : {}) };
+              if (linkedResult.keepChoices && target.plot?.stageChoices) {
+                // A Need suggestion adds a sentence without discarding selected rewards.
+                delete target.plot.stageGeneratedBody;
+              } else {
+                const { additionalCosts, additionalRewards } = target.plot ?? {};
+                target.plot = { name: linkedResult.label, generatedBody: linkedResult.body,
+                  ...(linkedResult.primaryBody ? { entryText: linkedResult.primaryBody } : {}),
+                  ...(linkedResult.outcome ? { outcome: linkedResult.outcome } : {}),
+                  ...(additionalCosts !== undefined ? { additionalCosts } : {}),
+                  ...(additionalRewards !== undefined ? { additionalRewards } : {}) };
+              }
             }
           });
           timeline.querySelector(`[data-block="${block.id}"] button:not([hidden])`)?.focus({ preventScroll: true });

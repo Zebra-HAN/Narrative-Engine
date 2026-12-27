@@ -124,13 +124,13 @@ const plotStructure = (() => {
   function editor(block, board, {element, button, labelControl, apply, attachDialogSwipe, rename = false}) {
     if (rename) return extraEditor(block, {element, button, labelControl, apply, attachDialogSwipe});
     const role = block.plotRole, isValue = role === 'reward' || role === 'cost';
-    const isNeed = role === 'need', isWant = role === 'want', isStage = !role;
+    const isNeed = role === 'need', isWant = role === 'want', isStage = !role || isValue;
     const isMotive = isNeed || isWant;
-    const stageData = isStage ? (Number.isInteger(block.stageSlot)
+    const stageData = isValue ? STORY_STAGE_CHOICES_V1.values[role] : isStage ? (Number.isInteger(block.stageSlot)
       ? STORY_STAGE_CHOICES_V1.stages[block.stageSlot]
       : STORY_STAGE_CHOICES_V1.stages.find(s => s.stage === block.title)) : null;
     const draft = {...block.plot}, need = primary(board,'need'), want = primary(board,'want');
-    const isEnding = isStage && (block.stageSlot === 6 || (block.stageSlot === undefined && block.title === '결말'));
+    const isEnding = !role && (block.stageSlot === 6 || (block.stageSlot === undefined && block.title === '결말'));
     const themed = isMotive || isValue || Boolean(stageData) || isEnding;
     const originalEndingOutcome = isEnding ? endingOutcome(block,board) : '';
     const linkedRole = isNeed?'reward':null;
@@ -156,7 +156,7 @@ const plotStructure = (() => {
     }
     if (isWant) popup.classList.add('plot-want');
     if (isNeed) popup.classList.add('plot-need');
-    if (isValue) popup.classList.add('plot-value');
+    if (isValue && !stageData) popup.classList.add('plot-value');
     if (isEnding) popup.classList.add('plot-ending');
     if (stageData) popup.classList.add('plot-stage-menu');
     const diagram = element('div', undefined, 'plot-design');
@@ -165,10 +165,19 @@ const plotStructure = (() => {
     const body = element('textarea',undefined,'plot-body');
     if (isMotive) body.rows = 1;
     body.value = block.body || ''; body.setAttribute('aria-label','작품 맥락 직접 입력');
-    body.placeholder = isStage ? '이 단계에서 일어나는 일을 작성하세요.' : '완성된 문장을 직접 작성하거나 선택지를 조합하세요.';
+    // Older value records could be displayed from their fields without a body.
+    if (isValue && !body.value && !draft.stageChoices) {
+      let oldEntries = [];
+      try {
+        const parsed = JSON.parse(draft[extraKey] || '[]');
+        if (Array.isArray(parsed)) oldEntries = parsed.filter(Boolean);
+      } catch {}
+      body.value = [draft, ...oldEntries].map(valueText).filter(Boolean).join(' / ');
+    }
+    body.placeholder = isValue ? '선택한 내용에 세부 내용을 덧붙일 수 있어요.' : isStage ? '이 단계에서 일어나는 일을 작성하세요.' : '완성된 문장을 직접 작성하거나 선택지를 조합하세요.';
     const previewBox = element('div',undefined,'plot-result');
     const resultHead = element('div',undefined,'plot-result-head');
-    const resultLabel = element('span', isStage ? '단계 내용' : isNeed ? '완성된 욕구' : isWant ? '보드에 표시될 목표' : '완성된 내용');
+    const resultLabel = element('span', isValue ? valueName : isStage ? '단계 내용' : isNeed ? '완성된 욕구' : isWant ? '보드에 표시될 목표' : '완성된 내용');
     const regenerate = button(isWant?'선택 내용으로 되돌리기':'조합 반영',()=>{body.value=compose();manual=false;pendingResult=null;refresh();drawLinked();});
     resultHead.append(resultLabel, regenerate);
     previewBox.append(resultHead, body);
@@ -297,7 +306,7 @@ const plotStructure = (() => {
           const selected = stageSelected.find(e=>e.id===row.id);
           if (!selected) available.push(row);
           const item = button(row.name, () => {
-            if (selected && stageFocused === row.id) {
+            if (selected && (!row.details.length || stageFocused === row.id)) {
               stageSelected = stageSelected.filter(e=>e!==selected);
               stageFocused = undefined;
             } else {
@@ -463,7 +472,7 @@ const plotStructure = (() => {
       manual = false;
       pendingResult = null;
     }
-    if(isValue && draft[extraKey]) try { entries=JSON.parse(draft[extraKey]).filter(x=>x && typeof x==='object' && !Array.isArray(x) && Object.values(x).every(v=>typeof v==='string')); } catch {}
+    if(isValue && !stageData && draft[extraKey]) try { entries=JSON.parse(draft[extraKey]).filter(x=>x && typeof x==='object' && !Array.isArray(x) && Object.values(x).every(v=>typeof v==='string')); } catch {}
     const oldIds = id => NEED_CREATOR_V2.legacy[id] || [id];
     const currentRow = () => menu.find(r=>r.id===active.id) || (isNeed ? menu.find(r=>oldIds(active.id).includes(r.id)) : isValue ? data.values.find(r=>r.id===active.id) : undefined);
     const rowOld = () => isNeed && !menu.some(r=>r.id===active.id) ? data.need.find(r=>r.id===active.id) : undefined;
@@ -779,7 +788,10 @@ const plotStructure = (() => {
       let extras=[];
       try { extras=JSON.parse(linkedBlock.plot?.additionalRewards || '[]').map(valueText).filter(Boolean); } catch {}
       for(const item of options){
-        const result={...item,primaryBody:item.body,body:[item.body,...extras].join(' / ')};
+        const keepChoices = !!linkedBlock.plot?.stageChoices;
+        const current = linkedBlock.body || '';
+        const combined = current.split(' | ').includes(item.body) ? current : [current,item.body].filter(Boolean).join(' | ');
+        const result={...item,keepChoices,primaryBody:item.body,body:keepChoices ? combined : [item.body,...extras].join(' / ')};
         const selected=pendingResult?.body===result.body;
         const b=button(item.label+' · '+item.body,()=>{pendingResult=selected?null:result;drawLinked();});
         b.setAttribute('aria-pressed',String(selected));linked.append(b);
@@ -959,6 +971,11 @@ const plotStructure = (() => {
     function resetDraft() {
       query.value='';
       if (stageData) {
+        if (isValue) {
+          for (const key of Object.keys(draft)) if (key !== 'outcome') delete draft[key];
+          entries=[];
+        }
+        if (isEnding) { outcomeValue=''; endingSelectionChanged=true; }
         stageAuto=true;body.value='';filterGroup='';
         delete draft.stageChoices;
         delete draft.stageGeneratedBody;
@@ -977,11 +994,15 @@ const plotStructure = (() => {
       if (catalog) footer.append(randomPick);
     }
     function commit(linkedResult) {
-      if(isValue){
+      if(isValue && !stageData){
         const extra=entries.filter(e=>Object.values(e).some(Boolean));
         if(extra.length)draft[extraKey]=JSON.stringify(extra);else delete draft[extraKey];
       }
       if (stageData) {
+        if (isValue && (stageChanged || body.value !== block.body)) {
+          delete draft.generatedBody;
+          if (!body.value) for (const key of Object.keys(draft)) if (key !== 'outcome') delete draft[key];
+        }
         if (stageChanged) {
           if (stageSelected.length) draft.stageChoices=JSON.stringify(stageSelected);
           else delete draft.stageChoices;
@@ -992,7 +1013,7 @@ const plotStructure = (() => {
         }
       }
       if(isEnding && (endingSelectionChanged || originalEndingOutcome)) draft.outcome=outcomeValue;
-      if ((isMotive || isValue) && body.value === block.body) {
+      if ((isMotive || (isValue && !stageData)) && body.value === block.body) {
         if (block.plot?.generatedBody !== undefined) draft.generatedBody = block.plot.generatedBody;
       } else if(!isStage){if(manual)delete draft.generatedBody;else draft.generatedBody=body.value;}
       popup.close();
