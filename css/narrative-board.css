@@ -848,3 +848,12 @@ dialog.plot-workroom.kw-room { width:min(1200px,98vw);height:min(920px,98dvh); }
   height: clamp(96px, 24dvh, 240px);
 }
 .kw-room .kw-grid button { scroll-margin-block: 8px; }
+.kw-room .kw-extra-title {
+  display:block; padding:12px 8px 2px; margin-top:5px;
+  border-top:1px solid #405670; color:var(--plot-accent); font-size:12px;
+}
+.kw-room .plot-categories button.kw-has-choice::after {
+  content:""; width:5px; height:5px; border-radius:50%; background:var(--plot-accent);
+  margin-left:auto; flex:none;
+}
+.kw-room .kw-grid button.kw-long { overflow-wrap:anywhere; line-height:1.35; }

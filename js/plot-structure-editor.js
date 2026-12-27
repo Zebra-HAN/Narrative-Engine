@@ -158,7 +158,10 @@ const plotStructure = (() => {
     const endingCaseList = element('div');
     const endingCases = caseDisclosure('실제 작품 사례 (스포일러 포함)', endingCaseList, 'plot-ending-cases');
     let category, active = draft, entries = [], filter = '전체', manual = Boolean(body.value && body.value !== draft.generatedBody);
-    const stageRows = stageData?.groups.flatMap(g => g.rows) || [];
+    const extras = stageData?.extras || [];
+    const groups = [...(stageData?.groups || []), ...extras];
+    const stageRows = groups.flatMap(g => g.rows);
+    const labels = new Map(extras.flatMap(g => g.rows.map(row => [row.id,g.name])));
     const stageRow = id => stageRows.find(r => r.id === id);
     let stageSelected = [], stageFocused, stageGroup = stageData?.groups[0]?.name;
     let stageChanged = false, stageAuto = !body.value || body.value === draft.stageGeneratedBody;
@@ -169,9 +172,9 @@ const plotStructure = (() => {
           Array.isArray(e.details) && e.details.every(d => typeof d === 'string'));
       } catch {}
       stageFocused = stageSelected.find(e => stageRow(e.id))?.id;
-      if (stageFocused) stageGroup = stageData.groups.find(g => g.rows.some(r => r.id === stageFocused)).name;
+      if (stageFocused) stageGroup = groups.find(g => g.rows.some(r => r.id === stageFocused)).name;
     }
-    // A saved draft may still reference a retired P02/P03 option.
+    // A saved draft may still reference a retired stage option.
     // Keep the actual writing as manual text instead of regenerating from stale IDs.
     const catalog = stageData?.keywordVersion;
     if (catalog && stageSelected.some(e => !stageRow(e.id))) {
@@ -220,8 +223,9 @@ const plotStructure = (() => {
       available = [];
       const term = query.value.trim().toLowerCase();
       sidebar.replaceChildren();
-      const tabs = [{name:'', icon:'layers', rows:stageRows}, ...stageData.groups];
+      const tabs = [{name:'', icon:'layers', rows:stageRows}, ...groups];
       for (const group of tabs) {
+        if (group === extras[0]) sidebar.append(element('strong','조합','kw-extra-title'));
         const tab = button('', () => {
           dismissDetails();
           filterGroup = group.name;
@@ -229,16 +233,19 @@ const plotStructure = (() => {
           drawKeywords();
           right.scrollTop = 0;
           const current = sidebar.querySelector('[aria-pressed=true]');
-          current.focus({preventScroll:true});
-          current.scrollIntoView({block:'nearest',inline:'nearest'});
+          current?.focus({preventScroll:true});
+          current?.scrollIntoView({block:'nearest',inline:'nearest'});
         });
         if (!group.name) tab.append(plotMotiveIcons.icon(group.icon));
         tab.append(element('span',group.name || '전체'));
+        if (extras.includes(group) && group.rows.some(r=>stageSelected.some(e=>e.id===r.id)))
+          tab.classList.add('kw-has-choice');
         tab.setAttribute('aria-pressed',String(filterGroup === group.name));
         sidebar.append(tab);
       }
       choices.replaceChildren();
-      for (const group of stageData.groups) {
+      for (const group of groups) {
+        if (!filterGroup && !term && extras.includes(group)) continue;
         if (filterGroup && group.name !== filterGroup) continue;
         const matches = group.rows.filter(row =>
           [group.name,row.name,row.desc,...row.details].some(v=>v.toLowerCase().includes(term)));
@@ -278,7 +285,7 @@ const plotStructure = (() => {
     const stageCases = caseDisclosure('단계별 실제 작품 사례 (스포일러 포함)', stageCaseList, 'plot-stage-cases');
     const stageParts = () => stageSelected.map(e => {
       const row = stageRow(e.id);
-      if (catalog) return row.name + (e.details.length ? ' ・ ' + e.details.join('/') : '');
+      if (catalog) return (labels.has(e.id) ? labels.get(e.id) + ' › ' : '') + row.name + (e.details.length ? ' ・ ' + e.details.join('/') : '');
       return row ? (e.details.length ? row.name + ' · ' + e.details.join(' / ') : row.name) : e.details.join(' / ');
     }).filter(Boolean);
     const stageText = () => stageParts().join(catalog ? ' | ' : '\n');
@@ -368,7 +375,7 @@ const plotStructure = (() => {
       detail.replaceChildren();
       const selected = stageSelected.find(e=>e.id===stageFocused);
       const activeRow = stageRow(stageFocused);
-      if (selected && activeRow) {
+      if (selected && activeRow && activeRow.details.length) {
         const box = element('section', undefined,'plot-option plot-stage-details');
         box.append(element('h3',activeRow.name+' · 세부 선택'));
         if (catalog) {
