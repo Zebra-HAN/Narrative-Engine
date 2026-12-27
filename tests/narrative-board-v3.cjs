@@ -145,7 +145,11 @@ const { chromium } = require('playwright');
       assert(await dialog.locator('.is-companion .narrative-board-block-title').evaluateAll(titles =>
         titles.every(title => title.scrollWidth <= title.clientWidth + 1)));
       assert(mobile ? expandedSizes[0][0] === sizes[0][0] : expandedSizes[0][0] < sizes[0][0]);
-      assert(expandedSizes.every(([w, h]) => w > 0 && h >= 60));
+      assert(expandedSizes.every(([w, h]) => w > 0 && h >= 44));
+      assert(await dialog.locator('.is-extra').evaluateAll(nodes => nodes.every(node =>
+        node.offsetHeight < 68 && getComputedStyle(node).backgroundColor === 'rgb(195, 217, 237)' &&
+        node.querySelector('.narrative-board-block-title').hidden &&
+        node.querySelector('.narrative-board-block-body').textContent === '추가')));
       assert(await timeline.evaluate(node => {
         const box = node.getBoundingClientRect();
         const extraRows = [...node.querySelectorAll('.narrative-board-row')].filter(row => row.querySelector('.is-extra'));
@@ -161,9 +165,13 @@ const { chromium } = require('playwright');
       const extras = (await read()).blocks.filter(block => block.afterStage === 0);
       const extra = dialog.locator(`[data-block="${extras[1].id}"]`);
       await button('이름 없는 블록 내용 편집', extra).click();
-      await editor.getByLabel('블록 이름').fill(extraTitle);
-      await editor.getByLabel('작품 맥락 직접 입력').fill('여기에 적어 둔 단서');
+      await editor.getByLabel('추가 이름').fill(extraTitle);
+      await editor.getByLabel('담긴 내용').fill('여기에 적어 둔 단서');
       await button('적용', editor).click();
+      assert.equal(await extra.locator('.narrative-board-block-title').textContent(), extraTitle);
+      assert.equal(await extra.locator('.narrative-board-extra-text').textContent(), '여기에 적어 둔 단서');
+      assert.equal(await extra.locator('.narrative-board-banner').count(), 0);
+      assert.equal(await extra.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(195, 217, 237)');
       const beforeDelete = await read();
       await remove.click();
       assert.equal((await read()).blocks.length, 12);
@@ -197,7 +205,8 @@ const { chromium } = require('playwright');
       assert(third && third.x < threeExtras.find(card => card.title === '전환').x);
       await undo.click();
       const extrasToDelete = dialog.locator('.narrative-board-block.is-extra .narrative-board-block-title');
-      await extrasToDelete.first().click();
+      await button('이름 없는 블록 내용 편집', dialog).click();
+      await button('취소', editor).click();
       await remove.click();
       assert(await expanded());
       await extrasToDelete.first().click();
@@ -300,6 +309,8 @@ const { chromium } = require('playwright');
         for (const [index, title] of ['근본적 욕구 · Need', '구체적 목표 · Want', '보상', '대가·손실'].entries()) {
           await button(title + ' 내용 편집', dialog).click();
           await editor.getByRole('heading', { name: title, exact: true }).waitFor();
+          assert.equal(await editor.evaluate(node => getComputedStyle(node).getPropertyValue('--plot-accent').trim()),
+            ['#91C9F3', '#7ADDB9', '#f1cc7c', '#f1cc7c'][index]);
           const field = editor.getByLabel('작품 맥락 직접 입력');
           await field.fill(title + ' 작성 내용');
           if (index === 1) {

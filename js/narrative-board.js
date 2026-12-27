@@ -558,7 +558,7 @@ const narrativeBoard = (() => {
         board.hideExtras = false;
         selectedId = block.id;
       });
-      const card = timeline.querySelector(`[data-block="${selectedId}"] .narrative-board-block-title`);
+      const card = timeline.querySelector(`[data-block="${selectedId}"]`);
       card?.scrollIntoView({ block: 'nearest' });
     }
 
@@ -606,7 +606,7 @@ const narrativeBoard = (() => {
                 ...(additionalRewards !== undefined ? { additionalRewards } : {}) };
             }
           });
-          timeline.querySelector(`[data-block="${block.id}"] .narrative-board-block-title`)?.focus({ preventScroll: true });
+          timeline.querySelector(`[data-block="${block.id}"] button:not([hidden])`)?.focus({ preventScroll: true });
         }
       });
     }
@@ -619,7 +619,9 @@ const narrativeBoard = (() => {
         const selected = node.dataset.block === blockId;
         node.classList.toggle('is-selected', selected);
         node.classList.toggle('plot-related', Boolean(current && !selected && plotStructure.evidence(current, other).length));
-        node.firstElementChild.setAttribute('aria-pressed', selected);
+        const pick = node.firstElementChild;
+        pick.setAttribute('aria-pressed', selected);
+        if (pick.hidden) node.lastElementChild.setAttribute('aria-pressed', selected);
       }
       removeButton.disabled = !blockId;
     }
@@ -634,13 +636,22 @@ const narrativeBoard = (() => {
         node.classList.toggle('is-extra', rename);
         node.style.setProperty('--block-color', blockColor(block, stage));
         setCardPalette(node, block, rename);
-        const title = plotStructure.displayTitle(block);
+        const title = rename ? (block.title || '').trim() : plotStructure.displayTitle(block);
         const pick = button(title, () => select(block.id));
         pick.className = 'narrative-board-block-title';
         if (!title) pick.setAttribute('aria-label', '이름 없는 블록 선택');
         const edit = button('', () => openContent(block, rename));
-        for (const value of boardBannerTexts(block, board)) {
-          edit.append(element('span', value, 'narrative-board-banner'));
+        if (rename) {
+          // An unnamed free block has no header row; its entire surface edits the content.
+          pick.hidden = !title;
+          node.classList.toggle('has-name', Boolean(title));
+          const value = block.body || '';
+          if (value.trim()) edit.append(element('span', value, 'narrative-board-extra-text'));
+          else if (!title) edit.append(element('span', '추가', 'narrative-board-extra-placeholder'));
+        } else {
+          for (const value of boardBannerTexts(block, board)) {
+            edit.append(element('span', value, 'narrative-board-banner'));
+          }
         }
         edit.setAttribute('aria-label', (title || '이름 없는 블록') + ' 내용 편집');
         edit.className = 'narrative-board-block-body';

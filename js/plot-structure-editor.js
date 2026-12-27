@@ -83,7 +83,46 @@ const plotStructure = (() => {
     return Object.hasOwn(motiveTitles, block.plotRole) ? motiveTitles[block.plotRole][miniature ? 1 : 0] : block.title;
   }
 
+  // Free blocks have their own minimal editor, even if named after a story stage.
+  function extraEditor(block, {element, button, labelControl, apply, attachDialogSwipe}) {
+    const popup = element('dialog', undefined, 'plot-workroom plot-compact plot-board-theme plot-extra-editor');
+    popup.style.setProperty('--plot-accent', '#f1cc7c');
+    const header = element('header'), heading = element('h2', '추가 블록 편집');
+    heading.id = 'plot-workroom-title';
+    popup.setAttribute('aria-labelledby', heading.id);
+    const close = button('', () => popup.close());
+    close.setAttribute('aria-label', '닫기');
+    close.append(plotMotiveIcons.icon('x'));
+    header.append(heading, close);
+    const name = element('input');
+    name.type = 'text';
+    name.value = block.title || '';
+    const body = element('textarea');
+    body.value = block.body || '';
+    const fields = element('div', undefined, 'plot-extra-fields');
+    fields.append(labelControl('추가 이름', name), labelControl('담긴 내용', body));
+    const footer = element('footer');
+    const reset = button('초기화', () => { name.value = ''; body.value = ''; });
+    reset.classList.add('plot-reset');
+    const commit = () => {
+      popup.close();
+      apply(block.plot, body.value, null, undefined, null, name.value.trim());
+    };
+    footer.append(reset, button('취소', () => popup.close()), button('적용', commit));
+    popup.append(header, fields, footer);
+    const initial = JSON.stringify([name.value, body.value]);
+    attachDialogSwipe(popup, () => {
+      if (JSON.stringify([name.value, body.value]) === initial) popup.close();
+      else commit();
+    });
+    popup.addEventListener('close', () => popup.remove(), {once: true});
+    document.body.append(popup);
+    close.autofocus = true;
+    popup.showModal();
+  }
+
   function editor(block, board, {element, button, labelControl, apply, attachDialogSwipe, rename = false}) {
+    if (rename) return extraEditor(block, {element, button, labelControl, apply, attachDialogSwipe});
     const role = block.plotRole, isValue = role === 'reward' || role === 'cost';
     const isNeed = role === 'need', isWant = role === 'want', isStage = !role;
     const isMotive = isNeed || isWant;
@@ -103,7 +142,7 @@ const plotStructure = (() => {
     const valueLabel = row => row.name;
     const categories = [...new Set(menu.map(r => r.group))];
     const popup = element('dialog', undefined, 'plot-workroom plot-compact');
-    popup.style.setProperty('--plot-accent', themed ? '#f1cc7c' : roles[role]?.[1] || block.color || '#E8C477');
+    popup.style.setProperty('--plot-accent', isWant ? '#7ADDB9' : isNeed ? '#91C9F3' : themed ? '#f1cc7c' : roles[role]?.[1] || block.color || '#E8C477');
     const header = element('header'), heading = element('h2', displayTitle(block) || '블록 편집');
     heading.id = 'plot-workroom-title'; popup.setAttribute('aria-labelledby', heading.id);
     const close = button('닫기', () => popup.close());
@@ -116,6 +155,7 @@ const plotStructure = (() => {
       close.append(plotMotiveIcons.icon('x'));
     }
     if (isWant) popup.classList.add('plot-want');
+    if (isNeed) popup.classList.add('plot-need');
     if (isValue) popup.classList.add('plot-value');
     if (isEnding) popup.classList.add('plot-ending');
     if (stageData) popup.classList.add('plot-stage-menu');
@@ -861,11 +901,6 @@ const plotStructure = (() => {
     const name = element('input');
     name.type = 'text';
     name.value = block.title;
-    if (rename) {
-      const field = labelControl('블록 이름', name);
-      field.classList.add('plot-block-name');
-      right.append(field);
-    }
     query.oninput=paint;
     if(isStage){
       diagram.append(...(themed ? [] : [root]), previewBox);
@@ -962,7 +997,7 @@ const plotStructure = (() => {
       } else if(!isStage){if(manual)delete draft.generatedBody;else draft.generatedBody=body.value;}
       popup.close();
       const nextPlot = isStage ? (stageData || isEnding ? (Object.keys(draft).length ? draft : block.plot ? {} : undefined) : block.plot) : draft;
-      apply(nextPlot,body.value,null,undefined,linkedResult,rename ? name.value.trim() : undefined);
+      apply(nextPlot,body.value,null,undefined,linkedResult,undefined);
     }
     function confirmApply(linkedResult) {
       const replacements = [];

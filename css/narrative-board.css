@@ -242,8 +242,9 @@
 .narrative-board-row:not(.has-companion):not(.is-extra-row) > .narrative-board-block {
   grid-column: var(--stage-column) / -1;
 }
-.narrative-board-row.is-extra-row { --board-card-height: 60px; }
-.narrative-board-block.is-extra { border-color: #75879a; }
+.narrative-board-row.is-extra-row { --board-card-height: 44px; }
+.narrative-board-block.is-extra { border-color: #91aec4; background: #c3d9ed; color: #233f56; grid-template-rows: minmax(0, 1fr); }
+.narrative-board-block.is-extra.has-name { grid-template-rows: auto minmax(0, 1fr); }
 .narrative-board-block.plot-related { box-shadow: inset 0 0 0 1px #a6874c; }
 .narrative-board-block.is-selected {
   border-color: #ffd878;
@@ -295,7 +296,22 @@
   border-radius: 50%;
   background: currentColor;
 }
-.narrative-board-block.is-extra .narrative-board-block-title:empty::after { content: '추가 블록'; }
+.narrative-board-block.is-extra .narrative-board-block-title {
+  color: #52718a;
+  font-size: .68rem;
+  padding-block: 4px 0;
+}
+.narrative-board-block.is-extra .narrative-board-block-title[hidden] { display: none; }
+.narrative-board-block.is-extra .narrative-board-block-title::before { display: none; }
+.narrative-board-block.is-extra .narrative-board-block-body {
+  min-height: 40px;
+  padding-block: 5px;
+  align-content: center;
+  font-size: .83rem;
+}
+.narrative-board-block.is-extra.has-name .narrative-board-block-body { min-height: 26px; padding-top: 2px; }
+.narrative-board-extra-text { white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; min-width: 0; }
+.narrative-board-extra-placeholder { color: #52718a; font-size: .72rem; font-weight: 500; }
 .narrative-board-block .narrative-board-block-body {
   display: flex;
   flex-wrap: wrap;
@@ -911,3 +927,36 @@ dialog.plot-workroom.kw-room { width:min(1200px,98vw);height:min(920px,98dvh); }
   margin-left:auto; flex:none;
 }
 .kw-room .kw-grid button.kw-long { overflow-wrap:anywhere; line-height:1.35; }
+
+
+/* Want and Need have their own accents; every other board editor stays gold. */
+.plot-board-theme.plot-want { --motive-selected: #85DDB9; --motive-ink: #123F32; }
+.plot-board-theme.plot-need { --motive-selected: #A4D1F4; --motive-ink: #153B61; }
+.plot-board-theme.plot-motive :is(.plot-representative-cards, .plot-option, .plot-linked-results) button[aria-pressed="true"],
+.plot-board-theme.plot-motive footer button:last-child {
+  background: var(--motive-selected);
+  border-color: var(--motive-selected);
+  color: var(--motive-ink);
+}
+.plot-board-theme.plot-motive .plot-representative-cards button[aria-pressed="true"] svg { color: var(--motive-ink); }
+.plot-board-theme.plot-motive :is(h3, small, .plot-reset) { color: var(--plot-accent); }
+.plot-board-theme.plot-motive .plot-replace-confirm { border-color: var(--plot-accent); }
+
+/* Free-block editing uses the shared board header and footer, with only two fields. */
+.plot-extra-editor[open] { grid-template-rows: auto minmax(0, 1fr) auto; }
+.plot-extra-fields {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px clamp(12px, 4vw, 30px);
+}
+.plot-extra-fields label { color: var(--plot-accent); font-weight: 650; font-size: 14px; margin: 0 0 15px; gap: 6px; }
+.plot-extra-fields :is(input, textarea) {
+  background: #fff;
+  color: #112744;
+  border-color: #dce4ee;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 16px;
+  font-weight: 500;
+}
+.plot-extra-fields textarea { min-height: min(190px, 36dvh); resize: vertical; }
