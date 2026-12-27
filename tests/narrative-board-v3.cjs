@@ -102,6 +102,24 @@ const { chromium } = require('playwright');
           parseFloat(style.paddingTop) >= 12 && parseFloat(style.paddingBottom) >= 12 &&
           getComputedStyle(viewport).backgroundColor === 'rgb(51, 75, 97)';
       }));
+      // Even the untouched seven-stage template can scroll in both directions
+      // far enough to center the first and last rows. No extra blocks needed.
+      assert(await dialog.locator('.narrative-board-viewport').evaluate(node => {
+        const timeline = node.firstElementChild, first = timeline.firstElementChild, last = timeline.lastElementChild;
+        const initial = node.scrollTop, rect = node.getBoundingClientRect();
+        const center = (rect.top + rect.bottom) / 2;
+        const canCenter = row => {
+          const r = row.getBoundingClientRect();
+          node.scrollTop += (r.top + r.bottom) / 2 - center;
+          const after = row.getBoundingClientRect();
+          return Math.abs((after.top + after.bottom) / 2 - center) <= 2;
+        };
+        const enough = node.scrollHeight > node.clientHeight && initial > 0 &&
+          Math.abs(first.getBoundingClientRect().top - rect.top - 14) <= 2;
+        const firstCentered = canCenter(first), lastCentered = canCenter(last);
+        node.scrollTop = initial;
+        return enough && firstCentered && lastCentered;
+      }));
       const expanded = () => timeline.evaluate(node => node.classList.contains('has-extras'));
       const miniCards = mini.locator('foreignObject');
       const axis = () => mini.locator('.narrative-board-mini-axis').evaluate(node => node.getBBox().y);

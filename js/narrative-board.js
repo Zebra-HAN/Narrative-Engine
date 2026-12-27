@@ -512,6 +512,13 @@ const narrativeBoard = (() => {
       }
     }
 
+    // Start at the ordinary first row, while leaving room to scroll backwards
+    // and bring that first row (or forwards to the last) into the middle.
+    function showFirstRow() {
+      const leading = parseFloat(getComputedStyle(timeline).paddingTop) || 0;
+      viewport.scrollTop = Math.max(0, leading - 14);
+    }
+
     function showReset() {
       const confirm = element('dialog', undefined, 'narrative-board-confirm');
       confirm.setAttribute('aria-labelledby', 'board-reset-question');
@@ -524,7 +531,7 @@ const narrativeBoard = (() => {
         confirm.close();
         selectedId = undefined;
         change(() => { board = { ...template(), hideExtras: board.hideExtras }; });
-        viewport.scrollTop = 0;
+        showFirstRow();
       }));
       confirm.append(message, controls);
       confirm.addEventListener('close', () => { confirm.remove(); reset.focus(); }, { once: true });
@@ -720,6 +727,7 @@ const narrativeBoard = (() => {
       render();
     }
     close.focus({ preventScroll: true });
+    showFirstRow();
   }
 
   return { isValid, open, renderMini };

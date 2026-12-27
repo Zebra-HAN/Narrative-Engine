@@ -74,9 +74,9 @@
   inset: 0;
   box-sizing: border-box;
   width: min(900px, calc(100% - 12px));
-  height: fit-content;
+  height: min(850px, calc(100dvh - 12px));
   max-width: none;
-  max-height: min(850px, calc(100dvh - 32px));
+  max-height: none;
   margin: auto;
   padding: 0;
   border: 1px solid #bea470;
@@ -152,8 +152,8 @@
 }
 
 .narrative-board-viewport {
-  display: flex;
-  flex-direction: column;
+  /* Center any row under the user's finger without moving the dialog chrome. */
+  container-type: size;
   min-width: 0;
   min-height: 0;
   overflow-x: hidden;
@@ -172,11 +172,14 @@
   --columns: 18px minmax(0, 1.12fr) 8px minmax(0, 1fr);
   display: grid;
   gap: var(--board-row-gap);
-  padding: 14px 6px;
-  margin-block: auto;
-  flex: 0 0 auto;
+  padding-inline: 6px;
+  /* Keep both ends reachable at the center even with only the default rows.
+     Reserve real scrollable space, not alignment-only margins. */
+  padding-block: max(14px, calc(50dvh - 65px));
+  padding-block: max(14px, calc(50cqh - 18px));
   min-width: 0;
 }
+.narrative-board-timeline:empty { padding-block: 14px; }
 .narrative-board-timeline.has-extras {
   --rail-column: 2;
   --stage-column: 3;
