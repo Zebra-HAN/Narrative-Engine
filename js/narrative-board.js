@@ -74,6 +74,81 @@ const narrativeBoard = (() => {
     const outcome = plotStructure.endingOutcome(block, board);
     return [outcome ? '목표: '+outcome : '', body].filter(Boolean).join(' / ');
   };
+  // The full board has its own view-only palette. The stored block colors and
+  // the miniature (including its summary text and fitting) remain unchanged.
+  const boardPalette = [
+    ['#a4cbe5', '#b5d3e7', '#183f60'],
+    ['#8bd3c1', '#a4d7c8', '#164d45'],
+    ['#b9d58c', '#c6dda5', '#344e23'],
+    ['#f0ce80', '#f1d58b', '#614614'],
+    ['#f0a28d', '#edb099', '#632f27'],
+    ['#d0acdf', '#d5bcdf', '#50335d'],
+    ['#b9c4ed', '#c3ceef', '#303f6a']
+  ];
+
+  function setCardPalette(node, block, extra) {
+    const phase = isCompanion(block) ? associations[block.plotRole]
+      : !extra ? block.stageSlot ?? stagePhases().findIndex(item => item.title === block.title) : -1;
+    const palette = boardPalette[phase];
+    if (palette) {
+      ['--board-accent', '--board-banner', '--board-banner-ink'].forEach((name, i) =>
+        node.style.setProperty(name, palette[i]));
+    }
+  }
+
+  // Use the actual selected keyword/detail records to identify banner boundaries.
+  // A manual sentence or a slash inside a keyword is never rewritten or discarded.
+  function boardBannerTexts(block, board) {
+    const body = plotStructure.displayBody(block);
+    const outcome = plotStructure.endingOutcome(block, board);
+    const result = outcome ? ['목표: ' + outcome] : [];
+    const fallback = !body && plotStructure.costSummary(block.plot);
+    if (!body && !fallback) return result;
+    const plot = block.plot || {};
+    if (['reward', 'cost'].includes(block.plotRole)) {
+      try {
+        const records = [plot, ...JSON.parse(plot.additionalCosts || plot.additionalRewards || '[]')];
+        const names = records.map(record => record.subtype || record.name).filter(Boolean);
+        if (!body) return result.concat(names.join(' · ') === fallback ? names : [fallback]);
+        const values = records.map(record => record.entryText ||
+          [record.subtype || record.name, record.direction, record.target, record.detail].filter(Boolean).join(' · ')).filter(Boolean);
+        // Keep embedded slashes in a value's own text. Split only complete records.
+        if (values.join(' / ') === body) return result.concat(values);
+      } catch {}
+    }
+    if (!body) return result.concat(fallback);
+    if (block.plotRole) return result.concat(body);
+    // Retired catalog IDs can still have their original generated text saved.
+    const generated = plot.stageGeneratedBody === body;
+    const generatedParts = segment => {
+      const [main, ...details] = segment.split(' ・ ');
+      return [main, ...details.flatMap(detail => detail.split('/'))].filter(Boolean);
+    };
+    if (!plot.stageChoices) return result.concat(generated ? body.split(/ \| |\n/).flatMap(generatedParts) : [body]);
+
+    const stage = STORY_STAGE_CHOICES_V1.stages[block.stageSlot] ??
+      STORY_STAGE_CHOICES_V1.stages.find(item => item.stage === block.title);
+    if (!stage) return result.concat(generated ? body.split(/ \| |\n/).flatMap(generatedParts) : [body]);
+    const parts = new Map();
+    try {
+      for (const entry of JSON.parse(plot.stageChoices)) {
+        if (!Array.isArray(entry.details) || !entry.details.every(detail => typeof detail === 'string')) continue;
+        const extraGroup = (stage.extras || []).find(group => group.rows.some(row => row.id === entry.id));
+        const row = [...stage.groups, ...(stage.extras || [])].flatMap(group => group.rows).find(row => row.id === entry.id);
+        if (!row) continue;
+        const base = (extraGroup ? extraGroup.name + ' › ' : '') + row.name;
+        const current = base + (entry.details.length ? ' ・ ' + entry.details.join('/') : '');
+        const legacy = row.name + (entry.details.length ? ' · ' + entry.details.join(' / ') : '');
+        parts.set(current, [base, ...entry.details]);
+        parts.set(legacy, [row.name, ...entry.details]);
+      }
+    } catch { return result.concat(generated ? body.split(/ \| |\n/).flatMap(generatedParts) : [body]); }
+
+    // Only split intact generated segments. Keep manually edited portions verbatim.
+    const segments = body.split(/ \| |\n/);
+    if (!generated && !segments.some(segment => parts.has(segment))) return result.concat(body);
+    return result.concat(segments.flatMap(segment => parts.get(segment) ?? (generated ? generatedParts(segment) : [segment])).filter(Boolean));
+  }
   const histories = new WeakMap();
 
   function coreBlocks() {
@@ -558,12 +633,15 @@ const narrativeBoard = (() => {
         node.classList.toggle('is-companion', companion);
         node.classList.toggle('is-extra', rename);
         node.style.setProperty('--block-color', blockColor(block, stage));
+        setCardPalette(node, block, rename);
         const title = plotStructure.displayTitle(block);
         const pick = button(title, () => select(block.id));
         pick.className = 'narrative-board-block-title';
         if (!title) pick.setAttribute('aria-label', '이름 없는 블록 선택');
         const edit = button('', () => openContent(block, rename));
-        edit.append(element('span', summary(block, board)));
+        for (const value of boardBannerTexts(block, board)) {
+          edit.append(element('span', value, 'narrative-board-banner'));
+        }
         edit.setAttribute('aria-label', (title || '이름 없는 블록') + ' 내용 편집');
         edit.className = 'narrative-board-block-body';
         node.append(pick, edit);
@@ -571,6 +649,8 @@ const narrativeBoard = (() => {
       }
       for (const { block, companion, phase } of rows) {
         const row = element('div', undefined, 'narrative-board-row');
+        row.classList.toggle('has-companion', Boolean(companion));
+        row.classList.toggle('is-extra-row', phase === undefined);
         const rail = element('div', undefined, 'narrative-board-rail');
         rail.setAttribute('aria-hidden', 'true');
         if (block) {

@@ -52,7 +52,9 @@ const { chromium } = require('playwright');
       const sizes = await cardSizes();
       const bodies = dialog.locator('.narrative-board-block-body');
       assert((await bodies.allTextContents()).every(text => text === ''));
-      assert(sizes.every(size => Math.abs(size[0] - sizes[0][0]) <= 1 && size[1] === sizes[0][1]));
+      assert(sizes.every(([w, h]) => w > 0 && h >= 68));
+      assert(sizes[4][0] > sizes[0][0] + sizes[1][0]);
+      assert.equal(await cards.first().evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(27, 44, 62)');
       assert(await dialog.locator('.narrative-board-viewport').evaluate(node => node.scrollWidth === node.clientWidth));
       const timeline = dialog.locator('.narrative-board-timeline');
       const expanded = () => timeline.evaluate(node => node.classList.contains('has-extras'));
@@ -88,9 +90,11 @@ const { chromium } = require('playwright');
         const card = getComputedStyle(node), title = getComputedStyle(node.firstElementChild);
         return [card.backgroundColor, title.backgroundColor, title.color, title.fontFamily, title.fontWeight, title.textAlign];
       };
-      assert.deepEqual(await cards.first().evaluate(design),
-        await miniCards.filter({ hasText: '도입' })
-          .locator('.narrative-board-mini-card').evaluate(design));
+      const originalMiniDesign = await miniCards.filter({ hasText: '도입' })
+        .locator('.narrative-board-mini-card').evaluate(design);
+      assert.notDeepEqual(await cards.first().evaluate(design), originalMiniDesign);
+      assert.equal(originalMiniDesign[4], '400');
+      assert.equal(originalMiniDesign[5], 'right');
 
       const introText = '도입에서 시작되는 긴 문장입니다.\n주인공의 일상과 사건의 단서를 함께 기록합니다.\n마지막 문장까지 미니맵에 표시합니다.';
       const extraTitle = '나중에 반드시 다시 회수할 매우 긴 이름의 추가 블록';
@@ -106,9 +110,27 @@ const { chromium } = require('playwright');
       await write('계기', shortText);
       await write('전개', mediumText);
       assert(await button('계기 내용 편집', dialog).evaluate(node => {
-        const outer = node.getBoundingClientRect(), inner = node.firstElementChild.getBoundingClientRect();
-        return getComputedStyle(node).textAlign === 'center' && Math.abs(outer.top + outer.bottom - inner.top - inner.bottom) < 2;
+        const banner = node.firstElementChild, style = getComputedStyle(banner);
+        return banner.classList.contains('narrative-board-banner') &&
+          style.backgroundColor === 'rgb(164, 215, 200)' && style.color === 'rgb(22, 77, 69)' &&
+          banner.textContent === '첫 장면';
       }));
+      assert.equal(await button('도입 내용 편집', dialog).textContent(), introText);
+      // Select keywords and a detail, then confirm each has its own banner.
+      await button('전환 내용 편집', dialog).click();
+      const choices = editor.locator('[data-stage-choice]');
+      const firstChoice = choices.first();
+      const firstName = await firstChoice.textContent();
+      await firstChoice.click();
+      const detailChoice = editor.locator('.plot-stage-details .plot-buttons button').first();
+      const detailName = await detailChoice.textContent();
+      await detailChoice.click();
+      const secondChoice = choices.filter({ hasNotText: firstName }).first();
+      const secondName = await secondChoice.textContent();
+      await secondChoice.click();
+      await button('블록에 적용', editor).click();
+      assert.deepEqual(await button('전환 내용 편집', dialog).locator('.narrative-board-banner').allTextContents(),
+        [firstName, detailName, secondName]);
       await button('도입', dialog).click();
       await add.click();
       assert(await expanded());
@@ -122,8 +144,8 @@ const { chromium } = require('playwright');
       const expandedSizes = await cardSizes();
       assert(await dialog.locator('.is-companion .narrative-board-block-title').evaluateAll(titles =>
         titles.every(title => title.scrollWidth <= title.clientWidth + 1)));
-      assert(expandedSizes[0][0] < sizes[0][0]);
-      assert(expandedSizes.every(size => Math.abs(size[0] - expandedSizes[0][0]) <= 1 && size[1] === sizes[0][1]));
+      assert(mobile ? expandedSizes[0][0] === sizes[0][0] : expandedSizes[0][0] < sizes[0][0]);
+      assert(expandedSizes.every(([w, h]) => w > 0 && h >= 60));
       assert(await timeline.evaluate(node => {
         const box = node.getBoundingClientRect();
         const extraRows = [...node.querySelectorAll('.narrative-board-row')].filter(row => row.querySelector('.is-extra'));
@@ -132,7 +154,8 @@ const { chromium } = require('playwright');
         return first.left >= box.left && first.bottom < second.top && extraRows.every(row => {
           const extra = row.querySelector('.is-extra').getBoundingClientRect();
           const rail = row.querySelector('.narrative-board-rail.to-extra').getBoundingClientRect();
-          return extra.right === rail.left && extra.top === rail.top && extra.height === rail.height;
+          const aligned = innerWidth <= 600 ? extra.left >= rail.right + 15 : extra.right === rail.left;
+          return aligned && extra.top === rail.top && extra.height === rail.height;
         });
       }));
       const extras = (await read()).blocks.filter(block => block.afterStage === 0);
@@ -204,6 +227,8 @@ const { chromium } = require('playwright');
       await button('닫기', dialog).click();
       assert.equal(await miniCards.count(), 13);
       assert.equal(await miniCards.filter({ hasText: introText }).count(), 1);
+      assert.deepEqual(await miniCards.filter({ hasText: '도입' })
+        .locator('.narrative-board-mini-card').evaluate(design), originalMiniDesign);
       assert(await miniCards.filter({ hasText: introText }).evaluate(node => {
         const body = node.querySelector('.narrative-board-mini-body');
         const box = body.getBoundingClientRect(), text = body.firstElementChild.getBoundingClientRect();

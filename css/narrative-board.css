@@ -142,7 +142,11 @@
   background: #182d48;
 }
 .narrative-board-footer button { font-size: .74rem; word-break: keep-all; }
-.narrative-board-footer button:first-child { color: var(--board-gold); }
+.narrative-board-footer button:first-child {
+  border-color: #e8c783;
+  background: #e7c580;
+  color: #2d3741;
+}
 
 .narrative-board-viewport {
   min-width: 0;
@@ -150,16 +154,16 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  background: radial-gradient(circle, #8bafce45 1px, transparent 1px) center / 14px 14px, #101f34;
+  background: radial-gradient(circle, #8bafce30 .7px, transparent 1px) center / 14px 14px, #101e30;
 }
 .narrative-board-timeline {
-  --board-card-height: clamp(58px, 10.5dvh, 100px);
-  --board-row-gap: 5px;
+  --board-card-height: 68px;
+  --board-row-gap: 7px;
   --rail-column: 1;
   --stage-column: 2;
   --pair-gap-column: 3;
   --companion-column: 4;
-  --columns: 16px minmax(0, 1fr) 8px minmax(0, 1fr);
+  --columns: 18px minmax(0, 1.12fr) 8px minmax(0, 1fr);
   display: grid;
   gap: var(--board-row-gap);
   padding: 6px;
@@ -175,7 +179,8 @@
 .narrative-board-row {
   display: grid;
   grid-template-columns: var(--columns);
-  grid-template-rows: var(--board-card-height);
+  grid-template-rows: minmax(var(--board-card-height), auto);
+  min-width: 0;
 }
 .narrative-board-rail {
   grid-area: 1 / var(--rail-column);
@@ -218,41 +223,53 @@
   opacity: .75;
 }
 .narrative-board-block {
+  --board-accent: var(--block-color);
+  --board-banner: #c5d2df;
+  --board-banner: color-mix(in srgb, var(--block-color) 84%, #f4f6f9);
+  --board-banner-ink: #30475d;
+  --board-banner-ink: color-mix(in srgb, var(--block-color) 25%, #102236);
   grid-area: 1 / var(--stage-column);
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(44px, 1fr);
   min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--block-color);
-  border-radius: 6px;
-  container-type: inline-size;
+  border: 1px solid #60778b;
+  border-radius: 8px;
+  background: #1b2c3e;
+  color: var(--board-accent);
 }
 .narrative-board-block.is-extra { grid-column: 1; }
 .narrative-board-block.is-companion { grid-column: var(--companion-column); }
-:is(.narrative-board-block, .narrative-board-mini-card) {
-  background: #f7f9fc;
-  background: color-mix(in srgb, var(--block-color) 24%, #fff);
-  color: #111;
+.narrative-board-row:not(.has-companion):not(.is-extra-row) > .narrative-board-block {
+  grid-column: var(--stage-column) / -1;
 }
+.narrative-board-row.is-extra-row { --board-card-height: 60px; }
+.narrative-board-block.is-extra { border-color: #75879a; }
 .narrative-board-block.plot-related { box-shadow: inset 0 0 0 1px #a6874c; }
-.narrative-board-block.is-selected { outline: 2px solid #ffd878; outline-offset: 0; }
+.narrative-board-block.is-selected {
+  border-color: #ffd878;
+  outline: 1px solid #ffd878;
+  outline-offset: 0;
+}
 .narrative-board-block button {
-  display: block;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 0;
   margin: 0;
-  padding: 3px 6px;
   border: none;
   border-radius: 0;
+  background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
 }
-:is(.narrative-board-block .narrative-board-block-title, .narrative-board-mini-title) {
+.narrative-board-mini-card {
+  background: #f7f9fc;
+  background: color-mix(in srgb, var(--block-color) 24%, #fff);
+  color: #111;
+}
+.narrative-board-mini-title {
   background: var(--block-color);
   color: #394453;
   color: color-mix(in srgb, var(--block-color) 35%, #1e293b);
@@ -261,32 +278,69 @@
   text-align: right;
 }
 .narrative-board-block .narrative-board-block-title {
-  font-size: .86rem;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  display: block;
+  padding: 6px 8px 2px;
+  font: 600 .74rem/1.35 system-ui, sans-serif;
+  color: var(--board-accent);
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
-.narrative-board-block .narrative-board-block-title:empty { min-height: calc(1lh + 6px); }
-.narrative-board-block.is-companion .narrative-board-block-title {
-  padding-inline: 4px;
-  font-size: clamp(.55rem, 9cqi, .86rem);
+.narrative-board-block .narrative-board-block-title::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 5px 1px 0;
+  border-radius: 50%;
+  background: currentColor;
 }
+.narrative-board-block.is-extra .narrative-board-block-title:empty::after { content: '추가 블록'; }
 .narrative-board-block .narrative-board-block-body {
   display: flex;
-  background: transparent;
-  text-align: center;
-  font-size: .8rem;
-  line-height: 1.26;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  overflow: hidden;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 4px;
+  min-height: 44px;
+  padding: 4px 7px 7px;
+  font: 600 .85rem/1.4 system-ui, sans-serif;
 }
-.narrative-board-block-body > span {
+.narrative-board-block-body > .narrative-board-banner {
+  box-sizing: border-box;
+  display: block;
+  flex: 0 1 auto;
   min-width: 0;
-  width: 100%;
-  max-height: 100%;
-  margin: auto;
-  overflow: hidden;
+  max-width: 100%;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--board-banner);
+  color: var(--board-banner-ink);
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.narrative-board-block-body > .narrative-board-banner:only-child { flex: 1 1 auto; }
+@media (max-width: 600px) {
+  /* Extra rows use the same columns, so adding or hiding a block never
+     reduces the readable width of the seven stages on a phone. */
+  .narrative-board-timeline.has-extras {
+    --rail-column: 1;
+    --stage-column: 2;
+    --pair-gap-column: 3;
+    --companion-column: 4;
+    --columns: 18px minmax(0, 1.12fr) 8px minmax(0, 1fr);
+  }
+  .narrative-board-block.is-extra {
+    grid-column: var(--stage-column) / -1;
+    margin-left: 16px;
+  }
+  .narrative-board-rail.to-extra::after {
+    inset-inline: 50% -16px;
+  }
+  .narrative-board-block .narrative-board-block-title { padding-inline: 6px; }
+  .narrative-board-block .narrative-board-block-body { padding-inline: 5px; }
 }
 .narrative-board-confirm {
   box-sizing: border-box;
