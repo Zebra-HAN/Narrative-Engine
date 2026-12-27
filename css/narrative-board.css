@@ -26,12 +26,12 @@
 .narrative-board-mini-card {
   box-sizing: border-box;
   display: grid;
-  grid-template-rows: min(10px, 32%) minmax(0, 1fr);
+  grid-template-rows: min(8px, 23%) minmax(0, 1fr);
   width: 100%;
   height: 100%;
   overflow: hidden;
   border-radius: 2px;
-  font: 7px/1.1 system-ui, sans-serif;
+  font: 7px/1.12 system-ui, sans-serif;
 }
 .narrative-board-mini-title,
 .narrative-board-mini-body {
@@ -41,8 +41,9 @@
 .narrative-board-mini-title > span {
   position: absolute;
   top: 50%;
-  right: 1px;
+  right: 1.5px;
   width: max-content;
+  font-size: 6.2px;
   white-space: nowrap;
   transform: translateY(-50%);
   transform-origin: right center;
@@ -53,8 +54,10 @@
   top: 50%;
   left: 50%;
   width: 100%;
-  padding-inline: .22em;
+  padding-inline: .2em;
   text-align: center;
+  font-weight: 650;
+  word-break: keep-all;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   transform: translate(-50%, -50%);
@@ -266,17 +269,32 @@
   touch-action: manipulation;
 }
 .narrative-board-mini-card {
-  background: #f7f9fc;
-  background: color-mix(in srgb, var(--block-color) 24%, #fff);
-  color: #111;
+  background: #1b2c3e;
+  color: var(--board-banner-ink, #233f56);
 }
 .narrative-board-mini-title {
-  background: var(--block-color);
-  color: #394453;
-  color: color-mix(in srgb, var(--block-color) 35%, #1e293b);
+  background: #1b2c3e;
+  color: var(--board-accent, var(--block-color));
   font-family: Gungsuh, GungSeo, "궁서", "AppleMyungjo", "Batang", "바탕", "Noto Serif CJK KR", "Noto Serif KR", serif;
   font-weight: 400;
   text-align: right;
+}
+.narrative-board-mini-card:not(.is-extra) .narrative-board-mini-body {
+  margin: 0 1px 1px;
+  border-radius: 1.5px;
+  background: var(--board-banner, #c3d9ed);
+}
+.narrative-board-mini-card.is-extra { background: #c3d9ed; color: #233f56; }
+.narrative-board-mini-card.is-extra:not(.has-name) { grid-template-rows: minmax(0, 1fr); }
+.narrative-board-mini-card.is-extra .narrative-board-mini-title { background: transparent; color: #52718a; }
+.narrative-board-mini-card.is-extra .narrative-board-mini-title[hidden] { display: none; }
+.narrative-board-mini-card.is-empty-extra .narrative-board-mini-body span { color: #52718a; font-weight: 500; }
+.narrative-board-mini-body > span.is-truncated {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--mini-lines, 1);
+  line-clamp: var(--mini-lines, 1);
+  overflow: hidden;
 }
 .narrative-board-block .narrative-board-block-title {
   display: block;

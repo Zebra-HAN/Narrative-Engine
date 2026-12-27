@@ -74,8 +74,8 @@ const narrativeBoard = (() => {
     const outcome = plotStructure.endingOutcome(block, board);
     return [outcome ? '목표: '+outcome : '', body].filter(Boolean).join(' / ');
   };
-  // The full board has its own view-only palette. The stored block colors and
-  // the miniature (including its summary text and fitting) remain unchanged.
+  // Share the view-only palette between the main board and minimap.
+  // Stored block colors and story data are unchanged.
   const boardPalette = [
     ['#a4cbe5', '#b5d3e7', '#183f60'],
     ['#8bd3c1', '#a4d7c8', '#164d45'],
@@ -224,37 +224,34 @@ const narrativeBoard = (() => {
     const [titleArea, bodyArea] = card.children;
     const title = titleArea.firstElementChild;
     const body = bodyArea.firstElementChild;
-    const titleBox = titleArea.getBoundingClientRect();
-    const titleWidth = Math.max(0.1, titleBox.width - 2);
-    const titleBounds = title.getBoundingClientRect();
-    const titleScale = Math.min(titleWidth / titleBounds.width, titleBox.height / titleBounds.height);
-    if (titleScale < 1) {
-      title.style.fontSize = Math.max(0.5, 7 * titleScale) + 'px';
-      const fitted = title.getBoundingClientRect();
-      const scale = Math.min(1, titleWidth / fitted.width, titleBox.height / fitted.height);
+    if (!titleArea.hidden && title.textContent) {
+      const titleBox = titleArea.getBoundingClientRect();
+      const titleWidth = Math.max(0.1, titleBox.width - 3);
+      const titleBounds = title.getBoundingClientRect();
+      const scale = Math.min(1, titleWidth / titleBounds.width, titleBox.height / titleBounds.height);
       if (scale < 1) title.style.transform = `translateY(-50%) scale(${scale})`;
     }
     if (!body.textContent) return;
     const available = bodyArea.getBoundingClientRect();
-    const fits = (size, scale = 1) => {
+    if (available.height <= 0 || available.width <= 0) return;
+    // Preserve a readable preview rather than shrinking to microscopic type.
+    // The complete, unmodified content remains in the main board.
+    const fits = size => {
       body.style.fontSize = size + 'px';
-      return body.getBoundingClientRect().height * scale <= available.height + 0.01 &&
-        body.scrollWidth * scale <= available.width + 0.5;
+      return body.getBoundingClientRect().height <= available.height + 0.05 &&
+        body.scrollWidth <= available.width + 0.5;
     };
-    let low = 0.5;
-    let high = Array.from(body.textContent.trim()).length <= 4 ? 9 : 7;
+    let low = 7;
+    let high = Array.from(body.textContent.trim()).length <= 5 ? 10 : 8.5;
     if (fits(high)) return;
     if (!fits(low)) {
-      // Reflow unusually long text in a wider measure and scale it inside the body.
-      let scale = 1;
-      do {
-        scale /= 2;
-        body.style.width = available.width / scale + 'px';
-      } while (!fits(low, scale) && scale > 1 / 1024);
-      body.style.transform = `translate(-50%, -50%) scale(${scale})`;
+      const lineHeight = low * 1.12;
+      const lines = Math.max(1, Math.floor((available.height + 0.05) / lineHeight));
+      body.classList.add('is-truncated');
+      body.style.setProperty('--mini-lines', lines);
       return;
     }
-    for (let attempt = 0; attempt < 8; attempt++) {
+    for (let attempt = 0; attempt < 7; attempt++) {
       const size = (low + high) / 2;
       if (fits(size)) low = size;
       else high = size;
@@ -283,8 +280,9 @@ const narrativeBoard = (() => {
     const gap = Math.min(5, height / 8);
     const axisPadding = Math.min(4, height / 12);
     const widthLimit = pitch - Math.min(3, pitch / 6);
-    const tileHeight = Math.min(widthLimit * .65, (height - gap - axisPadding * 2) / 3);
-    const tileWidth = Math.min(widthLimit, tileHeight * 1.9);
+    const tileHeight = Math.min(widthLimit * .88, (height - gap - axisPadding * 3) / 2.7);
+    const tileWidth = Math.min(widthLimit, tileHeight * 2.15);
+    const extraHeight = tileHeight * .7;
     const extras = Array.from({ length: phaseCount + 1 }, () => []);
     const stageRows = Array.from({ length: phaseCount }, () => []);
     for (const row of rows) {
@@ -292,7 +290,7 @@ const narrativeBoard = (() => {
       else stageRows[row.phase].push(row);
     }
     const expanded = extras.some(group => group.length);
-    const contentHeight = 2 * tileHeight + gap + axisPadding + (expanded ? axisPadding + tileHeight : 0);
+    const contentHeight = 2 * tileHeight + gap + axisPadding + (expanded ? axisPadding + extraHeight : 0);
     const companionY = (height - contentHeight) / 2;
     const stageY = companionY + tileHeight + gap;
     const axisY = stageY + tileHeight + axisPadding;
@@ -337,13 +335,13 @@ const narrativeBoard = (() => {
       // Each interval has its own attachment point. Additional cards use the
       // space below that point, so they never take a column from the stages.
       const center = Math.max(2 + tileWidth / 2, Math.min(width - 2 - tileWidth / 2, stageCenter(index - .5)));
-      const spacing = Math.min(3, tileHeight / (2 * group.length));
-      const cardHeight = (tileHeight - spacing * (group.length - 1)) / group.length;
+      const spacing = Math.min(3, extraHeight / (2 * group.length));
+      const cardHeight = (extraHeight - spacing * (group.length - 1)) / group.length;
       axisDots.add(center);
       group.forEach((block, position) => {
         const y = extraY + position * (cardHeight + spacing);
-        place(block, 'extra', center, y, block.color, tileWidth, cardHeight);
-        stem(center, position === 0 ? axisY : y - spacing, y, block.color, 'extra');
+        place(block, 'extra', center, y, '#c3d9ed', tileWidth, cardHeight);
+        stem(center, position === 0 ? axisY : y - spacing, y, '#c3d9ed', 'extra');
       });
     });
     const pointIds = new Set((board.points ?? []).map(point => point.id));
@@ -380,9 +378,17 @@ const narrativeBoard = (() => {
       const card = element('div', undefined, 'narrative-board-mini-card');
       card.style.setProperty('--block-color', color);
       const title = element('div', undefined, 'narrative-board-mini-title');
-      title.append(element('span', plotStructure.displayTitle(block, true)));
+      const extra = lane === 'extra';
+      const label = extra ? (block.title || '').trim() : plotStructure.displayTitle(block, true);
+      const preview = extra ? block.body || '' : summary(block, board);
+      card.classList.toggle('is-extra', extra);
+      card.classList.toggle('has-name', Boolean(label));
+      setCardPalette(card, block, extra);
+      title.hidden = extra && !label;
+      title.append(element('span', label));
       const body = element('div', undefined, 'narrative-board-mini-body');
-      body.append(element('span', summary(block, board)));
+      body.append(element('span', preview || (extra && !label ? '추가' : '')));
+      card.classList.toggle('is-empty-extra', extra && !label && !preview);
       card.append(title, body);
       tile.append(card);
       art.append(tile);

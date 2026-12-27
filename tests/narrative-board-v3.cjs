@@ -70,7 +70,7 @@ const { chromium } = require('playwright');
       const baseGeometry = await miniGeometry();
       assert(!await expanded());
       assert.equal(baseGeometry.length, 11);
-      assert(baseGeometry.every(card => card.w / card.h >= 1.5));
+      assert(baseGeometry.every(card => card.w / card.h >= 1.1));
       const miniHeight = await mini.locator('svg').evaluate(node => node.viewBox.baseVal.height);
       assert(Math.abs(Math.min(...baseGeometry.map(card => card.y)) + baseAxis - miniHeight) < .01);
       const mainColumns = cards => cards.filter(card => card.lane !== 'extra').map(card => [card.title, card.x, card.w]);
@@ -95,6 +95,13 @@ const { chromium } = require('playwright');
       assert.notDeepEqual(await cards.first().evaluate(design), originalMiniDesign);
       assert.equal(originalMiniDesign[4], '400');
       assert.equal(originalMiniDesign[5], 'right');
+      assert(await miniCards.locator('.narrative-board-mini-card').evaluateAll(nodes => nodes.every(node => {
+        const title = node.firstElementChild.getBoundingClientRect();
+        return title.height <= 8.1 && title.height / node.getBoundingClientRect().height <= .24 &&
+          getComputedStyle(node).backgroundColor === 'rgb(27, 44, 62)';
+      })));
+      assert.equal(await miniCards.filter({ hasText: '도입' }).locator('.narrative-board-mini-body')
+        .evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(181, 211, 231)');
 
       const introText = '도입에서 시작되는 긴 문장입니다.\n주인공의 일상과 사건의 단서를 함께 기록합니다.\n마지막 문장까지 미니맵에 표시합니다.';
       const extraTitle = '나중에 반드시 다시 회수할 매우 긴 이름의 추가 블록';
@@ -247,11 +254,14 @@ const { chromium } = require('playwright');
       const miniFont = text => miniCards.filter({ hasText: text }).locator('.narrative-board-mini-body span')
         .evaluate(node => parseFloat(getComputedStyle(node).fontSize));
       const shortFont = await miniFont(shortText);
-      assert(shortFont > 7 && shortFont <= 9);
+      assert(shortFont >= 7 && shortFont <= 10);
       const mediumFont = await miniFont(mediumText);
-      assert(mediumFont <= 7 && mediumFont > await miniFont(introText));
-      assert(await miniFont(introText) < 7);
-      const titleFormatting = await miniCards.locator('.narrative-board-mini-title').evaluateAll(nodes => nodes.map(title => {
+      assert(mediumFont >= 7 && mediumFont <= 8.5 && mediumFont >= await miniFont(introText));
+      assert.equal(await miniFont(introText), 7);
+      assert(await miniCards.filter({ hasText: introText }).locator('.narrative-board-mini-body span.is-truncated').count() === 1);
+      assert(await miniCards.locator('.narrative-board-mini-card.is-extra').evaluateAll(nodes =>
+        nodes.every(node => getComputedStyle(node).backgroundColor === 'rgb(195, 217, 237)')));
+      const titleFormatting = await miniCards.locator('.narrative-board-mini-title:not([hidden])').evaluateAll(nodes => nodes.map(title => {
         const text = title.firstElementChild;
         const rect = title.getBoundingClientRect(), label = text.getBoundingClientRect();
         return { fits: label.left >= rect.left - .5 && label.right <= rect.right + .5 &&
