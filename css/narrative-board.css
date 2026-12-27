@@ -8,9 +8,9 @@
 #screen-story-blueprint .blueprint-board-minimap > svg {
   display: block;
   position: absolute;
-  inset: 5px 7px;
+  inset: 3px 7px;
   width: calc(100% - 14px);
-  height: calc(100% - 10px);
+  height: calc(100% - 6px);
   stroke: none;
 }
 .narrative-board-mini-empty {
@@ -74,9 +74,9 @@
   inset: 0;
   box-sizing: border-box;
   width: min(900px, calc(100% - 12px));
-  height: min(850px, calc(100dvh - 12px));
+  height: fit-content;
   max-width: none;
-  max-height: none;
+  max-height: min(850px, calc(100dvh - 32px));
   margin: auto;
   padding: 0;
   border: 1px solid #bea470;
@@ -152,12 +152,15 @@
 }
 
 .narrative-board-viewport {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  background: radial-gradient(circle, #8bafce30 .7px, transparent 1px) center / 14px 14px, #101e30;
+  background: radial-gradient(circle, #b2cce532 .7px, transparent 1px) center / 14px 14px, #334b61;
 }
 .narrative-board-timeline {
   --board-card-height: 68px;
@@ -169,7 +172,9 @@
   --columns: 18px minmax(0, 1.12fr) 8px minmax(0, 1fr);
   display: grid;
   gap: var(--board-row-gap);
-  padding: 6px;
+  padding: 14px 6px;
+  margin-block: auto;
+  flex: 0 0 auto;
   min-width: 0;
 }
 .narrative-board-timeline.has-extras {

@@ -162,8 +162,10 @@ body:has(#screen-story-blueprint.active.uses-keyboard-navigation) #app-dialog-ac
 #blueprint-status {
   max-height: 55%;
   max-height: min(55%, 310px);
-  overflow: auto;
+  /* Only the vertical axis may scroll; pages move via the controlled carousel. */
+  overflow: hidden auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
   padding: env(safe-area-inset-top) var(--blueprint-gutter) 0;
   border-bottom: 1px solid var(--blueprint-border);
   background: var(--blueprint-surface);
@@ -849,8 +851,13 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-dan
   border: 1px solid var(--blueprint-chrome-outline);
 }
 #blueprint-status-main, .blueprint-status-tools { touch-action: none; }
-#blueprint-status-main { overflow: hidden; }
-#blueprint-status-main:not(.is-folded, .is-dragging),
+#blueprint-status-main {
+  /* clip-path alone paints the correct view but does not contain scroll overflow.
+     Keep translated offscreen pages out of the outer status scrollport entirely. */
+  min-width: 0;
+  overflow: hidden;
+  overflow: clip;
+}
 #blueprint-status-main:not(.is-folded, .is-dragging) > .blueprint-status-inner { overflow: visible; }
 #blueprint-status-main.is-folded:not(.is-dragging) > .blueprint-status-inner { visibility: hidden; }
 #blueprint-status-main.is-dragging {

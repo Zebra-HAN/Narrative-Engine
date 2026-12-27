@@ -1150,7 +1150,7 @@
     minimap.setAttribute('aria-haspopup', 'dialog');
     const hasBoard = !custom;
     const curvePage = hasBoard ? 2 : 1;
-    statusPage = Math.min(statusPage, curvePage);
+    statusPage = Math.max(0, Math.min(statusPage, curvePage));
     const boardMini = hasBoard ? button('', () => {
       if (performance.now() < suppressStatusSwipeUntil || main.classList.contains('is-sliding')) return;
       narrativeBoard.open(draft, { persist, updateMini: board => narrativeBoard.renderMini(boardMini, board), opener: boardMini });
@@ -1239,8 +1239,8 @@
     });
 
     function selectStatusPage(index) {
-      statusPage = index;
-      if (index === curvePage && !minimap.firstElementChild) updateMinimap();
+      statusPage = Math.max(0, Math.min(curvePage, index));
+      if (statusPage === curvePage && !minimap.firstElementChild) updateMinimap();
       syncPanels();
     }
 
@@ -1253,6 +1253,9 @@
       switcher.classList.toggle('has-tabs', statusOpen);
       tabs.hidden = !statusOpen;
       expandCurve.hidden = !statusOpen || statusPage !== curvePage;
+      // Clear any old native horizontal scroll offset (including Safari focus scrolling).
+      status.scrollLeft = 0;
+      main.scrollLeft = 0;
       main.style.setProperty('--status-rest', -100 * statusPage + '%');
       inner.inert = statusPage !== 0;
       if (boardMini) boardMini.inert = statusPage !== 1;
@@ -1289,8 +1292,13 @@
       if (screen.classList.contains('has-keyboard')) return;
       const input = event.target.closest('input, textarea, select');
       if (input && document.activeElement === input) return;
+      const bounds = panel.getBoundingClientRect();
+      const panelHit = panel.contains(event.target) ||
+        (event.target === status && event.clientY >= bounds.top && event.clientY <= bounds.bottom);
+      status.scrollLeft = 0;
+      panel.scrollLeft = 0;
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
-        canSlide: statusOpen && panel.contains(event.target), axis: '' };
+        canSlide: statusOpen && panelHit, axis: '' };
     };
     screen.onpointermove = event => {
       if (drag?.id !== event.pointerId) return;
@@ -1314,6 +1322,8 @@
         status.setPointerCapture(event.pointerId);
       }
       if (drag.axis === 'horizontal') {
+        if (event.cancelable) event.preventDefault();
+        status.scrollLeft = 0;
         const start = -statusPage * drag.width;
         panel.style.setProperty('--status-slide', Math.max(-lastPage * drag.width, Math.min(0, start + dx)) + 'px');
       } else {

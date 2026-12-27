@@ -272,15 +272,15 @@ const narrativeBoard = (() => {
     }
     const size = target.getBoundingClientRect();
     const width = size.width > 20 ? size.width - 14 : 360;
-    const height = size.height > 20 ? size.height - 10 : 120;
+    const height = size.height > 20 ? size.height - 6 : 120;
     const art = svg('svg', { viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' });
     const phaseCount = stagePhases().length;
     const pitch = (width - 4) / phaseCount;
     const stageCenter = phase => 2 + (phase + .5) * pitch;
-    const gap = Math.min(5, height / 8);
-    const axisPadding = Math.min(4, height / 12);
+    const gap = Math.min(4, height / 8);
+    const axisPadding = Math.min(3, height / 12);
     const widthLimit = pitch - Math.min(3, pitch / 6);
-    const tileHeight = Math.min(widthLimit * .88, (height - gap - axisPadding * 3) / 2.7);
+    const tileHeight = Math.min(widthLimit * .98, (height - gap - axisPadding * 3) / 2.7);
     const tileWidth = Math.min(widthLimit, tileHeight * 2.15);
     const extraHeight = tileHeight * .7;
     const extras = Array.from({ length: phaseCount + 1 }, () => []);

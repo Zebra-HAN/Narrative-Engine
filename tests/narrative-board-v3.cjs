@@ -43,6 +43,43 @@ const { chromium } = require('playwright');
       assert.equal(dots.length, 3);
       assert.deepEqual(dots.map(dot => dot.color), ['rgb(81, 100, 119)', 'rgb(239, 209, 138)', 'rgb(81, 100, 119)']);
       assert(dots[1].x - dots[0].x <= 18 && dots[2].x - dots[1].x <= 18);
+      if (mobile) {
+        const cdp = await page.context().newCDPSession(page);
+        const statusPanel = page.locator('#blueprint-status');
+        const main = page.locator('#blueprint-status-main');
+        const edge = await statusPanel.boundingBox();
+        const panel = await main.boundingBox();
+        async function edgeSwipe(left) {
+          const x = Math.round(left ? edge.x + edge.width - 3 : edge.x + 3);
+          const y = Math.round(panel.y + panel.height / 2);
+          const dx = left ? -Math.min(160, width / 2) : Math.min(160, width / 2);
+          await cdp.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[{x,y}]});
+          for (let step = 1; step <= 8; step++) {
+            await cdp.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[{x:x+dx*step/8,y}]});
+          }
+          await cdp.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
+        }
+        async function expectPage(index) {
+          await page.waitForFunction(index => {
+            const status = document.querySelector('#blueprint-status');
+            const main = document.querySelector('#blueprint-status-main');
+            const active = [...main.children].filter(node => !node.inert);
+            if (active.length !== 1) return false;
+            return status.scrollLeft === 0 && status.scrollWidth <= status.clientWidth + 1 &&
+              main.scrollLeft === 0 && document.querySelectorAll('.blueprint-status-dot[aria-pressed="true"]').length === 1 &&
+              document.querySelectorAll('.blueprint-status-dot')[index].getAttribute('aria-pressed') === 'true' &&
+              Math.abs(active[0].getBoundingClientRect().left - main.getBoundingClientRect().left) < 1;
+          }, index);
+        }
+        await expectPage(1);
+        await edgeSwipe(true); await expectPage(2);
+        await edgeSwipe(true); await expectPage(2);
+        await edgeSwipe(false); await expectPage(1);
+        await edgeSwipe(false); await expectPage(0);
+        await edgeSwipe(false); await expectPage(0);
+        await button('서사 보드 미니맵').click(); await expectPage(1);
+        await cdp.detach();
+      }
       await mini.click();
       assert.deepEqual(await rows(), baseRows);
       assert(await undo.isDisabled() && await redo.isDisabled() && await remove.isDisabled());
@@ -57,6 +94,14 @@ const { chromium } = require('playwright');
       assert.equal(await cards.first().evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(27, 44, 62)');
       assert(await dialog.locator('.narrative-board-viewport').evaluate(node => node.scrollWidth === node.clientWidth));
       const timeline = dialog.locator('.narrative-board-timeline');
+      assert(await dialog.evaluate(node => {
+        const rect = node.getBoundingClientRect(), viewport = node.querySelector('.narrative-board-viewport');
+        const timeline = viewport.firstElementChild, style = getComputedStyle(timeline);
+        return rect.top >= 0 && rect.bottom <= innerHeight + 1 &&
+          Math.abs(rect.top + rect.bottom - innerHeight) < 3 &&
+          parseFloat(style.paddingTop) >= 12 && parseFloat(style.paddingBottom) >= 12 &&
+          getComputedStyle(viewport).backgroundColor === 'rgb(51, 75, 97)';
+      }));
       const expanded = () => timeline.evaluate(node => node.classList.contains('has-extras'));
       const miniCards = mini.locator('foreignObject');
       const axis = () => mini.locator('.narrative-board-mini-axis').evaluate(node => node.getBBox().y);
@@ -70,7 +115,7 @@ const { chromium } = require('playwright');
       const baseGeometry = await miniGeometry();
       assert(!await expanded());
       assert.equal(baseGeometry.length, 11);
-      assert(baseGeometry.every(card => card.w / card.h >= 1.1));
+      assert(baseGeometry.every(card => card.w / card.h >= 1));
       const miniHeight = await mini.locator('svg').evaluate(node => node.viewBox.baseVal.height);
       assert(Math.abs(Math.min(...baseGeometry.map(card => card.y)) + baseAxis - miniHeight) < .01);
       const mainColumns = cards => cards.filter(card => card.lane !== 'extra').map(card => [card.title, card.x, card.w]);
@@ -307,8 +352,10 @@ const { chromium } = require('playwright');
         }
         const viewport = dialog.locator('.narrative-board-viewport');
         await viewport.evaluate(node => { node.scrollTop = 0; });
-        await swipe(viewport, 0, -135);
-        await page.waitForFunction(() => document.querySelector('.narrative-board-viewport').scrollTop > 0);
+        if (await viewport.evaluate(node => node.scrollHeight > node.clientHeight + 1)) {
+          await swipe(viewport, 0, -135);
+          await page.waitForFunction(() => document.querySelector('.narrative-board-viewport').scrollTop > 0);
+        }
         assert(await dialog.isVisible());
         await viewport.evaluate(node => node.scrollTo({ top: node.scrollTop, behavior: 'instant' }));
         await reset.tap();
