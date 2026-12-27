@@ -232,7 +232,8 @@ const plotStructure = (() => {
           current.focus({preventScroll:true});
           current.scrollIntoView({block:'nearest',inline:'nearest'});
         });
-        tab.append(plotMotiveIcons.icon(group.icon),element('span',group.name || '전체'),element('small',group.rows.length));
+        if (!group.name) tab.append(plotMotiveIcons.icon(group.icon));
+        tab.append(element('span',group.name || '전체'));
         tab.setAttribute('aria-pressed',String(filterGroup === group.name));
         sidebar.append(tab);
       }
@@ -243,7 +244,7 @@ const plotStructure = (() => {
           [group.name,row.name,row.desc,...row.details].some(v=>v.toLowerCase().includes(term)));
         if (!matches.length) continue;
         const title = element('h3',group.name);
-        title.append(element('small',matches.length));
+        title.prepend(plotMotiveIcons.icon(group.icon));
         const grid = element('div',undefined,'kw-grid');
         for (const row of matches) {
           const selected = stageSelected.find(e=>e.id===row.id);
@@ -263,7 +264,6 @@ const plotStructure = (() => {
           item.title = row.desc;
           if (row.name.length >= 6) item.classList.add('kw-long');
           item.setAttribute('aria-pressed',String(!!selected));
-          if (selected) item.prepend(element('small',stageSelected.indexOf(selected)+1));
           grid.append(item);
         }
         choices.append(title,grid);
@@ -870,7 +870,6 @@ const plotStructure = (() => {
           searchBox.append(query);
           header.insertBefore(searchBox,close);
           right.append(choices);
-          footer.append(randomPick);
           content.append(detail);
         } else right.append(stageSummary,choices,detail,stageCases);
         content.classList.add('plot-stage-catalog');content.prepend(sidebar,right);
@@ -889,24 +888,47 @@ const plotStructure = (() => {
       right.append(...(isValue?[costList]:[]),choices,detail,controls,disclosure,...(linkedRole?[linked]:[]));
       content.append(sidebar,right);
     }
-    if(isNeed||isWant){
-      const reset=button('초기화',()=>{active=draft;clearSelection(true);entries=[];filter='전체';category=categories[0];query.value='';paint();});
-      reset.classList.add('plot-reset');footer.append(reset);
-    } else if(stageData){
-      const reset = button('초기화', () => {
-        stageAuto=true;body.value='';query.value='';filterGroup='';
+    function ask(question, negative, positive, accept, origin, preview) {
+      const dialog = element('dialog', undefined, 'plot-replace-confirm');
+      const title = element('h3', question);
+      dialog.setAttribute('aria-label', question);
+      const actions = element('footer');
+      const cancel = button(negative, () => dialog.close());
+      cancel.autofocus = true;
+      actions.append(cancel, button(positive, () => {
+        dialog.close();
+        accept();
+      }));
+      dialog.append(title);
+      if (preview) dialog.append(preview);
+      dialog.append(actions);
+      dialog.addEventListener('close', () => {
+        dialog.remove();
+        if (popup.open) origin.focus({preventScroll:true});
+      }, {once:true});
+      popup.append(dialog);
+      attachDialogSwipe(dialog);
+      dialog.showModal();
+    }
+    function resetDraft() {
+      query.value='';
+      if (stageData) {
+        stageAuto=true;body.value='';filterGroup='';
         delete draft.stageChoices;
         delete draft.stageGeneratedBody;
         stageSelected=[];stageFocused=undefined;stageChange();
-      });
+        return;
+      }
+      active=draft;clearSelection(!isValue);entries=[];
+      if (isValue) { delete draft[extraKey];body.value=''; }
+      filter='전체';category=categories[0];paint();
+    }
+    if (isNeed || isWant || stageData || isValue) {
+      const reset = button('초기화', () =>
+        ask('선택과 입력 내용을 초기화할까요?', '아니오', '예', resetDraft, reset));
       reset.classList.add('plot-reset');
       footer.append(reset);
-    } else if(isValue){
-      const reset=button('초기화',()=>{
-        active=draft;clearSelection();entries=[];delete draft[extraKey];
-        category=categories[0];filter='전체';body.value='';paint();
-      });
-      reset.classList.add('plot-reset');footer.append(reset);
+      if (catalog) footer.append(randomPick);
     }
     function commit(linkedResult) {
       if(isValue){
@@ -944,29 +966,16 @@ const plotStructure = (() => {
         commit(linkedResult);
         return;
       }
-      const confirm = element('dialog', undefined, 'plot-replace-confirm');
-      const title = element('h3', '기존 문장을 변경하시겠습니까?');
-      title.id = 'plot-replace-confirm-title';
-      confirm.setAttribute('aria-labelledby', title.id);
       const preview = element('div', undefined, 'plot-replace-preview');
       for (const [label, previous, next] of replacements) {
-        preview.append(element('strong', label), element('p', '기존: ' + previous), element('p', '변경: ' + next));
+        preview.append(element('strong', label));
+        for (const [caption, text, style] of [['기존',previous,'before'],['변경 후',next,'after']]) {
+          const card = element('div', undefined, 'plot-compare-' + style);
+          card.append(element('b', caption), element('p', text?.trim() ? text : '빈칸'));
+          preview.append(card);
+        }
       }
-      const actions = element('footer');
-      const cancel = button('취소', () => confirm.close());
-      cancel.autofocus = true;
-      actions.append(cancel, button('변경', () => {
-        confirm.close();
-        commit(linkedResult);
-      }));
-      confirm.append(title, preview, actions);
-      confirm.addEventListener('close', () => {
-        confirm.remove();
-        if (popup.open) applyButton.focus();
-      }, {once:true});
-      popup.append(confirm);
-      attachDialogSwipe(confirm);
-      confirm.showModal();
+      ask('기존 문장을 변경하시겠습니까?', '취소', '변경', () => commit(linkedResult), applyButton, preview);
     }
     const applyButton = button('적용', () => {
       confirmApply(pendingResult && linkedBlock ? {id:linkedBlock.id,...pendingResult} : null);

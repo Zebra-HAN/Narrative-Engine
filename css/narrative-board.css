@@ -783,19 +783,16 @@ dialog.plot-workroom.kw-room { width:min(1200px,98vw);height:min(920px,98dvh); }
 .kw-room .kw-search { width:min(55%,300px);margin-left:auto; }
 .kw-room .kw-search input { width:100%;min-height:34px; }
 .kw-room .plot-workroom-content { grid-template-rows:minmax(0,1fr) auto; }
-.kw-room .plot-categories { grid-row:1; }
+.kw-room .plot-categories { grid-row:1; row-gap:7px; }
 .kw-room .plot-categories button { flex:none; }
-.kw-room .plot-categories small { margin-left:auto;color:#afc5de; }
 .kw-room .kw-search input::placeholder { font-size:12px;color:var(--work-text);opacity:.5; }
 .kw-room .plot-options-pane { padding:0 20px 18px;overflow-y:auto; }
 .kw-room .plot-options-pane > p { margin:12px 0;color:#b9cce2; }
 .kw-room .plot-choices > h3 { display:flex;gap:9px;align-items:center;font-size:15px;margin:16px 0 8px; }
-.kw-room .plot-choices > h3::after { content:'';height:1px;flex:1;background:#31465c; }
-.kw-room .plot-choices small { font-size:12px;font-weight:500; }
+.kw-room .plot-choices > h3::before { content:'';height:1px;flex:1;background:#31465c; }
 .kw-room .kw-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(134px,1fr));gap:7px; }
 .kw-room .kw-grid button { display:flex;align-items:center;justify-content:center;gap:5px;min-height:43px;padding:6px 4px;background:#192f48;border-color:#35506c;border-radius:8px;font-size:14px;word-break:keep-all; }
 .kw-room .kw-grid button[aria-pressed=true] { background:#40382b;color:#ffdf99;border-color:#dfb761; }
-.kw-room .kw-grid button small { background:#f1cc7c;color:#102036;border-radius:50%;min-width:18px;line-height:18px; }
 @media (hover:hover) { .kw-room .kw-grid button:hover { border-color:#f1cc7c; } }
 .kw-room .plot-detail { grid-column:1/-1;grid-row:2;margin:0;overflow-y:auto;max-height:24dvh; }
 .kw-room.plot-stage-menu .plot-detail .plot-stage-details { margin:0;padding:10px 16px;border-radius:0;background:#162b41; }
@@ -811,9 +808,6 @@ dialog.plot-workroom.kw-room { width:min(1200px,98vw);height:min(920px,98dvh); }
   .kw-room .kw-search input { font-size:16px; }
   .kw-room.plot-stage-menu .plot-detail .plot-stage-details { padding:7px; }
 }
-@media(max-width:520px){
-  .kw-room .plot-categories small { display:none; }
-}
 .kw-room .plot-detail:empty { display:none; }
 
 .plot-workroom .plot-buttons.balanced-options { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); }
@@ -825,11 +819,24 @@ dialog.plot-workroom.kw-room { width:min(1200px,98vw);height:min(920px,98dvh); }
 @media(max-width:520px){
   .kw-room .kw-grid button.kw-long { font-size:clamp(10px,2.7vw,12px); }
   .kw-room .kw-grid button { position:relative; }
-  .kw-room .kw-grid button small { position:absolute;left:1px;top:0;min-width:0;background:none;color:#ffdf99;font-size:9px;line-height:11px; }
-  .kw-room .kw-grid button[aria-pressed=true] { padding-block:10px 2px; }
   .kw-room .plot-categories button svg { flex:none; }
 }
 @media(max-width:380px){
   .kw-room > footer > button { padding-inline:6px; }
   .kw-room > footer > button:last-child { min-width:22vw; }
 }
+
+.plot-board-theme:is(.plot-motive,.kw-room) :is(.plot-choices > h3,.plot-detail strong,.plot-option-head h3) {
+  font-family: Gungsuh, GungSeo, "궁서", "AppleMyungjo", "Batang", "바탕", "Noto Serif CJK KR", "Noto Serif KR", serif;
+}
+.plot-board-theme.plot-motive .plot-choices > h3 { text-align:right; }
+.kw-room .plot-choices > h3 svg { width:18px; height:18px; flex:none; }
+.kw-room > footer > button:nth-child(2) { margin-right:auto; }
+.plot-replace-confirm .plot-replace-preview { display:grid; gap:9px; max-block-size:45dvh; }
+.plot-replace-preview > div { padding:10px 13px; border-radius:10px; border:1px solid; }
+.plot-replace-preview .plot-compare-before { color:#91edbb; background:#163735; border-color:#356355; }
+.plot-replace-preview .plot-compare-after { color:#ffaaaa; background:#402632; border-color:#75404b; }
+.plot-replace-preview b { font-size:12px; }
+.plot-replace-confirm .plot-replace-preview p { color:inherit; margin:4px 0 0; font-size:15px; line-height:1.5; }
+.plot-workroom .plot-replace-confirm footer { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.plot-workroom .plot-replace-confirm footer button { min-height:44px; font-size:15px; border-radius:9px; }
