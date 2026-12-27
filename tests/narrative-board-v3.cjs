@@ -104,7 +104,7 @@ const { chromium } = require('playwright');
       async function write(title, body) {
         await button(title + ' 내용 편집', dialog).click();
         await editor.getByLabel('작품 맥락 직접 입력').fill(body);
-        await button('블록에 적용', editor).click();
+        await button('적용', editor).click();
       }
       await write('도입', introText);
       await write('계기', shortText);
@@ -128,7 +128,7 @@ const { chromium } = require('playwright');
       const secondChoice = choices.filter({ hasNotText: firstName }).first();
       const secondName = await secondChoice.textContent();
       await secondChoice.click();
-      await button('블록에 적용', editor).click();
+      await button('적용', editor).click();
       assert.deepEqual(await button('전환 내용 편집', dialog).locator('.narrative-board-banner').allTextContents(),
         [firstName, detailName, secondName]);
       await button('도입', dialog).click();
@@ -163,7 +163,7 @@ const { chromium } = require('playwright');
       await button('이름 없는 블록 내용 편집', extra).click();
       await editor.getByLabel('블록 이름').fill(extraTitle);
       await editor.getByLabel('작품 맥락 직접 입력').fill('여기에 적어 둔 단서');
-      await button('블록에 적용', editor).click();
+      await button('적용', editor).click();
       const beforeDelete = await read();
       await remove.click();
       assert.equal((await read()).blocks.length, 12);
