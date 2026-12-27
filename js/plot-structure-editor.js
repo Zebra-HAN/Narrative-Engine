@@ -258,7 +258,9 @@ const plotStructure = (() => {
               if (!selected) stageSelected.push({id:row.id,details:[]});
             }
             stageChange();
-            choices.querySelector('[data-stage-choice="'+row.id+'"]')?.focus({preventScroll:true});
+            const current = choices.querySelector('[data-stage-choice="'+row.id+'"]');
+            current?.focus({preventScroll:true});
+            current?.scrollIntoView({block:'nearest',inline:'nearest'});
           });
           item.dataset.stageChoice = row.id;
           item.title = row.desc;
@@ -895,10 +897,12 @@ const plotStructure = (() => {
       const actions = element('footer');
       const cancel = button(negative, () => dialog.close());
       cancel.autofocus = true;
-      actions.append(cancel, button(positive, () => {
+      const confirm = button(positive, () => {
         dialog.close();
         accept();
-      }));
+      });
+      if (preview) actions.append(cancel, confirm);
+      else actions.append(confirm, cancel);
       dialog.append(title);
       if (preview) dialog.append(preview);
       dialog.append(actions);

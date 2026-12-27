@@ -840,3 +840,11 @@ dialog.plot-workroom.kw-room { width:min(1200px,98vw);height:min(920px,98dvh); }
 .plot-replace-confirm .plot-replace-preview p { color:inherit; margin:4px 0 0; font-size:15px; line-height:1.5; }
 .plot-workroom .plot-replace-confirm footer { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .plot-workroom .plot-replace-confirm footer button { min-height:44px; font-size:15px; border-radius:9px; }
+
+/* Leave room to scroll the last row above the detail panel. */
+.plot-board-theme:is(.plot-motive,.plot-stage-menu) .plot-options-pane::after {
+  content: "";
+  display: block;
+  height: clamp(96px, 24dvh, 240px);
+}
+.kw-room .kw-grid button { scroll-margin-block: 8px; }
