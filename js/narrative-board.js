@@ -432,6 +432,7 @@ const narrativeBoard = (() => {
 
     let board = owner.board ? structuredClone(owner.board) : template();
     let selectedId;
+    let selectedPhase;
     const history = histories.get(owner);
     const { undo, redo } = history && history.board === owner.board ? history : { undo: [], redo: [] };
 
@@ -482,6 +483,12 @@ const narrativeBoard = (() => {
     const presets = element('div', undefined, 'board-presets');
     const draw = element('div', undefined, 'board-draw');
     const cubeFaces = '<g transform="translate(73 16)" stroke-width="2" stroke-linejoin="round"><path fill="#ffe3a2" d="M0 28 47 4 94 28 47 53Z"/><path fill="#c69249" d="M0 28 47 53V105L0 78Z"/><path fill="#885831" d="M94 28 47 53V105L94 78Z"/><g stroke="none" fill="#1a2c40"><ellipse cx="47" cy="28" rx="8" ry="5"/><g transform="skewY(27)"><circle cx="12" cy="42" r="5"/><circle cx="24" cy="54" r="5"/><circle cx="36" cy="66" r="5"/></g></g><g fill="#ffe3a2"><circle cx="59" cy="61" r="4"/><circle cx="70.5" cy="66.5" r="4"/><circle cx="82" cy="49" r="4"/><circle cx="59" cy="84" r="4"/><circle cx="82" cy="72" r="4"/></g></g>';
+    function lineCubeIcon() {
+      const art = svg('svg', {viewBox:'0 0 24 24', 'aria-hidden':'true', class:'board-cube'});
+      art.append(svg('path',{d:'M12 2 22 7.5V17L12 22 2 17V7.5Z M2 7.5 12 13 22 7.5 M12 13V22',fill:'none',stroke:'currentColor','stroke-width':1.5,'stroke-linejoin':'round'}));
+      for (const [cx,cy] of [[12,7],[5.5,11],[8.5,17],[15,15],[19,11],[19,17]]) art.append(svg('circle',{cx,cy,r:.85,fill:'currentColor'}));
+      return art;
+    }
     function cubeIcon() {
       const icon = svg('svg', {viewBox:'69 15 102 110', 'aria-hidden':'true', stroke:'#eac881', class:'board-cube'});
       icon.innerHTML = cubeFaces;
@@ -587,7 +594,7 @@ const narrativeBoard = (() => {
         render();
       }));
     }
-    function active(b) { return !locked(b) && b.rollSelected !== false; }
+    function active(b) { return !locked(b) && b.rollSelected === true; }
     function roll(b, phase, previous) {
       const choice = plotStructure.randomChoice(previous ? {...b,...previous} : b, phase);
       for (const key of ['fulfillment','outcome','additionalCosts','additionalRewards']) {
@@ -619,7 +626,7 @@ const narrativeBoard = (() => {
         });
       }
       const reroll = button('다시 뽑기',refresh);
-      reroll.prepend(cubeIcon());
+      reroll.prepend(lineCubeIcon());
       bar.append(button('취소',()=>preview.close()),reroll,button('적용',()=>{
         change(()=>targets.forEach(({b},i)=>{ if (choices[i]) Object.assign(b,choices[i]); }));
         preview.close();
@@ -637,11 +644,13 @@ const narrativeBoard = (() => {
     async function showReset() {
       if (!await confirmReset('서사 보드의 작성 내용과 추가 블록을 초기화하고 기본 구성으로 되돌릴까요?')) return;
       selectedId = undefined;
+      selectedPhase = undefined;
       change(() => { board = { ...template(), hideExtras: board.hideExtras }; });
       centerRows();
     }
 
     function add() {
+      if (selectedPhase === undefined) return;
       change(() => {
         // Persist the ordering of existing free blocks before inserting into a legacy board.
         const rows = boardRows(board);
@@ -658,17 +667,12 @@ const narrativeBoard = (() => {
         const extras = new Set(orderedExtras);
         board.blocks = board.blocks.map(block => extras.has(block) ? orderedExtras[index++] : block);
         const selected = rows.find(row => row.block?.id === selectedId || row.companion?.id === selectedId);
-        const anchorStage = selected?.afterStage ?? (rows.length ? rows.at(-1).afterStage : -1);
+        const anchorStage = selectedPhase;
         const slot = Math.max(0, Math.min(5, anchorStage));
         const near = selected?.block ?? selected?.companion;
         const block = { id: id(), title: '', body: '', color: '#d1dfef', kind: 'block',
           x: near?.x ?? 0, y: near?.y ?? 0, w: 192, h: 120, slot, afterStage: anchorStage, group: null };
-        if (near && selected.phase === undefined) {
-          board.blocks.splice(board.blocks.indexOf(near) + 1, 0, block);
-        } else if (selected) {
-          const next = rows.find(row => row.phase === undefined && row.afterStage === anchorStage);
-          board.blocks.splice(next ? board.blocks.indexOf(next.block) : board.blocks.length, 0, block);
-        } else board.blocks.push(block);
+        board.blocks.push(block);
         board.hideExtras = false;
         selectedId = block.id;
       });
@@ -677,7 +681,7 @@ const narrativeBoard = (() => {
     }
 
     function remove() {
-      if (!selectedId) return;
+      if (!selectedId || removeButton.disabled) return;
       change(() => {
         const removed = board.blocks.find(block => block.id === selectedId);
         const point = removed.slotPoint;
@@ -696,7 +700,7 @@ const narrativeBoard = (() => {
 
     function openContent(block, rename) {
       const position = capturePosition(block.id);
-      select(block.id);
+      if (rename) select(block.id);
       plotStructure.editor(block, board, { confirmReset, element, button, rename, attachDialogSwipe,
         labelControl: (label, control) => {
           const field = element('label', label);
@@ -738,13 +742,13 @@ const narrativeBoard = (() => {
       for (const node of timeline.querySelectorAll('[data-block]')) {
         const other = board.blocks.find(block => block.id === node.dataset.block);
         const selected = node.dataset.block === blockId;
-        node.classList.toggle('is-selected', selected);
-        node.classList.toggle('plot-related', Boolean(current && !selected && plotStructure.evidence(current, other).length));
+        node.classList.toggle('is-selected', selected && node.classList.contains('is-extra'));
+        node.classList.remove('plot-related');
         const pick = node.firstElementChild;
         pick.setAttribute('aria-pressed', selected);
         if (pick.hidden) node.lastElementChild.setAttribute('aria-pressed', selected);
       }
-      removeButton.disabled = !blockId;
+      removeButton.disabled = !blockId || !current || isStage(current) || isCompanion(current);
     }
 
     function render(position = capturePosition()) {
@@ -758,7 +762,7 @@ const narrativeBoard = (() => {
         node.style.setProperty('--block-color', blockColor(block, stage));
         setCardPalette(node, block, rename);
         const title = rename ? (block.title || '').trim() : shortTitle(block);
-        const pick = button(title, () => select(block.id));
+        const pick = button(title, () => openContent(block, rename));
         pick.className = 'narrative-board-block-title';
         if (!title) pick.setAttribute('aria-label', '이름 없는 블록 선택');
         const edit = button('', () => openContent(block, rename));
@@ -796,7 +800,7 @@ const narrativeBoard = (() => {
             const choice = roll(block,phase);
             if (choice) change(()=>Object.assign(block,choice),capturePosition(block.id));
           }),title+' 다시 뽑기','dice');
-          die.replaceChildren(cubeIcon());
+          die.replaceChildren(lineCubeIcon());
           die.className = 'roll-die';
           toggle.disabled = die.disabled = fixed;
           node.append(toggle,pin,die);
@@ -808,13 +812,24 @@ const narrativeBoard = (() => {
         row.classList.toggle('has-companion', Boolean(companion));
         row.classList.toggle('is-extra-row', phase === undefined);
         const rail = element('div', undefined, 'narrative-board-rail');
-        rail.setAttribute('aria-hidden', 'true');
+        if (phase === undefined) rail.setAttribute('aria-hidden', 'true');
         if (block) {
           row.style.setProperty('--block-color', block.color);
           rail.classList.add(phase === undefined ? 'to-extra' : 'to-stage');
           row.append(card(block, { phase, rename: phase === undefined }));
         }
-        rail.append(element('span', phase === undefined ? '' : String(phase + 1)));
+        if (phase === undefined) rail.append(element('span', ''));
+        else {
+          const marker = button(String(phase + 1), () => {
+            selectedPhase = selectedPhase === phase ? undefined : phase;
+            selectedId = undefined;
+            render();
+          });
+          marker.className = 'board-stage-marker';
+          marker.setAttribute('aria-label', `${phase + 1}단계 뒤에 블록 추가 위치 지정`);
+          marker.setAttribute('aria-pressed', String(selectedPhase === phase));
+          rail.append(marker);
+        }
         row.append(rail);
         if (companion) row.append(card(companion, { phase, companion: true, stage: block }));
         if (block && companion) row.append(element('span', undefined, 'narrative-board-companion-link'));
@@ -823,6 +838,7 @@ const narrativeBoard = (() => {
       timeline.classList.toggle('has-extras', rows.some(row => row.phase === undefined));
       timeline.replaceChildren(grid);
       select(selectedId);
+      addButton.disabled = selectedPhase === undefined;
       const available = entries().filter(({b})=>!locked(b));
       randomButton.disabled = !available.some(({b})=>active(b));
       scopes.forEach(([,match],i)=>presets.children[i].setAttribute('aria-pressed',
