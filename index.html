@@ -67,7 +67,7 @@
     <button class="home-link" id="btn-story-blueprint" data-sound="card"><span class="home-menu-label">서사의 지도</span></button>
     <button class="home-link" id="btn-create" data-sound="card" onclick="goToCreate()"><span class="home-menu-label">창작 여행</span></button>
   </div>
-  <p class="home-version">v26.1228.2034</p>
+  <p class="home-version">v26.1229.0204</p>
 </div>
 
 
@@ -87,14 +87,9 @@
             <span>아이디어 광산</span>
             <svg class="secret-room-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
           </button>
-          <button type="button" class="secret-room-link room-menu-link pressable" id="btn-character-shop" data-sound="card" onclick="openCharacterShop()">
+          <button type="button" class="secret-room-link room-menu-link pressable" id="btn-character-shop" data-sound="card" onclick="const d=document.getElementById('sculpt07');const f=d.querySelector('iframe');d.showModal();if(!f.hasAttribute('src'))f.src='sculpt-07.html?v=v26.1229.0204';else f.contentWindow.postMessage('sculpt-resize','*')">
             <svg class="secret-room-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21v-2a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v2"/></svg>
             <span>인물 조각실</span>
-            <svg class="secret-room-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-          </button>
-          <button type="button" class="secret-room-link room-menu-link pressable" id="btn-sculpt07" onclick="const d=document.getElementById('sculpt07');const f=d.querySelector('iframe');if(!f.hasAttribute('src'))f.src='sculpt-07.html?v=07';d.showModal()">
-            <svg class="secret-room-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10"/></svg>
-            <span>인물 조각 · 3D 실험판</span>
             <svg class="secret-room-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
           </button>
         </nav>
