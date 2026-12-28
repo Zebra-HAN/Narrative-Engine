@@ -85,6 +85,8 @@ const { chromium } = require('playwright');
     });
     assert.equal(await field('핵심 발상').inputValue(), '');
     await back();
+    await openLegacyShort(page);
+    await archive();
 
     const transfer = JSON.parse(packet);
     transfer.data.id += '-import';

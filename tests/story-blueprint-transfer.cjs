@@ -132,6 +132,8 @@ const { chromium } = require('playwright');
     const key = prefix + original.id;
     const saved = () => target.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
     await b.back();
+    await openLegacyShort(target);
+    await b.archive();
     const older = { ...packet, data: { ...packet.data, updatedAt: original.updatedAt, title: '이전 버전' } };
     delete older.data.curve;
     const paste = async value => {
@@ -168,6 +170,8 @@ const { chromium } = require('playwright');
     assert.equal(await b.list.count(), 2);
 
     await a.back();
+    await openLegacyShort(source);
+    await a.archive();
     await a.tap('데이터 불러오기');
     await a.field('붙여넣을 설계도 데이터').fill(clipboard);
     await a.tap('불러오기');

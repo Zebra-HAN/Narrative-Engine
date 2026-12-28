@@ -69,7 +69,6 @@
   let footerOpen = true;
   let statusPage = 0;
   let memoOpen = false;
-  const suspendedEditors = [];
   let archiveType;
   let suppressPanelClick = false;
   let suppressStatusSwipeUntil = 0;
@@ -317,7 +316,7 @@
       'research-stages': '연구 메뉴', 'research-stage': '이전 연구 목록',
       'research-formulas': '연구 메뉴', 'research-compass': '연구 메뉴',
       'research-plan': '18단계 목록', 'research-overview': '18단계 목록', 'research-saves': '18단계 목록',
-      editor: editorFrom === 'archive' ? '보관함' : '서사 설계도' };
+      editor: '서사 설계도' };
     const back = button('', () => navigateBack(), 'blueprint-back');
     back.id = 'blueprint-back';
     back.setAttribute('aria-label', labels[page] + ' 돌아가기');
@@ -473,18 +472,13 @@
     archive.close();
     const slot = archiveSlot(entry);
     const pending = readDraft(slot);
-    if (page === 'fun-design') {
-      startEditor(pending?.id === entry.id && pending.type === entry.type ? pending : entry, slot, 'fun-design');
-      return;
-    }
-    if (entry.id === draft.id && (pending || JSON.stringify(entry) === JSON.stringify(draft))) return;
-    suspendedEditors.push({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, statusPage, memoOpen, footerOpen,
-      editorFrom, archiveType, scroll: body.scrollTop, examples: [...openExamples] });
-    startEditor(pending?.id === entry.id && pending.type === entry.type ? pending : entry, slot, 'archive');
+    if (page === 'editor' && entry.id === draft?.id && (pending || JSON.stringify(entry) === JSON.stringify(draft))) return;
+    // Continuing a saved work replaces the active editor, not its navigation
+    // parent. Swipes and the footer back button must never reopen another work.
+    startEditor(pending?.id === entry.id && pending.type === entry.type ? pending : entry, slot, 'menu');
   }
 
   function startEditor(entry, slot, from) {
-    if (from !== 'archive') suspendedEditors.length = 0;
     draft = entry;
     draftSlot = slot;
     activeStep = 0;
@@ -1736,16 +1730,6 @@
     });
   }
 
-  function returnToSuspendedEditor() {
-    const origin = suspendedEditors.pop();
-    ({ draft, draftSlot, activeStep, mode, expanded, oneColumn, needsWork, statusOpen, statusPage, memoOpen, footerOpen, editorFrom } = origin);
-    openExamples.clear();
-    origin.examples.forEach(id => openExamples.add(id));
-    go('editor');
-    body.scrollTop = origin.scroll;
-    openArchive(origin.archiveType);
-  }
-
   function changeMode(value) {
     if (mode === value) return;
     mode = value;
@@ -2181,7 +2165,7 @@
       return archived?.id === entry.id ? archived : unsaved?.id === entry.id ? unsaved : null;
     };
     const pending = hasPendingDraft();
-    const live = [draft, ...suspendedEditors.map(editor => editor.draft)].find(work => work?.id === entry.id);
+    const live = page === 'editor' && draft?.id === entry.id ? draft : null;
     const dirty = !!(pending || live && (!stored || JSON.stringify(live) !== JSON.stringify(stored)));
     if (previousRaw === null && !dirty) {
       finishImport(entry, message);
@@ -2236,13 +2220,6 @@
       return;
     }
     // A clean editor for the same ID must not later write the pre-import copy.
-    for (const editor of suspendedEditors) {
-      if (editor.draft.id === entry.id) {
-        editor.draft = structuredClone(entry);
-        editor.mode = storedMode(entry);
-        editor.activeStep = 0;
-      }
-    }
     if (draft?.id === entry.id) {
       draft = structuredClone(entry);
       mode = storedMode(entry);
@@ -2321,7 +2298,6 @@
       goHome({ playSound: false, focusId: 'btn-story-blueprint' });
       return;
     }
-    if (page === 'editor' && editorFrom === 'archive') return returnToSuspendedEditor();
     const parent = { 'long-menu': 'menu', 'fun-design': 'menu', principles: 'long-menu',
       editor: editorFrom, research: 'long-menu',
       'research-stages': 'research', 'research-stage': researchStageParent,
