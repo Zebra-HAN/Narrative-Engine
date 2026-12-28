@@ -1,0 +1,228 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>인물 조각 07 · 얼굴과 보관함</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#152c43;background:#e9edf2;font:14px system-ui,sans-serif}header{display:flex;align-items:center;gap:16px;padding:15px 4%;background:#13283e;color:white}header b{font-size:21px}header span{color:#edc27d;font-size:13px;letter-spacing:2px}main{display:grid;grid-template-columns:1fr 320px;gap:14px;max-width:1210px;margin:14px auto;padding:0 12px}section,aside{background:white;border-radius:16px;padding:14px;box-shadow:0 3px 9px #1731440a}nav{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}button{background:#edf2f6;color:#234;border:0;padding:9px 11px;border-radius:8px;cursor:pointer;font:bold 13px system-ui}button.on,button:hover{background:#1e445b;color:white}.gold{background:#f3ca7e}#view{position:relative;background:radial-gradient(#cdd2d9 .65px,transparent 1px) 0 0/16px 16px,#faf9f5;margin:10px 0;border-radius:12px}canvas{display:block;width:100%;height:clamp(410px,65vh,860px);cursor:grab;touch-action:none}canvas:active{cursor:grabbing}#info{position:absolute;top:10px;left:12px;font-size:12px;pointer-events:none;background:#ffffffdb;padding:5px;border-radius:5px}label{display:grid;align-items:center;grid-template-columns:78px 1fr 44px;gap:6px;font-size:13px;height:36px}input{width:100%;accent-color:#137b7c}output{text-align:right}h3{margin:5px 0 10px;font-size:16px}hr{border:0;border-top:1px solid #e1e7eb;margin:13px 0}p{font-size:12px;color:#536678;text-align:center;margin:10px 0 0}aside nav{justify-content:start}#types button{padding:9px 8px}#saved{margin-top:6px}#saved button{margin:2px} @media(max-width:790px){main{display:block;padding:0 5px;margin:5px auto}header{padding:8px}header b{font-size:17px}section{position:sticky;top:0;z-index:1;padding:6px}canvas{height:41dvh;min-height:210px}#view{margin:5px 0}button{padding:7px;font-size:12px}nav{gap:3px}aside{margin-top:6px}p{margin:4px 0}label{height:41px}}
+summary{font-weight:bold;cursor:pointer}#focus{margin-bottom:6px}#styles{margin-bottom:8px}#styles button{padding:9px}canvas{height:60vh}@media(max-width:790px){canvas{height:35dvh}section p{font-size:11px}#styles button{padding:7px}} dialog{width:min(90vw,1024px);border:none;border-radius:14px}dialog::backdrop{background:#14283ecc}#sheet{width:100%;display:block;margin-top:8px} aside{max-height:82vh;overflow:auto}summary{padding:7px 0}#saved button{overflow-wrap:anywhere;max-width:88%}header a{color:white;margin-left:auto;font-size:13px}@media(max-width:790px){aside{max-height:none}} #library{width:min(94vw,500px);max-height:85dvh;color:#153050}#tabs .on{background:#153050;color:white}#saved{display:grid;grid-template-columns:1fr 42px;gap:4px}#saved button{max-width:100%;text-align:left}#desc{margin:14px 0}header{gap:8px}header a{padding:8px}#openShelf{margin-left:auto}header span{white-space:nowrap}@media(max-width:420px){header span{display:none}} </style>
+<header><b>인물 조각</b><span>08　조형</span><button id="openShelf" class="gold">보관함</button><a href="./index.html" onclick="if(parent!==window){event.preventDefault();parent.document.getElementById('sculpt07').close()}else if(history.length>1&&document.referrer.startsWith(location.origin+'/')){event.preventDefault();history.back()}">돌아가기</a></header>
+<main><section><nav id="focus"></nav><nav id="views"></nav><div id="view"><canvas id="c"></canvas><div id="info"></div></div><nav id="modes"><button id="points">조절점</button></nav><p>얼굴 조절 시 원본 명암이 꺼져. 보관함에는 조형 수치만 저장돼.<br>조절점을 켜고 정면 기준 오른쪽 팔의 점을 끌면 양팔이 바뀌어. 빈 곳은 회전, 휠과 두 손가락은 확대.</p></section>
+<aside><nav><button id="skin">원본 명암</button><button id="hand">주먹 쥐기</button><button id="ref">참고 불러오기</button></nav><hr><details open><summary>얼굴 조각</summary><nav><button id="study">얼굴 확대</button><button id="neutral">얼굴 초기화</button></nav><div id="fac"></div></details><hr><details><summary>팔 조각</summary><h3>전완 형태</h3><nav id="styles"></nav><div id="arm"></div></details><hr><details><summary>전신 비율</summary><h3>체형</h3><nav id="types"></nav><div id="body"></div></details><hr><h3>카메라</h3><div id="cam"></div><hr><nav><button id="reset">초기화</button><button id="keep" class="gold">＋ 보관하기</button><button id="png">그림 저장</button></nav></aside></main><dialog id="library"><nav><button id="dismiss">제작으로</button><button id="export">보관함 백업</button><button id="restore">백업 합치기</button><input id="backup" type="file" accept=".json" hidden></nav><hr><nav id="tabs"></nav><p id="desc"></p><nav><button class="gold" id="addPart"></button></nav><div id="saved"></div><p id="note"></p></dialog>
+<input type=file id="imgload" accept="image/*" hidden><dialog id="dialog"><button id="close">닫기</button>　참고 원본 · 모델 Chip Richman / 디자인 Chao Teng Zhao<img id="sheet"></dialog><script>
+let closed=false,texture=true,src=null,rests=[],refBuild=false;let fac=Array(9).fill(100);let armMesh,armBones,pivot,armSpan,handles,hits=[],edit=true,drag=null,clean=false;const pi=Math.PI,rad=pi/180,{sin,cos,min,max,abs,sqrt}=Math,cl=(x,a,b)=>max(a,min(b,x))
+let mesh=[],bones=[],H,neck,hip,head,focus,span
+// Local joint offsets, y down, z forward
+function joint(parent,name,x,y,z){let p=parent?parent.p.map((n,i)=>n+[x,y,z][i]):[x,y,z];let j={p,parent,name,offset:[x,y,z]};bones.push(j);return j}
+function loft(rows,col=0,N=20){
+let prev
+for(let [x,y,z,w,d] of rows){
+let row=[]
+for(let i=0;i<N;i++){let t=2*pi*i/N;row.push([x+w*sin(t),y,z+d*cos(t)])}
+if(prev)for(let i=0;i<N;i++){let j=(i+1)%N;mesh.push([prev[i],prev[j],row[i],col],[row[i],prev[j],row[j],col])}
+prev=row}}
+function egg(x,y,z,w,h,d,col=0,n=12,tilt=0){
+let rows=[];for(let i=0;i<=n;i++){let t=pi*i/n;rows.push([x-tilt*cos(t),y-h*cos(t),z,w*sin(t),d*sin(t)])}loft(rows,col,n+4)}
+function build(vals){
+mesh=[];bones=[]
+let [h,s,b,t,a,r,g,l,f]=vals.map(x=>x/100)
+neck=164*h+32;head=81*h;hip=neck+363*t;H=hip+564*l+69
+let root=joint(null,'pelvis',0,hip,0),sp=joint(root,'spine',0,-175*t,0),ch=joint(sp,'chest',0,-188*t,0),nk=joint(ch,'neck',0,-31,0),hd=joint(nk,'head',0,head-neck+31,0)
+let [fw,jw,jl,gap,eyes,brow,nw,nd,mw]=fac.map(x=>x/100);let shoulder=144*s,waist=70*b,leg=43*b+1*f
+function trunk(arr,col=0){loft(arr.map(([y,w,d,z=0])=>[0,neck+(y-194)*t*1.54,z,w,d*b]),col,36)}
+trunk([[120,0,0],[131,39,43],[166,36,43],[184,37,43],[194,43,46],[208,79*s,55],[224,124*s,69],[235,shoulder,77],[251,shoulder+5,86],[272,140*s,91],[285,124*b,90],[302,110*b,80],[318,98*b,74],[341,74*b,67],[352,69*b,65],[372,72*b,66],[399,72*b,69],[417,63*b,55],[423,0,0]])
+trunk([[393,0,0],[395,73*b,71],[408,73*b,75],[425,74*b,80,-4],[439,74*b,78,-6],[451,48*b,67],[462,15*b,42],[464,0,0]],2)
+trunk([[394,0,0],[395,75*b,72],[402,75*b,74],[404,0,0]],3)
+function face(rows,col=0,n=28){loft(rows.map(([x,y,z,w,d])=>{let j=cl((y-108)/42,0,1),nose=n==14;return [x*h,(y+32*j*(jl-1))*h,(z+(nose?max(0,y-74)*.18*(nd-1):0))*h,w*h*(nose?nw:fw*(1+j*(jw-1))),d*h*(nose?nd:1)]}),col,n)}
+face([[0,6,0,0,0],[0,16,-4,36,46],[0,47,0,41,54],[0,75,0,43,55],[0,91,1,42,54],[0,111,6,37,51],[0,130,9,32,46],[0,151,19,24,37],[0,162,28,17,27],[0,165,31,0,0]])
+face([[0,0,-3,0,0],[0,2,-4,22,28],[0,7,-4,34,44],[0,14,-4,38,52],[0,34,-4,40,55],[0,44,-13,39,47],[0,84,-30,34,23],[0,111,-32,29,13],[0,114,-32,0,0]],1)
+face([[0,59,50,0,0],[0,74,53,6,9],[0,102,58,8,16],[0,112,57,15,20],[0,120,55,8,12],[0,123,54,0,0]],0,14)
+egg(0,(139+23*(jl-1))*h,55*h,16*h*mw,1.7*h,3*h,1)
+egg(0,(144+27*(jl-1))*h,54*h,13*h*mw,4*h,4*h)
+for(let k of [-1,1]){
+for(let [x,y,z,w,j,d,col,tilt] of [[48,89,-1,10,21,12,0,-4],[49,87,9,5,13,4,3,-2],[20,77,46,14,8,7,4,0],[19,77,52,5,6,3,1,0],[20,65,49,14,6,6,1,-9]]){let ear=x>40,eb=y==65;egg(x*h*k*fw*(ear?1:gap),(y-(eb?16*(brow-1):0))*h,(z-(ear?0:16*(gap-1)))*h,w*h*(ear?1:fw*eyes),j*h*(ear||eb?1:eyes),d*h,col,12,tilt*k*h)}
+let start=mesh.length
+let [pos,inside,outside,deep,cuff,spread,bend]=vals.slice(9).map(x=>x/100)
+let X=shoulder,E=X+spread*100,Y=neck+82*t,U=Y+163*a,V=U+165*a,Z=E+bend*100,m=.7+.3*b
+let arm=joint(ch,'arm'+k,k*X,Y-neck,0),el=joint(arm,'elbow'+k,k*(E-X),U-Y,-9),wr=joint(el,'wrist'+k,k*(Z-E),V-U,20)
+let rows=[]
+for(let [p,w,d] of [[-.21,0,0],[-.17,17,25],[-.11,26,35],[0,30,42],[.21,30,37],[.38,30,33],[.56,32,34],[.76,26,29],[1,21,23]])rows.push([k*(X+max(0,p-.16)*(E-X)/.84),Y+p*(U-Y),-9*p,w*m,d*m])
+function section(p){
+let line=21*m*(1-p)+19*cuff*p
+function bulge(q,peak){let z=p<q?p/q:(1-p)/(1-q);return line+(peak-(21*m*(1-q)+19*cuff*q))*(p<q?sin(z*pi/2)**1.18:sin(z*pi/2)**.84)}
+let A=bulge(pos+.045,34*r*inside),B=bulge(pos-.045,36*r*outside),D=bulge(pos,33*r*deep)
+return [k*(E+(Z-E)*p+(B-A)/2),U+p*(V-U),-9+20*p,(A+B)/2,D]}
+for(let i=1;i<=26;i++)rows.push(section(i/26))
+if(!closed){
+rows.push([k*(Z+4*g),V+18*g,11,21*g,24*g],[k*(Z+6*g),V+48*g,10,21*g,32*g],[k*(Z+10*g),V+74*g,11,15*g,28*g],[k*(Z+12*g),V+81*g,11,0,0])
+loft(rows,0,24)
+for(let i=0;i<4;i++)loft([[61,13,6],[81,16,7],[116,19,6],[144-abs(1-i)*6,21,6],[150-abs(1-i)*6,21,0]].map(([y,x,w])=>[k*(Z+(x+i*2)*g),V+y*g,11+(i-1.5)*13*g,w*g,w*g]),0,10)
+loft([[15,0,0],[34,-19,13],[48,-27,12],[67,-29,9],[89,-33,9],[95,-33,0]].map(([y,x,w])=>[k*(Z+x*g),V+y*g,24,w*g,w*g]),0,14)
+}else{
+let j=19*cuff*.55+38*g*.45
+rows.push([k*Z,V+12*g,11,j,23*cuff*.5+16*g],[k*Z,V+31*g,13,40*g,32*g],[k*Z,V+56*g,12,41*g,34*g],[k*Z,V+76*g,12,35*g,26*g],[k*Z,V+80*g,12,0,0])
+loft(rows,0,24)
+for(let i=0;i<4;i++){
+let x=k*(Z+(-29+19*i)*g),y=V+(63+abs(i-1)*3)*g
+egg(x,y,11+16*g,10.4*g,23*g,19*g,0,8)
+egg(x,y+11*g,11-4*g,10.5*g,14*g,18*g,0,8)}
+egg(k*(Z-30*g),V+46*g,11+25*g,13*g,25*g,14*g,0,10,11*k*g)
+}
+if(k==1){
+armMesh=mesh.slice(start);armBones=[arm,el,wr];pivot=[E,(Y+V+80*g)/2,0];armSpan=V+108*g-Y+80
+let p=section(pos),w=section(1)
+handles=[[el.p,14],[wr.p,15],[[p[0]-p[3],p[1],p[2]],10],[[p[0]+p[3],p[1],p[2]],11],[[w[0]+w[3],V,11],13],[[E+(Z-E)*pos,p[1],p[2]],9],[[p[0],p[1],p[2]+p[4]],12],[[Z+39*g,V+52*g,11],6]]
+}
+let thigh=joint(root,'hip'+k,k*leg,0,0),knee=joint(thigh,'knee'+k,k*14,281*l,8),ank=joint(knee,'ankle'+k,k*2,283*l,-10)
+let foot=hip+564*l
+function lower(rows,col=0){loft(rows.map(([y,w,d,z=0])=>[k*(leg+min(16,max(0,y-430)*.071)),hip+(y-430)*1.54*l,z,w*f,d*f]),col,24)}
+lower([[434,0,0],[451,35,49],[476,37,53],[511,37,51],[546,36,49],[569,33,40],[591,23,30],[614,21,27,7],[632,22,25],[657,30,37,-7],[680,36,41,-11],[696,32,38,-10],[720,24,29,-6],[739,19,24],[778,16,20],[801,21,23],[815,13,15],[822,0,0]])
+lower([[408,0,0],[420,32,58],[443,37,62],[474,38,57],[475,0,0]],2)
+let fx=leg+16
+loft([[-17,0,0,0],[0,21,27,3],[30,28,54,23],[47,32,72,38],[61,32,74,38],[68,28,61,32],[69,0,0,36]].map(([y,w,d,z])=>[k*(fx+z*.39),foot+y,z,w,d]))
+for(let i=0;i<5;i++)egg(k*(fx+7+13*i),foot+61,105-i*5,10-i,9,17,0,8)
+
+}
+if(refBuild)rests[+closed]=mesh
+else{let rest=rests[+closed];for(let i=0;i<mesh.length;i++)for(let j=0;j<3;j++)mesh[i][j].rest=rest[i][j]}
+span=mesh.reduce((n,tr)=>max(n,tr[0][1],abs(tr[0][0])*1.87),H)
+}
+let yaw=24,pitch=6,zoom=1,ortho=false,shade=true,rig=false,look=0,angle=38,ink=1,ox=0,oy=0
+function paint(W,L,pix){
+let solo=look==3,scale=(solo?min(L*.81/armSpan,W*.84/600):min(L*.87/span,W*.9/850))*zoom,dist=max(span*.64,L*zoom/(2*scale*Math.tan(angle*rad/2))),cy=cos(yaw*rad),sy=sin(yaw*rad),cp=cos(pitch*rad),sp=sin(pitch*rad),mid=[H*.49,head,neck+128,pivot[1]][look],cx=W/2+ox*W,cz=L/2+oy*L
+function proj([x,y,z]){
+if(solo)x-=pivot[0];y-=mid;let a=x*cy+z*sy,b=z*cy-x*sy,c=y*cp+b*sp,d=b*cp-y*sp,s=ortho?scale:scale*dist/max(8,dist-d)
+return [cx+s*a,cz+s*c,d,a,c]}
+let depth=new Float32Array(W*L).fill(-1e6),map=new Map(),P=p=>{let q=map.get(p);if(!q){q=proj(p);map.set(p,q)}return q}
+for(let [aa,bb,cc,col] of (solo?armMesh:mesh)){
+let A=P(aa),B=P(bb),C=P(cc),[x,y,z]=A,X=B[0]-x,Y=B[1]-y,u=C[0]-x,v=C[1]-y,D=X*v-u*Y
+if(abs(D)<.001)continue
+let l=max(0,Math.ceil(min(x,B[0],C[0]))),r=min(W-1,Math.floor(max(x,B[0],C[0]))),t=max(0,Math.ceil(min(y,B[1],C[1]))),b=min(L-1,Math.floor(max(y,B[1],C[1])))
+if(l>r||t>b)continue
+let e=B[2]-z,f=C[2]-z,dx=B[3]-A[3],dy=B[4]-A[4],du=C[3]-A[3],dv=C[4]-A[4],nx=dy*f-e*dv,ny=e*du-dx*f,nz=dx*dv-dy*du
+let light=cl((-.46*nx-.7*ny+.52*nz)*Math.sign(nz)/(sqrt(nx*nx+ny*ny+nz*nz)||1),0,1)
+let tex=texture&&src&&shade,ra=aa.rest,rb=bb.rest,rc=cc.rest
+let val=col==1?25+light*17:col==2?43+light*40:col==3?120:col==4?255:shade?148+107*light:253
+for(let j=t;j<=b;j++){
+let m=((l-x)*v-(j-y)*u)/D,n=((j-y)*X-(l-x)*Y)/D
+for(let i=l;i<=r;i++,m+=v/D,n-=Y/D){
+if(m<-.00001||n<-.00001||m+n>1.00001)continue
+let q=j*W+i,d=ortho?z+e*m+f*n:dist-1/((1-m-n)/(dist-z)+m/(dist-B[2])+n/(dist-C[2]));if(d<=depth[q])continue;depth[q]=d
+let tone=val
+if(tex){
+let rx=ra[0]+(rb[0]-ra[0])*m+(rc[0]-ra[0])*n,ry=ra[1]+(rb[1]-ra[1])*m+(rc[1]-ra[1])*n,rz=ra[2]+(rb[2]-ra[2])*m+(rc[2]-ra[2])*n
+let front=rz>0,xx=front?365.6+rx/1.54:821-rx/1.54,yy=front?67+ry/1.54:61+ry*.656
+let gray=src[4*(Math.round(yy)*1200+Math.round(xx))]
+let mix=cl(abs(rz)/9+.18,0,1)*cl((abs(cy*cp)-.03)*1.15,.04,1)
+if(closed&&abs(rx)>190&&ry>590)mix=0
+if(gray!=null){if(ry>173&&col==0)tone=val-35; tone=tone*(1-mix)+(gray+(.5-light)*-7)*mix}
+}
+pix[q*4]=pix[q*4+1]=pix[q*4+2]=tone;pix[q*4+3]=255
+}}}
+let stride=max(1,Math.round(ink)),th=max(14,6*stride/scale)
+for(let j=stride;j<L-stride;j++)for(let i=stride;i<W-stride;i++){
+let q=j*W+i,d=depth[q];if(d< -1e5)continue
+if(d-min(depth[q-stride],depth[q+stride],depth[q-stride*W],depth[q+stride*W])>th)pix[q*4]=pix[q*4+1]=pix[q*4+2]=22}
+return proj}
+const $=i=>document.getElementById(i),cv=$('c'),ctx=cv.getContext('2d'),base=Array(9).fill(100)
+let vals=base.concat([35,100,100,100,100,43,76]),pending=false,fast=false,timer,changed=true,saved=[]
+const presets={'기본':base,'단신형':[141,118,120,110,84,147,121,55,116],'왕자형':[96,98,88,96,102,82,92,110,88],'거대 전완':[110,133,114,107,107,264,147,80,104]}
+const styles={'일반':[100,100,35,100,100,100,100,43,76],'근육':[138,115,37,94,110,108,111,69,78],'과장':[185,154,47,91,108,97,154,83,52],'초거대':[224,220,73,94,106,90,371,109,14]}
+const order=[5,6,9,10,11,12,13,14,15]
+function shape(z){closed=z[0]>140;order.forEach((k,i)=>vals[k]=z[i]);changed=true}
+function frame(){
+pending=false;if(changed){build(vals);changed=false}
+let d=min(devicePixelRatio||1,fast?1:2,(fast?560:1100)/max(cv.clientWidth,cv.clientHeight)),W=cv.width=Math.round(cv.clientWidth*d),L=cv.height=Math.round(cv.clientHeight*d)
+if(!W||!L)return
+let pic=ctx.createImageData(W,L);ink=d*1.05
+let project=paint(W,L,pic.data);ctx.putImageData(pic,0,0)
+hits=[]
+let active=look==3?armBones:bones
+$('skin').classList.toggle('on',!!src&&texture&&shade);$('hand').textContent=closed?'손 펴기':'주먹 쥐기';if(edit&&!clean){
+for(let [pt,id] of handles){
+if((id==14||id==15)&&abs(cos(yaw*rad))<.45)continue;if(id==12?abs(sin(yaw*rad))<.55:([10,11,13,6].includes(id)&&abs(cos(yaw*rad))<.5))continue
+let [x,y]=project(pt),l=id==9?1:0
+let step=id==9?(armBones[2].p[1]-armBones[1].p[1])/100:id==10?-34*vals[5]/10000:id==11?36*vals[5]/10000:id==12?33*vals[5]/10000:id==13?.19:id==6?.39:1
+let axis=id==12?2:l,delta=pt.slice();delta[axis]+=step*10
+let [u,v]=project(delta),dx=(u-x)/10/d,dy=(v-y)/10/d
+hits.push({x:x/d,y:y/d,id,dx,dy})
+ctx.beginPath();ctx.arc(x,y,d*(id>=14?7:5.5),0,pi*2);ctx.fillStyle=id>=14?'#e79627':id==9?'#d84b62':'#007e80';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=d*1.6;ctx.stroke()}}
+if(rig&&!clean){ctx.lineWidth=3*d;ctx.strokeStyle='#cf7621';for(let j of active){let [x,y]=project(j.p);if(active.includes(j.parent)){let [u,v]=project(j.parent.p);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()}}
+for(let j of active){let [x,y]=project(j.p);ctx.beginPath();ctx.arc(x,y,d*4,0,pi*2);ctx.fillStyle='#fff';ctx.fill();ctx.stroke()}}
+$('info').textContent=Math.round((yaw%360+360)%360)%360+'°　'+(pitch>=0?'부감 ':'앙각 ')+Math.round(abs(pitch))+'°　'+(H/(164*vals[0]/100)).toFixed(1)+'등신'
+Array.from($('modes').children).slice(1).forEach((b,i)=>b.classList.toggle('on',[ortho,!ortho,!shade,shade,rig][i]))
+Array.from($('types').children).forEach(b=>b.classList.toggle('on',String(presets[b.textContent])==String(vals.slice(0,9))))
+Array.from($('styles').children).forEach(b=>b.classList.toggle('on',String(styles[b.textContent])==String(order.map(i=>vals[i]))))
+$('points').classList.toggle('on',edit)
+Array.from($('focus').children).forEach((b,i)=>b.classList.toggle('on',look==i))
+sliders.forEach((e,i)=>{let n=i<16?vals[i]:i==16?angle:Math.round(zoom*100);e.value=n;e.disabled=i==16&&ortho;e.nextSibling.textContent=n+(i==16?'°':i>=14&&i<16?'':'%')})}
+function draw(low=false){fast=low;clearTimeout(timer);if(low)timer=setTimeout(()=>draw(),150);if(!pending){pending=true;requestAnimationFrame(frame)}}
+function btn(id,label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();draw()};$(id).append(b)}
+function view(i){[yaw,pitch]=[[0,0],[45,0],[90,0],[180,0],[25,52],[25,-48]][i];ox=oy=0}
+;['정면','반측면','측면','후면','부감','앙각'].forEach((n,i)=>btn('views',n,()=>view(i)))
+;['평행','원근','선화','명암','골격'].forEach((n,i)=>btn('modes',n,()=>{if(i<2)ortho=i==0;else if(i<4)shade=i==3;else rig=!rig}))
+function center(i){look=i;zoom=[1,5.2,2.2,1][i];ox=oy=0}
+;['전신','얼굴','상체','팔 확대'].forEach((n,i)=>btn('focus',n,()=>center(i)))
+function apply(v){vals=v.length===9?v.concat([35,100,100,100,100,43,76]):v.slice();changed=true}
+for(let n in presets)btn('types',n,()=>apply(presets[n]))
+const sliders=[],lo=[70,75,70,65,60,65,60,40,65,16,55,55,50,50,25,-15,15,35],hi=[165,155,145,135,145,290,225,145,145,87,145,145,150,390,155,150,82,750]
+for(let name in styles)btn('styles',name,()=>shape(styles[name]))
+$('points').onclick=()=>{edit=!edit;draw()}
+;['머리 크기','어깨 너비','몸통 너비','몸통 길이','팔 길이','전완 굵기','주먹 크기','다리 길이','다리 굵기','돌출 위치','안쪽 볼륨','바깥 볼륨','앞뒤 두께','손목 굵기','팔꿈치 위치','손목 위치','화각','확대'].forEach((n,i)=>{
+let l=document.createElement('label');l.innerHTML=n+'<input type=range min="'+lo[i]+'" max="'+hi[i]+'"><output></output>'
+let e=sliders[i]=l.firstElementChild;e.oninput=()=>{let z=+e.value;if(i<16){vals[i]=z;changed=true}else if(i==16)angle=z;else zoom=z/100;draw(true)};$(i>=16?'cam':order.includes(i)?'arm':'body').append(l)})
+let fingers=new Map()
+cv.oncontextmenu=e=>e.preventDefault()
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag=null;if(!fingers.size&&e.button===0){let h=hits.slice().sort((a,b)=>Math.hypot(a.x-e.offsetX,a.y-e.offsetY)-Math.hypot(b.x-e.offsetX,b.y-e.offsetY)).find(t=>Math.hypot(t.x-e.offsetX,t.y-e.offsetY)<15);if(h)drag={...h,start:vals[h.id],px:e.clientX,py:e.clientY}}fingers.set(e.pointerId,[e.clientX,e.clientY])}
+cv.onpointermove=e=>{let q=fingers.get(e.pointerId);if(!q)return
+let x=e.clientX,y=e.clientY,dx=x-q[0],dy=y-q[1]
+if(drag){let {id,start,px,py,dx,dy}=drag;vals[id]=cl(Math.round(start+((x-px)*dx+(y-py)*dy)/max(.001,dx*dx+dy*dy)),lo[id],hi[id]);changed=true}
+else if(fingers.size>1){let o=[...fingers.values()].find(t=>t!==q);zoom=cl(zoom*Math.hypot(x-o[0],y-o[1])/max(1,Math.hypot(q[0]-o[0],q[1]-o[1])),.35,7.5);ox+=dx/2/cv.clientWidth;oy+=dy/2/cv.clientHeight}
+else if(e.buttons==2||e.shiftKey){ox+=dx/cv.clientWidth;oy+=dy/cv.clientHeight}
+else{yaw+=dx*.55;pitch=cl(pitch+dy*.45,-89,89)}
+fingers.set(e.pointerId,[x,y]);draw(true)}
+cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{drag=null;fingers.delete(e.pointerId);draw()}
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=cl(zoom*Math.exp(-e.deltaY*.0014),.35,7.5);draw(true)},{passive:false})
+$('reset').onclick=()=>{center(0);view(0);apply(base);setFace(defaults());closed=false;edit=rig=false;texture=!!src;ortho=true;angle=38;shade=true;draw()}
+$('png').onclick=()=>{clean=true;fast=false;frame();clean=false;draw();let e=document.createElement('a');e.download='인물조각.png';e.href=cv.toDataURL();e.click()}
+const key='hanSculpt07',faceLabels=['얼굴 너비','턱 너비','턱 길이','눈 간격','눈 크기','눈썹 높이','코 너비','코 돌출','입 너비'],defaults=()=>faceLabels.map(()=>100)
+function setFace(v){fac=v.slice();Array.from($('fac').children).forEach((l,i)=>{l.firstElementChild.value=fac[i];l.lastElementChild.textContent=fac[i]+'%'});changed=true}
+faceLabels.forEach((n,i)=>{let l=document.createElement('label');l.innerHTML=n+'<input type=range min="65" max="145"><output></output>';l.firstElementChild.oninput=e=>{let v=fac.slice();v[i]=+e.target.value;texture=false;setFace(v);draw(true)};$('fac').append(l)})
+setFace(defaults())
+$('study').onclick=()=>{center(1);view(0);texture=false;edit=false;draw()}
+$('neutral').onclick=()=>{setFace(defaults());draw()}
+function valid(x){return x&&[undefined,"인물","얼굴","전완","체형","손"].includes(x.type)&&typeof x.name==='string'&&x.name.length<=60&&typeof x.closed==='boolean'&&Array.isArray(x.values)&&x.values.length===16&&x.values.every((n,i)=>Number.isFinite(n)&&n>=lo[i]&&n<=hi[i])&&Array.isArray(x.face)&&x.face.length===9&&x.face.every(n=>Number.isFinite(n)&&n>=65&&n<=145)}
+let blocked=false
+try{let raw=localStorage.getItem(key);if(raw){let list=JSON.parse(raw);if(!Array.isArray(list)||!list.every(valid))throw Error();saved=list}}catch{blocked=true}
+let tab='인물'
+const parts={'인물':[],'얼굴':[],'전완':[5,9,10,11,12,13],'체형':[0,1,2,3,4,7,8,14,15],'손':[6]}
+const help={'인물':'얼굴과 체형, 손 모양을 함께 불러와.','얼굴':'이목구비와 얼굴 윤곽만 교체해.','전완':'팔 길이와 손 크기는 그대로 유지해.','체형':'얼굴, 전완, 손을 유지하고 골격과 몸의 비율을 바꿔.','손':'손 크기와 주먹을 쥔 상태만 바꿔.'}
+function take(v){
+let type=v.type||'인물'
+if(type==='인물'){closed=v.closed;apply(v.values);setFace(v.face);center(0)}
+else if(type==='얼굴')setFace(v.face)
+else{for(let i of parts[type])vals[i]=v.values[i];if(type==='손')closed=v.closed;changed=true}
+texture=false;$('library').close()
+}
+for(let n of Object.keys(parts))btn('tabs',n,()=>{tab=n;shelf()})
+$('openShelf').onclick=$('keep').onclick=()=>{shelf();$('library').showModal()}
+$('dismiss').onclick=()=>$('library').close()
+function shelf(){
+for(let b of $('tabs').children)b.classList.toggle('on',b.textContent===tab)
+$('desc').textContent=help[tab]
+$('addPart').textContent='＋ 현재 '+tab+' 보관'
+
+$('saved').replaceChildren()
+try{if(blocked)throw Error();localStorage.setItem(key,JSON.stringify(saved));$('note').textContent='이 기기에 '+saved.length+'개 보관 중 · 기기 이동 전 백업해 줘.'}catch{$('note').textContent='기기 저장 불가 · 창을 닫기 전에 백업해 줘.'}
+saved.forEach((v,i)=>{if((v.type||'인물')!==tab)return;btn('saved',v.name,()=>take(v));btn('saved','×',()=>{if(confirm(v.name+' 삭제할까?')){saved.splice(i,1);shelf()}})})}
+$('addPart').onclick=()=>{let name=prompt(tab+' 이름',tab+' '+(saved.length+1))?.trim().slice(0,60);if(name){saved.push({name,type:tab,closed,values:vals.slice(),face:fac.slice()});shelf()}}
+$('export').onclick=()=>{if(!saved.length)return alert('먼저 캐릭터를 보관해 줘.');let a=document.createElement('a');a.download='인물조각_보관함.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'han08',items:saved})],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+$('restore').onclick=()=>$('backup').click()
+$('backup').onchange=async e=>{let file=e.target.files[0];if(!file)return;e.target.value='';try{if(file.size>5000000)throw Error();let obj=JSON.parse(await file.text());if(!['han07','han08'].includes(obj.format)||!Array.isArray(obj.items)||!obj.items.every(valid))throw Error();let old=saved.length,seen=new Set(saved.map(x=>JSON.stringify(x)));for(let item of obj.items){let k=JSON.stringify(item);if(!seen.has(k)){saved.push(item);seen.add(k)}}shelf();alert((saved.length-old)+'개 추가했어.')}catch{alert('인물 조각 V0.7 또는 V0.8 백업 파일을 확인해 줘.')}}
+refBuild=true;for(closed of [true,false])build(vals);refBuild=false;edit=false;yaw=0;pitch=0;ortho=true;window.onresize=()=>draw();shelf();draw()
+
+$('skin').onclick=()=>{texture=!texture||!shade;shade=true;draw()}
+$('hand').onclick=()=>{closed=!closed;changed=true;draw()}
+$('ref').onclick=()=>$('imgload').click()
+$('imgload').onchange=e=>{let file=e.target.files[0];if(!file)return;ref.onload=()=>{URL.revokeObjectURL(ref.src);if(ref.naturalWidth!==1200||ref.naturalHeight!==898)return alert('기존 정면·후면 참고 시트(1200×898)를 선택해 줘.');texture=shade=true;readSheet();$('dialog').showModal()};ref.src=URL.createObjectURL(file)}
+$('close').onclick=()=>$('dialog').close()
+const ref=$('sheet')
+function readSheet(){$('skin').disabled=false;let can=document.createElement('canvas');can.width=1200;can.height=898;let ct=can.getContext('2d');ct.drawImage(ref,0,0);src=ct.getImageData(0,0,1200,898).data;draw()}
+$('skin').disabled=true;window.addEventListener('message',e=>{if(e.source===parent&&e.data==='sculpt-resize')draw()})
+</script></html>
