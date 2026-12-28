@@ -2055,3 +2055,32 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   background: #ffedeb;
   border-color: #db8881 !important;
 }
+
+/* Shared blueprint dialog palette */
+#screen-story-blueprint :is(#blueprint-dialog,#blueprint-confirm-dialog,#blueprint-archive-dialog) {
+ --blueprint-surface:#102339;--blueprint-panel:#1b334a;--blueprint-text:#eef5fb;--blueprint-muted:#b5c9da;
+ --blueprint-accent:#ffdc95;--blueprint-accent-light:#354658;--blueprint-border:#405970;
+ color:var(--blueprint-text);border-color:#8c7955;
+ background:radial-gradient(ellipse at top right,#1c3953,transparent 68%),linear-gradient(140deg,#102338,#091726);
+}
+#screen-story-blueprint #blueprint-confirm-dialog .app-dialog-msg {color:#f1f5fa}
+#screen-story-blueprint :is(#blueprint-dialog,#blueprint-archive-dialog) :is(h2,h3) {color:#ffe2a7}
+#screen-story-blueprint #blueprint-dialog .blueprint-choice-tiles button,
+#screen-story-blueprint #blueprint-confirm-dialog .app-dialog-btn-cancel,
+#screen-story-blueprint #blueprint-archive-dialog button,
+#screen-story-blueprint #blueprint-dialog button {
+ background:linear-gradient(#24425d,#162d45);color:#edf4fb;border-color:#49637b!important;
+}
+#screen-story-blueprint #blueprint-dialog .blueprint-save-tiles button:last-child,
+#screen-story-blueprint #blueprint-confirm-dialog .app-dialog-btn-confirm {
+ background:linear-gradient(#ffeab0,#efc275);color:#192e42;border-color:#f7da9c!important;
+}
+#screen-story-blueprint #blueprint-confirm-dialog.app-dialog .app-dialog-btn-danger {
+ background:linear-gradient(#cf504e,#a92d35);color:white;border-color:#e67370!important;
+}
+#screen-story-blueprint :is(#blueprint-dialog,#blueprint-archive-dialog) :is(input,textarea,select) {
+ background:#091c30;color:#eef5ff;border-color:#4c6780;
+}
+#screen-story-blueprint #blueprint-reader-dialog:not(.is-narrative-curve) {
+ background:linear-gradient(140deg,#162f49,#091726);color:#eef5ff;
+}

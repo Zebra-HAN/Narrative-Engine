@@ -176,7 +176,11 @@ const plotStructure = (() => {
   // A board-wide roll selects one independent representative per built-in block.
   // Persist the same choice IDs and generated text as the individual editor.
   function randomChoice(block, phase, random = Math.random) {
-    const pick = list => list[Math.floor(random() * list.length)];
+    const pick = list => {
+      const other = list.filter(r => r.id !== block.plot?.id && r.name !== block.body);
+      const pool = other.length ? other : list;
+      return pool[Math.floor(random() * pool.length)];
+    };
     const role = block.plotRole;
     if (role === 'need' || role === 'want') {
       const row = pick(role === 'need' ? NEED_CREATOR_V2.rows.filter(r => !r.status) : rows(role).filter(r => !r.status));

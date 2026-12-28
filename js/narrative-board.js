@@ -39,6 +39,8 @@ const narrativeBoard = (() => {
     return blockIds.size === board.blocks.length && groupIds.size === board.groups.length && linkIds.size === board.links.length &&
       board.groups.every(group => group && key(group.id) && text(group.title)) &&
       board.blocks.every(block => block && key(block.id) && text(block.title) && text(block.body) && color(block.color) &&
+        (block.rollLocked === undefined || typeof block.rollLocked === 'boolean') &&
+        (block.rollSelected === undefined || typeof block.rollSelected === 'boolean') &&
         (block.plotRole === undefined || Object.hasOwn(plotStructure.roles, block.plotRole)) &&
         (block.plot === undefined || (block.plot && typeof block.plot === 'object' && !Array.isArray(block.plot) &&
           Object.values(block.plot).every(text))) && ['block', 'memo'].includes(block.kind) && sizeValid(block) &&
@@ -407,6 +409,10 @@ const narrativeBoard = (() => {
     close: 'm6 6 12 12 M18 6 6 18',
     add: 'M12 5v14 M5 12h14',
     delete: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5',
+    lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 15v2',
+    unlock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0 M12 15v2',
+    check: 'M3 3h18v18H3z M7 12l4 4 6-8',
+    box: 'M3 3h18v18H3z',
     hide: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
     show: 'M3 3l18 18 M10 6a12 12 0 0 1 2 0c6 0 10 6 10 6a20 20 0 0 1-3 3 M6 7a21 21 0 0 0-4 5s4 6 10 6a11 11 0 0 0 5-1'
   };
@@ -456,12 +462,12 @@ const narrativeBoard = (() => {
     const undoButton = decorate(button('', () => restore(undo, redo)), '실행 취소', 'undo');
     const redoButton = decorate(button('', () => restore(redo, undo)), '다시 실행', 'redo');
     const reset = decorate(button('', showReset), '초기화', 'reset', true);
-    const randomButton = decorate(button('', randomize), '무작위', 'dice', true);
+    const randomButton = decorate(button('', randomize), '무작위 뽑기', 'dice', true);
     const close = decorate(button('', () => dialog.close()), '닫기', 'close');
     close.className = 'narrative-board-close';
     const addButton = decorate(button('', add), '블록 추가', 'add');
     const removeButton = decorate(button('', remove), '블록 삭제', 'delete');
-    actions.append(undoButton, redoButton, addButton, removeButton, close);
+    actions.append(undoButton, redoButton, close);
     header.append(title, actions);
     const visibilityButton = button('', () => {
       board.hideExtras = !board.hideExtras;
@@ -471,8 +477,15 @@ const narrativeBoard = (() => {
       save();
       render();
     });
-    footer.append(reset, randomButton, visibilityButton);
-    dialog.append(header, viewport, footer);
+    const toolbar = element('div', undefined, 'board-tools');
+    toolbar.append(addButton, removeButton, visibilityButton, reset);
+    const presets = element('div', undefined, 'board-presets');
+    const draw = element('div', undefined, 'board-draw');
+    draw.innerHTML = '<svg class="art" viewBox="0 0 240 136" fill="none" stroke="#eac881"><ellipse cx="120" cy="67" rx="92" ry="35" transform="rotate(-19 120 67)" opacity=".4"/><circle cx="120" cy="66" r="59" stroke-dasharray="1 5"/><g transform="translate(73 16)" stroke-width="2" stroke-linejoin="round"><path fill="#ffe3a2" d="M0 28 47 4 94 28 47 53Z"/><path fill="#c69249" d="M0 28 47 53V105L0 78Z"/><path fill="#885831" d="M94 28 47 53V105L94 78Z"/><g stroke="none" fill="#1a2c40"><ellipse cx="47" cy="28" rx="8" ry="5"/><g transform="skewY(27)"><circle cx="12" cy="42" r="5"/><circle cx="24" cy="54" r="5"/><circle cx="36" cy="66" r="5"/></g></g><g fill="#ffe3a2"><circle cx="59" cy="61" r="4"/><circle cx="70.5" cy="66.5" r="4"/><circle cx="82" cy="49" r="4"/><circle cx="59" cy="84" r="4"/><circle cx="82" cy="72" r="4"/></g></g><path fill="#ffe5a9" d="M39 25l3 11 10 3-10 3-3 11-3-11-10-3 10-3zM192 80l2 9 9 3-9 2-2 9-3-9-8-2 8-3zM194 19v14m-7-7h14"/></svg>';
+    draw.firstElementChild.setAttribute('aria-hidden', 'true');
+    draw.append(randomButton);
+    footer.append(presets, draw);
+    dialog.append(header, toolbar, viewport, footer);
 
     function template() {
       const result = { ...empty(), orientation: 'horizontal', slots: true, plotVersion: 1,
@@ -546,18 +559,63 @@ const narrativeBoard = (() => {
       if (card) viewport.scrollTop += card.getBoundingClientRect().top - viewport.getBoundingClientRect().top - position.offset;
     }
 
+    function locked(b) {
+      return b.rollLocked ?? Boolean(b.body?.trim() && b.body !== b.plot?.generatedBody && b.body !== b.plot?.stageGeneratedBody);
+    }
+    function entries() {
+      return boardRows(board).flatMap(({block, companion, phase}) => phase === undefined ? [] :
+        [block, companion].filter(Boolean).map(b => ({b, phase, key: b.plotRole || phase})));
+    }
+    const scopes = [
+      ['핵심 3개', k => ['need','want',3].includes(k)],
+      ['사건 3개', k => [1,4,5].includes(k)],
+      ['전체', () => true], ['선택 해제', () => false]
+    ];
+    for (const [label, match] of scopes) {
+      presets.append(button(label, () => {
+        for (const {b,key} of entries()) b.rollSelected = match(key);
+        save();
+        render();
+      }));
+    }
+    function active(b) { return !locked(b) && b.rollSelected !== false; }
+    function roll(b, phase, previous) {
+      const choice = plotStructure.randomChoice(previous ? {...b,...previous} : b, phase);
+      for (const key of ['fulfillment','outcome','additionalCosts','additionalRewards']) {
+        if (choice && b.plot?.[key] !== undefined) choice.plot[key] = b.plot[key];
+      }
+      return choice;
+    }
     function randomize() {
-      const choices = boardRows(board).flatMap(({block, companion, phase}) =>
-        phase === undefined ? [] : [block, companion].filter(Boolean).map(item =>
-          [item, plotStructure.randomChoice(item, phase)]));
-      if (!choices.length) return;
-      change(() => {
-        for (const [block, choice] of choices) {
-          if (!choice) continue;
-          block.body = choice.body;
-          block.plot = choice.plot;
-        }
-      });
+      const targets = entries().filter(({b}) => active(b));
+      if (!targets.length) return;
+      const preview = element('dialog', undefined, 'board-roll-preview');
+      preview.setAttribute('aria-label','무작위 뽑기 미리보기');
+      const list = element('div');
+      const bar = element('footer');
+      let choices = [];
+      function refresh() {
+        list.replaceChildren();
+        choices = targets.map(({b,phase},i) => {
+          const choice = roll(b,phase,choices[i]);
+          if (choice) {
+            const row = element('section');
+            row.append(element('strong',plotStructure.displayTitle(b)),element('small',b.body || '비어 있음'),element('b','→ ' + choice.body));
+            list.append(row);
+          }
+          return choice;
+        });
+      }
+      bar.append(button('취소',()=>preview.close()),button('다시 뽑기',refresh),button('적용',()=>{
+        change(()=>targets.forEach(({b},i)=>{ if (choices[i]) Object.assign(b,choices[i]); }));
+        preview.close();
+      }));
+      preview.append(element('h3','무작위 뽑기'),list,bar);
+      preview.addEventListener('close',()=>preview.remove(),{once:true});
+      dialog.append(preview);
+      refresh();
+      attachDialogSwipe(preview);
+      preview.showModal();
     }
 
     async function showReset() {
@@ -634,6 +692,7 @@ const narrativeBoard = (() => {
             if (name !== undefined) block.title = name;
             if (draft !== undefined) block.plot = draft;
             block.body = body;
+            if (!rename && body && body !== draft?.generatedBody && body !== draft?.stageGeneratedBody) block.rollLocked = true;
             if (need && (need.plot?.fulfillment || '') !== fulfillment) need.plot = { ...need.plot, fulfillment };
             if (linkedResult) {
               const target = board.blocks.find(entry => entry.id === linkedResult.id);
@@ -675,7 +734,7 @@ const narrativeBoard = (() => {
     function render(position = capturePosition()) {
       const rows = boardRows(board, board.hideExtras);
       const grid = document.createDocumentFragment();
-      function card(block, { companion = false, stage, rename = false } = {}) {
+      function card(block, { companion = false, stage, phase, rename = false } = {}) {
         const node = element('article', undefined, 'narrative-board-block');
         node.dataset.block = block.id;
         node.classList.toggle('is-companion', companion);
@@ -702,6 +761,28 @@ const narrativeBoard = (() => {
         edit.setAttribute('aria-label', (title || '이름 없는 블록') + ' 내용 편집');
         edit.className = 'narrative-board-block-body';
         node.append(pick, edit);
+        if (!rename) {
+          const fixed = locked(block);
+          node.classList.toggle('roll-fixed',fixed);
+          const toggle = decorate(button('',()=>{
+            block.rollSelected = !active(block);
+            save();
+            render();
+          }),title+' 뽑기 대상',active(block)?'check':'box');
+          toggle.className = 'roll-toggle';
+          toggle.setAttribute('aria-pressed',String(active(block)));
+          const pin = decorate(button('',()=>change(()=>{block.rollLocked = !fixed;})),
+            title+(fixed?' 잠금 해제':' 잠금'),fixed?'lock':'unlock');
+          pin.className = 'roll-pin';
+          const die = decorate(button('',()=>{
+            if (locked(block)) return;
+            const choice = roll(block,phase);
+            if (choice) change(()=>Object.assign(block,choice),capturePosition(block.id));
+          }),title+' 다시 뽑기','dice');
+          die.className = 'roll-die';
+          toggle.disabled = die.disabled = fixed;
+          node.append(toggle,pin,die);
+        }
         return node;
       }
       for (const { block, companion, phase } of rows) {
@@ -713,17 +794,22 @@ const narrativeBoard = (() => {
         if (block) {
           row.style.setProperty('--block-color', block.color);
           rail.classList.add(phase === undefined ? 'to-extra' : 'to-stage');
-          row.append(card(block, { rename: phase === undefined }));
+          row.append(card(block, { phase, rename: phase === undefined }));
         }
-        rail.append(element('span'));
+        rail.append(element('span', phase === undefined ? '' : String(phase + 1)));
         row.append(rail);
-        if (companion) row.append(card(companion, { companion: true, stage: block }));
+        if (companion) row.append(card(companion, { phase, companion: true, stage: block }));
         if (block && companion) row.append(element('span', undefined, 'narrative-board-companion-link'));
         grid.append(row);
       }
       timeline.classList.toggle('has-extras', rows.some(row => row.phase === undefined));
       timeline.replaceChildren(grid);
       select(selectedId);
+      const available = entries().filter(({b})=>!locked(b));
+      randomButton.disabled = !available.some(({b})=>active(b));
+      scopes.forEach(([,match],i)=>presets.children[i].setAttribute('aria-pressed',
+        String(available.length > 0 && available.every(({b,key})=>active(b) === match(key)) &&
+          (i === 3 || available.some(({key})=>match(key))))));
       undoButton.disabled = !undo.length;
       redoButton.disabled = !redo.length;
       visibilityButton.disabled = !boardRows(board).some(row => row.phase === undefined);
@@ -734,7 +820,7 @@ const narrativeBoard = (() => {
     }
 
     function keyboard(event) {
-      if (!dialog.open || document.querySelector('.plot-workroom[open], #blueprint-confirm-dialog[open]') ||
+      if (!dialog.open || document.querySelector('.plot-workroom[open], #blueprint-confirm-dialog[open], .board-roll-preview[open]') ||
           event.target.closest('input, textarea, select, [contenteditable]') || event.isComposing) return;
       const modifier = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();

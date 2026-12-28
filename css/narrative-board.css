@@ -172,7 +172,7 @@
   --stage-column: 2;
   --pair-gap-column: 3;
   --companion-column: 4;
-  --columns: 18px minmax(0, 1.12fr) 8px minmax(0, 1fr);
+  --columns: 29px minmax(0, 1fr) 6px minmax(0, 1fr);
   display: grid;
   gap: var(--board-row-gap);
   padding-inline: 6px;
@@ -188,7 +188,7 @@
   --stage-column: 3;
   --pair-gap-column: 4;
   --companion-column: 5;
-  --columns: minmax(0, 1fr) 24px minmax(0, 1fr) 8px minmax(0, 1fr);
+  --columns: minmax(0, 1fr) 30px minmax(0, 1fr) 8px minmax(0, 1fr);
 }
 .narrative-board-row {
   display: grid;
@@ -373,7 +373,7 @@
     --stage-column: 2;
     --pair-gap-column: 3;
     --companion-column: 4;
-    --columns: 18px minmax(0, 1.12fr) 8px minmax(0, 1fr);
+    --columns: 29px minmax(0, 1fr) 6px minmax(0, 1fr);
   }
   .narrative-board-block.is-extra {
     grid-column: var(--stage-column) / -1;
@@ -987,3 +987,58 @@ dialog.plot-workroom.kw-room { width:min(1200px,98vw);height:min(920px,98dvh); }
   font-weight: 500;
 }
 .plot-extra-fields textarea { min-height: min(190px, 36dvh); resize: vertical; }
+
+/* Board controls and individual draws */
+.narrative-board-dialog[open] {grid-template-rows:auto auto minmax(0,1fr) auto}
+.narrative-board-dialog .narrative-board-viewport,dialog.plot-workroom.plot-board-theme,dialog.plot-replace-confirm,.board-roll-preview {
+ background:radial-gradient(ellipse at top right,#183651,transparent 64%),linear-gradient(145deg,#102338,#071524);
+ color:#eff6ff;
+}
+.board-tools,.board-roll-preview footer {display:flex;align-items:center;gap:6px;padding:4px 7px;background:#0e2135}
+.board-tools button,.board-roll-preview button,.narrative-board-footer .board-presets button,.narrative-board-header button {
+ display:flex;align-items:center;justify-content:center;gap:5px;min-height:40px;min-width:40px;
+ color:#e2edf7;background:linear-gradient(#203c55,#152b40);border:1px solid #385168;border-radius:8px;cursor:pointer;
+ font:600 13px system-ui;justify-self:stretch;padding:4px;
+}
+.board-tools svg {width:18px;height:18px}
+.board-tools button:nth-child(n+3){padding-inline:10px}
+.board-tools button:last-child {margin-left:auto;color:#ffafa7}
+.narrative-board-timeline {--board-card-height:90px}
+.narrative-board-rail>span:not(:empty){width:24px;height:24px;display:grid;place-items:center;color:#ffe1a3;background:#112438;font:italic bold 16px Georgia,serif}
+.narrative-board-block:not(.is-extra) {
+ position:relative;padding-right:42px;background:linear-gradient(125deg,#243f59,#152c43);border-left:4px solid var(--board-accent);
+}
+.narrative-board-block:not(.is-extra) .narrative-board-block-title {padding:8px 0 4px 32px;min-height:34px;text-align:center}
+.narrative-board-block-title::before {display:none!important}
+.narrative-board-block:not(.is-extra) .narrative-board-block-body {align-content:center;justify-content:center;text-align:center;padding:3px 4px 6px}
+.narrative-board-block button:is(.roll-toggle,.roll-pin,.roll-die){position:absolute;display:grid;place-items:center;width:42px;height:50%;right:0;top:0;padding:0;border-left:1px solid #aecbe526;color:#b8ccdf}
+.narrative-board-block button.roll-toggle {left:0;width:32px;height:34px;border:0}
+.narrative-board-block button.roll-toggle[aria-pressed=true],.narrative-board-block button.roll-die {color:#ffdc95}
+.narrative-board-block button.roll-die {top:50%;border-top:1px solid #aecbe526}
+.narrative-board-block button svg {width:20px;height:20px}
+.narrative-board-block button.roll-toggle svg {width:16px}
+.narrative-board-block.roll-fixed {background:linear-gradient(125deg,#62482a,#372c25);border-color:#edc073;border-left-color:var(--board-accent)}
+.narrative-board-block.roll-fixed .roll-pin {color:#251d12;background:linear-gradient(#ffe7aa,#e4ae56);border-radius:0 7px 0 8px}
+.narrative-board-block.roll-fixed .narrative-board-block-title{color:#ffe5ae}
+.narrative-board-footer {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:10px;background:linear-gradient(105deg,#0d2135,#142d43)}
+.board-presets {display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.narrative-board-footer .board-presets button[aria-pressed=true] {background:linear-gradient(#494840,#343d47);color:#ffe7ac;border-color:#d8bc83}
+.board-draw .art {display:block;width:100%;height:71px}
+.narrative-board-footer .board-draw button,.board-roll-preview footer button:last-child,dialog.plot-board-theme > footer > button:last-child,.plot-workroom dialog.plot-replace-confirm footer button:last-child {
+ background:linear-gradient(#ffebae,#eec274);color:#18283b;border:1px solid #ffe6ab;box-shadow:inset 0 1px #fff8; font-weight:750;
+}
+.narrative-board-footer .board-draw button {width:100%;padding-inline:1px;font-size:13px}
+.plot-workroom.plot-board-theme button[aria-pressed=true]{background-image:linear-gradient(#fff3,#0001)!important}
+.board-roll-preview {width:min(420px,94vw);padding:0;border:1px solid #637891;border-radius:16px}
+.board-roll-preview::backdrop{background:#030b18aa}
+.board-roll-preview h3{margin:14px;color:#ffe2a2}
+.board-roll-preview>div{max-height:57dvh;overflow:auto}
+.board-roll-preview section{display:grid;grid-template-columns:1fr 1.6fr;gap:6px;margin:7px;padding:10px;border-radius:8px;background:#ffffff0d;overflow-wrap:anywhere}
+.board-roll-preview strong{grid-row:span 2;color:#adcce8;font-size:14px}
+.board-roll-preview small{color:#bccbd8}
+.board-roll-preview b{color:#ffe0a0}
+.board-roll-preview footer button{flex:1}
+@media(max-height:550px){
+ .board-draw .art{height:38px}
+ .narrative-board-footer .board-presets button,.board-tools button,.narrative-board-header button{min-height:32px}
+}
