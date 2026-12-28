@@ -481,8 +481,17 @@ const narrativeBoard = (() => {
     toolbar.append(addButton, removeButton, visibilityButton, reset);
     const presets = element('div', undefined, 'board-presets');
     const draw = element('div', undefined, 'board-draw');
-    draw.innerHTML = '<svg class="art" viewBox="0 0 240 136" fill="none" stroke="#eac881"><ellipse cx="120" cy="67" rx="92" ry="35" transform="rotate(-19 120 67)" opacity=".4"/><circle cx="120" cy="66" r="59" stroke-dasharray="1 5"/><g transform="translate(73 16)" stroke-width="2" stroke-linejoin="round"><path fill="#ffe3a2" d="M0 28 47 4 94 28 47 53Z"/><path fill="#c69249" d="M0 28 47 53V105L0 78Z"/><path fill="#885831" d="M94 28 47 53V105L94 78Z"/><g stroke="none" fill="#1a2c40"><ellipse cx="47" cy="28" rx="8" ry="5"/><g transform="skewY(27)"><circle cx="12" cy="42" r="5"/><circle cx="24" cy="54" r="5"/><circle cx="36" cy="66" r="5"/></g></g><g fill="#ffe3a2"><circle cx="59" cy="61" r="4"/><circle cx="70.5" cy="66.5" r="4"/><circle cx="82" cy="49" r="4"/><circle cx="59" cy="84" r="4"/><circle cx="82" cy="72" r="4"/></g></g><path fill="#ffe5a9" d="M39 25l3 11 10 3-10 3-3 11-3-11-10-3 10-3zM192 80l2 9 9 3-9 2-2 9-3-9-8-2 8-3zM194 19v14m-7-7h14"/></svg>';
-    draw.firstElementChild.setAttribute('aria-hidden', 'true');
+    const cubeFaces = '<g transform="translate(73 16)" stroke-width="2" stroke-linejoin="round"><path fill="#ffe3a2" d="M0 28 47 4 94 28 47 53Z"/><path fill="#c69249" d="M0 28 47 53V105L0 78Z"/><path fill="#885831" d="M94 28 47 53V105L94 78Z"/><g stroke="none" fill="#1a2c40"><ellipse cx="47" cy="28" rx="8" ry="5"/><g transform="skewY(27)"><circle cx="12" cy="42" r="5"/><circle cx="24" cy="54" r="5"/><circle cx="36" cy="66" r="5"/></g></g><g fill="#ffe3a2"><circle cx="59" cy="61" r="4"/><circle cx="70.5" cy="66.5" r="4"/><circle cx="82" cy="49" r="4"/><circle cx="59" cy="84" r="4"/><circle cx="82" cy="72" r="4"/></g></g>';
+    function cubeIcon() {
+      const icon = svg('svg', {viewBox:'69 15 102 110', 'aria-hidden':'true', stroke:'#eac881', class:'board-cube'});
+      icon.innerHTML = cubeFaces;
+      return icon;
+    }
+    function shortTitle(block) {
+      return plotStructure.displayTitle(block).replace(/ · (Need|Want)$/, '');
+    }
+    randomButton.innerHTML = '<svg class="art" aria-hidden="true" viewBox="0 0 240 136" fill="none" stroke="#eac881"><ellipse cx="120" cy="67" rx="92" ry="35" transform="rotate(-19 120 67)" opacity=".4"/><circle cx="120" cy="66" r="59" stroke-dasharray="1 5"/>'+cubeFaces+'<path fill="#ffe5a9" d="M39 25l3 11 10 3-10 3-3 11-3-11-10-3 10-3zM192 80l2 9 9 3-9 2-2 9-3-9-8-2 8-3zM194 19v14m-7-7h14"/></svg>';
+    randomButton.append(element('span','무작위 뽑기'));
     draw.append(randomButton);
     footer.append(presets, draw);
     dialog.append(header, toolbar, viewport, footer);
@@ -528,7 +537,7 @@ const narrativeBoard = (() => {
     }
 
     // Center the whole group if it fits, otherwise begin with its first row visible.
-    // The large real scroll padding still lets both ends reach the viewport center.
+    // Leave extra scrolling space before the first and after the last row.
     function centerRows() {
       const first = timeline.firstElementChild, last = timeline.lastElementChild;
       if (!first || !last) return;
@@ -600,17 +609,24 @@ const narrativeBoard = (() => {
           const choice = roll(b,phase,choices[i]);
           if (choice) {
             const row = element('section');
-            row.append(element('strong',plotStructure.displayTitle(b)),element('small',b.body || '비어 있음'),element('b','→ ' + choice.body));
+            setCardPalette(row,b,false);
+            row.append(element('strong',shortTitle(b)));
+            if (b.body) row.append(element('small',b.body));
+            row.append(element('b',choice.body));
             list.append(row);
           }
           return choice;
         });
       }
-      bar.append(button('취소',()=>preview.close()),button('다시 뽑기',refresh),button('적용',()=>{
+      const reroll = button('다시 뽑기',refresh);
+      reroll.prepend(cubeIcon());
+      bar.append(button('취소',()=>preview.close()),reroll,button('적용',()=>{
         change(()=>targets.forEach(({b},i)=>{ if (choices[i]) Object.assign(b,choices[i]); }));
         preview.close();
       }));
-      preview.append(element('h3','무작위 뽑기'),list,bar);
+      const heading = element('h3','무작위 뽑기');
+      heading.prepend(cubeIcon());
+      preview.append(heading,list,bar);
       preview.addEventListener('close',()=>preview.remove(),{once:true});
       dialog.append(preview);
       refresh();
@@ -741,7 +757,7 @@ const narrativeBoard = (() => {
         node.classList.toggle('is-extra', rename);
         node.style.setProperty('--block-color', blockColor(block, stage));
         setCardPalette(node, block, rename);
-        const title = rename ? (block.title || '').trim() : plotStructure.displayTitle(block);
+        const title = rename ? (block.title || '').trim() : shortTitle(block);
         const pick = button(title, () => select(block.id));
         pick.className = 'narrative-board-block-title';
         if (!title) pick.setAttribute('aria-label', '이름 없는 블록 선택');
@@ -764,6 +780,7 @@ const narrativeBoard = (() => {
         if (!rename) {
           const fixed = locked(block);
           node.classList.toggle('roll-fixed',fixed);
+          node.classList.toggle('roll-active',active(block));
           const toggle = decorate(button('',()=>{
             block.rollSelected = !active(block);
             save();
@@ -779,6 +796,7 @@ const narrativeBoard = (() => {
             const choice = roll(block,phase);
             if (choice) change(()=>Object.assign(block,choice),capturePosition(block.id));
           }),title+' 다시 뽑기','dice');
+          die.replaceChildren(cubeIcon());
           die.className = 'roll-die';
           toggle.disabled = die.disabled = fixed;
           node.append(toggle,pin,die);

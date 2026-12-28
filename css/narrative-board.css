@@ -154,7 +154,7 @@
 }
 
 .narrative-board-viewport {
-  /* Center any row under the user's finger without moving the dialog chrome. */
+  /* Allow extra travel at both ends without moving the dialog chrome. */
   container-type: size;
   min-width: 0;
   min-height: 0;
@@ -166,7 +166,7 @@
   background: radial-gradient(circle, #b2cce532 .7px, transparent 1px) center / 14px 14px, #334b61;
 }
 .narrative-board-timeline {
-  --board-card-height: 50px;
+  --board-card-height: 66px;
   --board-row-gap: 7px;
   --rail-column: 1;
   --stage-column: 2;
@@ -176,10 +176,9 @@
   display: grid;
   gap: var(--board-row-gap);
   padding-inline: 6px;
-  /* Keep both ends reachable at the center even with only the default rows.
-     Reserve real scrollable space, not alignment-only margins. */
-  padding-block: max(14px, calc(50dvh - 45px));
-  padding-block: max(14px, 50cqh);
+  /* A quarter viewport of extra scroll space at each end. */
+  padding-block: max(7px, calc(25dvh - 45px));
+  padding-block: max(7px, 25cqh);
   min-width: 0;
 }
 .narrative-board-timeline:empty { padding-block: 14px; }
@@ -1003,8 +1002,8 @@ dialog.plot-workroom.kw-room { width:min(1200px,98vw);height:min(920px,98dvh); }
 .board-tools svg {width:18px;height:18px}
 .board-tools button:nth-child(n+3){padding-inline:10px}
 .board-tools button:last-child {margin-left:auto;color:#ffafa7}
-.narrative-board-timeline {--board-card-height:90px}
-.narrative-board-rail>span:not(:empty){width:24px;height:24px;display:grid;place-items:center;color:#ffe1a3;background:#112438;font:italic bold 16px Georgia,serif}
+
+.narrative-board-rail>span:not(:empty){width:24px;height:24px;display:grid;place-items:center;color:#ffe1a3;background:#112438;font:italic bold 16px/1 Georgia,serif;padding-bottom:2px}
 .narrative-board-block:not(.is-extra) {
  position:relative;padding-right:42px;background:linear-gradient(125deg,#243f59,#152c43);border-left:4px solid var(--board-accent);
 }
@@ -1020,25 +1019,60 @@ dialog.plot-workroom.kw-room { width:min(1200px,98vw);height:min(920px,98dvh); }
 .narrative-board-block.roll-fixed {background:linear-gradient(125deg,#62482a,#372c25);border-color:#edc073;border-left-color:var(--board-accent)}
 .narrative-board-block.roll-fixed .roll-pin {color:#251d12;background:linear-gradient(#ffe7aa,#e4ae56);border-radius:0 7px 0 8px}
 .narrative-board-block.roll-fixed .narrative-board-block-title{color:#ffe5ae}
-.narrative-board-footer {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:10px;background:linear-gradient(105deg,#0d2135,#142d43)}
+.narrative-board-footer {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:stretch;gap:8px;background:linear-gradient(105deg,#0d2135,#142d43)}
 .board-presets {display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
 .narrative-board-footer .board-presets button[aria-pressed=true] {background:linear-gradient(#494840,#343d47);color:#ffe7ac;border-color:#d8bc83}
-.board-draw .art {display:block;width:100%;height:71px}
-.narrative-board-footer .board-draw button,.board-roll-preview footer button:last-child,dialog.plot-board-theme > footer > button:last-child,.plot-workroom dialog.plot-replace-confirm footer button:last-child {
+
+.board-roll-preview footer button:last-child,dialog.plot-board-theme > footer > button:last-child,.plot-workroom dialog.plot-replace-confirm footer button:last-child {
  background:linear-gradient(#ffebae,#eec274);color:#18283b;border:1px solid #ffe6ab;box-shadow:inset 0 1px #fff8; font-weight:750;
 }
-.narrative-board-footer .board-draw button {width:100%;padding-inline:1px;font-size:13px}
-.plot-workroom.plot-board-theme button[aria-pressed=true]{background-image:linear-gradient(#fff3,#0001)!important}
-.board-roll-preview {width:min(420px,94vw);padding:0;border:1px solid #637891;border-radius:16px}
-.board-roll-preview::backdrop{background:#030b18aa}
-.board-roll-preview h3{margin:14px;color:#ffe2a2}
-.board-roll-preview>div{max-height:57dvh;overflow:auto}
-.board-roll-preview section{display:grid;grid-template-columns:1fr 1.6fr;gap:6px;margin:7px;padding:10px;border-radius:8px;background:#ffffff0d;overflow-wrap:anywhere}
-.board-roll-preview strong{grid-row:span 2;color:#adcce8;font-size:14px}
-.board-roll-preview small{color:#bccbd8}
-.board-roll-preview b{color:#ffe0a0}
-.board-roll-preview footer button{flex:1}
+
+.narrative-board-viewport,.board-roll-preview>div {scrollbar-width:none}
+.narrative-board-viewport::-webkit-scrollbar,.board-roll-preview>div::-webkit-scrollbar {display:none;width:0}
+.narrative-board-block.roll-active {
+ border-color:var(--board-accent);
+ background:linear-gradient(125deg,color-mix(in srgb,var(--board-accent) 19%,#152b40),#132a40);
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--board-accent) 33%,transparent);
+}
+.narrative-board-block.roll-active button.roll-toggle {color:var(--board-accent)}
+.narrative-board-block:not(.is-extra) .narrative-board-block-title {min-height:31px;padding-block:4px 1px}
+.narrative-board-block:not(.is-extra) .narrative-board-block-body {padding-block:1px 4px}
+.narrative-board-footer .board-draw button {
+ width:100%;height:100%;min-width:0;display:flex;flex-direction:column;gap:1px;padding:2px;
+ background:linear-gradient(145deg,#273d50,#112439);color:#ffe09c;border:1px solid #cba668;
+ border-radius:9px;font-size:13px;box-shadow:inset 0 1px #ffedb433;
+}
+.narrative-board-footer .board-draw button .art {width:100%;height:60px;flex:0 0 auto}
+.narrative-board-footer .board-presets button {min-height:42px}
+.narrative-board-dialog button,.plot-workroom button,#screen-story-blueprint dialog button {
+ touch-action:manipulation;transition:transform .12s ease,filter .12s ease;
+}
+.narrative-board-dialog button:enabled:active,.plot-workroom button:enabled:active,#screen-story-blueprint dialog button:enabled:active {
+ transform:scale(.96) translateY(1px);filter:brightness(.78);transition-duration:0s;
+}
+dialog.board-roll-preview {
+ position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(460px,94vw);height:fit-content;
+ max-width:calc(100vw - 16px);max-height:calc(100dvh - 28px);padding:0;overflow:hidden;
+ border:1px solid #637891;border-radius:16px;
+}
+dialog.board-roll-preview[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.board-roll-preview::backdrop {background:#030b18aa}
+.board-roll-preview h3 {display:flex;align-items:center;gap:7px;margin:12px;color:#ffe2a2}
+.board-roll-preview .board-cube {width:22px;height:22px;flex:none}
+.board-roll-preview>div {overflow:auto;overscroll-behavior:contain;max-height:calc(100dvh - 150px);min-height:0}
+.board-roll-preview section {
+ display:grid;grid-template-columns:clamp(79px,25%,112px) minmax(0,1fr);align-items:center;gap:2px 6px;
+ margin:0 8px 5px;padding:7px 8px;border-radius:7px;background:#ffffff0d;overflow-wrap:anywhere;
+ border-left:4px solid var(--board-accent);
+}
+.board-roll-preview strong {grid-row:1/span 2;color:var(--board-accent);font-size:13px}
+.board-roll-preview small,.board-roll-preview b {grid-column:2}
+.board-roll-preview small {color:#b6c7d8;font-size:12px}
+.board-roll-preview small::after {content:' →'}
+.board-roll-preview b {color:#ffe0a0;font-size:14px}
+.board-roll-preview footer button {flex:1;white-space:nowrap}
+.board-roll-preview footer button:nth-child(2) {flex:1.5}
 @media(max-height:550px){
- .board-draw .art{height:38px}
+ .narrative-board-footer .board-draw button .art {height:42px}
  .narrative-board-footer .board-presets button,.board-tools button,.narrative-board-header button{min-height:32px}
 }
