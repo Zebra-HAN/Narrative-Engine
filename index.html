@@ -92,6 +92,11 @@
             <span>인물 조각실</span>
             <svg class="secret-room-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
           </button>
+          <button type="button" class="secret-room-link room-menu-link pressable" id="btn-sculpt07" onclick="const d=document.getElementById('sculpt07');const f=d.querySelector('iframe');if(!f.hasAttribute('src'))f.src='sculpt-07.html?v=07';d.showModal()">
+            <svg class="secret-room-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10"/></svg>
+            <span>인물 조각 · 3D 실험판</span>
+            <svg class="secret-room-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
         </nav>
       </div>
     </div>
@@ -577,5 +582,6 @@
 <script src="data/fun-design.js?v=v26.1221.2337"></script>
 <script src="js/fun-design.js?v=v26.1221.2337"></script>
 <script src="js/story-blueprint.js?v=v26.1228.1740"></script>
+<dialog id="sculpt07" aria-label="인물 조각" style="width:100vw;height:100%;max-width:100vw;max-height:100%;padding:0;margin:auto;border:0;overflow:hidden"><iframe title="인물 조각 3D 실험판" style="width:100%;height:100%;border:0;display:block"></iframe></dialog>
 </body>
 </html>
