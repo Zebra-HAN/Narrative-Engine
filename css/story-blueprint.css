@@ -2044,3 +2044,14 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   margin-top: .35em;
   font-size: .85em;
 }
+
+#screen-story-blueprint #blueprint-confirm-dialog.blueprint-reset-confirm .app-dialog-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+#screen-story-blueprint #blueprint-confirm-dialog.blueprint-reset-confirm .app-dialog-btn-danger {
+  color: #a32424;
+  background: #ffedeb;
+  border-color: #db8881 !important;
+}

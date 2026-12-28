@@ -84,7 +84,7 @@ const plotStructure = (() => {
   }
 
   // Free blocks have their own minimal editor, even if named after a story stage.
-  function extraEditor(block, {element, button, labelControl, apply, attachDialogSwipe}) {
+  function extraEditor(block, {element, button, labelControl, apply, confirmReset, attachDialogSwipe}) {
     const popup = element('dialog', undefined, 'plot-workroom plot-compact plot-board-theme plot-extra-editor');
     popup.style.setProperty('--plot-accent', '#f1cc7c');
     const header = element('header'), heading = element('h2', '추가 블록 편집');
@@ -102,7 +102,11 @@ const plotStructure = (() => {
     const fields = element('div', undefined, 'plot-extra-fields');
     fields.append(labelControl('제목', name), labelControl('내용', body));
     const footer = element('footer');
-    const reset = button('초기화', () => { name.value = ''; body.value = ''; });
+    const reset = button('초기화', async () => {
+      if (!await confirmReset('추가 블록의 제목과 내용을 초기화할까요?')) return;
+      name.value = '';
+      body.value = '';
+    });
     reset.classList.add('plot-reset');
     const commit = () => {
       popup.close();
@@ -189,8 +193,8 @@ const plotStructure = (() => {
     return { body, plot: { stageChoices: JSON.stringify([{id: row.id, details: []}]), stageGeneratedBody: body } };
   }
 
-  function editor(block, board, {element, button, labelControl, apply, attachDialogSwipe, rename = false}) {
-    if (rename) return extraEditor(block, {element, button, labelControl, apply, attachDialogSwipe});
+  function editor(block, board, {element, button, labelControl, apply, confirmReset, attachDialogSwipe, rename = false}) {
+    if (rename) return extraEditor(block, {element, button, labelControl, apply, confirmReset, attachDialogSwipe});
     const role = block.plotRole, isValue = role === 'reward' || role === 'cost';
     const isNeed = role === 'need', isWant = role === 'want', isStage = !role || isValue;
     const isMotive = isNeed || isWant;
@@ -980,8 +984,7 @@ const plotStructure = (() => {
         dialog.close();
         accept();
       });
-      if (preview) actions.append(cancel, confirm);
-      else actions.append(confirm, cancel);
+      actions.append(cancel, confirm);
       dialog.append(title);
       if (preview) dialog.append(preview);
       dialog.append(actions);
@@ -1012,8 +1015,9 @@ const plotStructure = (() => {
       filter='전체';category=categories[0];paint();
     }
     if (isNeed || isWant || stageData || isValue) {
-      const reset = button('초기화', () =>
-        ask('선택과 입력 내용을 초기화할까요?', '아니오', '예', resetDraft, reset));
+      const reset = button('초기화', async () => {
+        if (await confirmReset('이 블록의 선택과 입력 내용을 초기화할까요?')) resetDraft();
+      });
       reset.classList.add('plot-reset');
       footer.append(reset);
       if (catalog) footer.append(randomPick);

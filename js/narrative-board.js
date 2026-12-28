@@ -411,7 +411,7 @@ const narrativeBoard = (() => {
     show: 'M3 3l18 18 M10 6a12 12 0 0 1 2 0c6 0 10 6 10 6a20 20 0 0 1-3 3 M6 7a21 21 0 0 0-4 5s4 6 10 6a11 11 0 0 0 5-1'
   };
 
-  function open(owner, { persist, updateMini, opener }) {
+  function open(owner, { persist, confirmReset, updateMini, opener }) {
     const dialog = element('dialog', undefined, 'narrative-board-dialog');
     dialog.setAttribute('aria-labelledby', 'narrative-board-title');
     const title = element('h2', '서사 보드');
@@ -560,25 +560,11 @@ const narrativeBoard = (() => {
       });
     }
 
-    function showReset() {
-      const confirm = element('dialog', undefined, 'narrative-board-confirm');
-      confirm.setAttribute('aria-labelledby', 'board-reset-question');
-      const message = element('p', '현재 서사 보드의 작성 내용을 초기화하고 기본 템플릿으로 되돌리겠습니까?');
-      message.id = 'board-reset-question';
-      const controls = element('div');
-      const cancel = button('취소', () => confirm.close());
-      cancel.autofocus = true;
-      controls.append(cancel, button('초기화', () => {
-        confirm.close();
-        selectedId = undefined;
-        change(() => { board = { ...template(), hideExtras: board.hideExtras }; });
-        centerRows();
-      }));
-      confirm.append(message, controls);
-      confirm.addEventListener('close', () => { confirm.remove(); reset.focus({ preventScroll: true }); }, { once: true });
-      dialog.append(confirm);
-      attachDialogSwipe(confirm);
-      confirm.showModal();
+    async function showReset() {
+      if (!await confirmReset('서사 보드의 작성 내용과 추가 블록을 초기화하고 기본 구성으로 되돌릴까요?')) return;
+      selectedId = undefined;
+      change(() => { board = { ...template(), hideExtras: board.hideExtras }; });
+      centerRows();
     }
 
     function add() {
@@ -637,7 +623,7 @@ const narrativeBoard = (() => {
     function openContent(block, rename) {
       const position = capturePosition(block.id);
       select(block.id);
-      plotStructure.editor(block, board, { element, button, rename, attachDialogSwipe,
+      plotStructure.editor(block, board, { confirmReset, element, button, rename, attachDialogSwipe,
         labelControl: (label, control) => {
           const field = element('label', label);
           field.append(control);
@@ -748,7 +734,7 @@ const narrativeBoard = (() => {
     }
 
     function keyboard(event) {
-      if (!dialog.open || document.querySelector('.plot-workroom[open], .narrative-board-confirm[open]') ||
+      if (!dialog.open || document.querySelector('.plot-workroom[open], #blueprint-confirm-dialog[open]') ||
           event.target.closest('input, textarea, select, [contenteditable]') || event.isComposing) return;
       const modifier = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();

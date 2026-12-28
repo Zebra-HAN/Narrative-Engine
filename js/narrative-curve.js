@@ -305,7 +305,7 @@ const narrativeCurve = (() => {
     }
 
     async function reset(defaults) {
-      if (!await confirm(defaults ? '곡선을 기본 7단계로 되돌릴까요?' : '점의 높낮이와 사건·메모를 초기화할까요?')) return;
+      if (!await confirm(defaults ? '곡선을 기본 7단계로 되돌릴까요?' : '점의 높낮이와 사건·메모를 초기화할까요?', '초기화')) return;
       remember();
       points = defaults
         ? standard.map(title => ({ id: id(), title, level: 0, note: '' }))

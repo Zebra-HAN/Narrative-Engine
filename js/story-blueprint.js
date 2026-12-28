@@ -218,11 +218,21 @@
     }
   }
 
+  function contentsSummary(entry) {
+    const blocks = entry.board?.blocks?.length;
+    const points = entry.curve && Object.keys(entry.curve).length;
+    return [storedMode(entry) === 'core' ? '핵심 설계' : '전체 설계',
+      blocks == null ? '기본 보드' : '서사 보드 ' + blocks + '블록',
+      points == null ? '기본 곡선' : '서사 곡선 ' + points + '점'].join(' · ');
+  }
+
   function saveToArchive() {
-    const saved = writeArchive(draft, '보관함에 저장되었습니다.');
+    const snapshot = { ...draft, mode };
+    const saved = writeArchive(snapshot, '보관함 저장 완료 · ' + contentsSummary(snapshot));
     if (!saved) return;
     clearDraft(draftSlot, draft);
-    draft = saved;
+    // The open curve and page controls retain the current draft object.
+    Object.assign(draft, saved);
     draftSlot = archiveSlot(saved);
   }
 
@@ -341,7 +351,7 @@
       view.append(pageHeading('창작 원리'), ...STORY_BLUEPRINT_PRINCIPLES.map(renderPrinciple));
     } else if (page.startsWith('research')) {
       renderNarrativeResearch(view, page, researchStage, {
-        element, button, go, copy, tell, confirmAction, field, iconButton, textarea, renderArtwork,
+        element, button, go, copy, tell, confirmAction, confirmReset, field, iconButton, textarea, renderArtwork,
         renderExampleGroup, renderWorkExample, mountResearchEditor: model => mountResearchEditor(model, back),
         expanded: researchExpanded, examplesVisible: id => researchExamples.has(id),
         instanceId: researchInstance, openStage(number, instanceId) {
@@ -540,6 +550,7 @@
       });
       item.append(
         element('h3', nameOf(entry)),
+        element('p', contentsSummary(entry), 'blueprint-muted'),
         element('p', `${result.percent}% · ${result.completed}/${result.total} · 최종 수정 ${dateFormat.format(updated)}`, 'blueprint-muted'),
         row(
           button('이어서 작성', () => startArchivedEditor(entry), 'blueprint-primary'),
@@ -703,7 +714,7 @@
       return { count, range, label };
     });
     async function restore() {
-      if (!await confirmAction(template().pageTarget + '페이지 기본값으로 복원하시겠습니까?')) return;
+      if (!await confirmReset(template().pageTarget + '페이지 기본값으로 복원하시겠습니까?')) return;
       allocation(draft).stages.forEach(({ phase }, index) => {
         const control = controls[index];
         draft.pages[phase.id] = phase.pages;
@@ -1153,7 +1164,7 @@
     statusPage = Math.max(0, Math.min(statusPage, curvePage));
     const boardMini = hasBoard ? button('', () => {
       if (performance.now() < suppressStatusSwipeUntil || main.classList.contains('is-sliding')) return;
-      narrativeBoard.open(draft, { persist, updateMini: board => narrativeBoard.renderMini(boardMini, board), opener: boardMini });
+      narrativeBoard.open(owner, { persist, confirmReset, updateMini: board => narrativeBoard.renderMini(boardMini, board), opener: boardMini });
     }, 'blueprint-board-minimap') : null;
     if (boardMini) {
       boardMini.setAttribute('aria-label', '서사 보드 열기');
@@ -1634,7 +1645,7 @@
     const reset = iconButton('초기화 및 기본값', 'reset', () => openChoices('초기화 및 기본값', [
       { label: '작성 초기화', image: 'reset', action: model.resetAnswers },
       { label: '페이지 배분 초기화', image: 'layout', async action() {
-        if (!await confirmAction('18단계 페이지 배분을 초기화하시겠습니까?')) return;
+        if (!await confirmReset('18단계 페이지 배분을 초기화하시겠습니까?')) return;
         project.pages = {};
         pageControls.forEach(({ input }) => { input.value = ''; });
         model.updateChrome();
@@ -2040,6 +2051,9 @@
     options.classList.toggle('blueprint-save-tiles', saveTiles);
     options.classList.toggle('blueprint-choice-tiles', choices.every(choice => choice.image));
     dialog.replaceChildren(heading, options, button('닫기', () => dialog.close()));
+    if (saveTiles && page === 'editor') {
+      heading.after(element('p', '보관함 저장과 기기 이동에는 본문과 현재 보드·곡선이 함께 담겨요. 마크다운은 읽기용이에요.', 'blueprint-muted'));
+    }
     dialog.showModal();
     heading.focus({ preventScroll: true });
   }
@@ -2052,20 +2066,23 @@
     ];
   }
 
+  function copyProject() {
+    const data = { ...draft, mode };
+    const raw = JSON.stringify({ format: transferFormat, version: transferVersion, data });
+    // Check the exact serialized payload with the receiving device's reader.
+    try {
+      decodeTransfer(raw);
+    } catch (error) {
+      tell('기기 이동용 데이터 확인 실패 · ' + error.message, true);
+      return;
+    }
+    return copy(raw, '복사 완료 · ' + contentsSummary(data), '설계도 전체 데이터');
+  }
+
   function saveChoices() {
     return [
       { label: '마크다운 복사', image: 'document', action: () => copy(copyText()) },
-      {
-        label: '다른 기기에 저장', image: 'devices',
-        action: () => copy(
-          JSON.stringify({
-            format: transferFormat, version: transferVersion,
-            data: { ...draft, mode }
-          }),
-          '복사되었습니다. 다른 기기에서 불러올 수 있습니다.',
-          '복사할 설계도 데이터'
-        )
-      },
+      { label: '다른 기기에 저장', image: 'devices', action: copyProject },
       { label: '보관함 저장', image: 'archive', action: saveToArchive }
     ];
   }
@@ -2115,7 +2132,7 @@
   function openImport() {
     const title = element('h2', '설계도 데이터 불러오기');
     title.id = 'blueprint-dialog-title';
-    const instructions = element('p', '다른 기기에서 복사한 설계도 데이터를 아래에 붙여넣어 주세요.');
+    const instructions = element('p', '‘다른 기기에 저장’으로 복사한 데이터를 붙여넣어 주세요. 본문과 함께 서사 보드·곡선도 불러옵니다.');
     const input = element('textarea', undefined, 'blueprint-transfer-input');
     input.rows = 5;
     input.spellcheck = false;
@@ -2164,7 +2181,7 @@
       return archived?.id === entry.id ? archived : unsaved?.id === entry.id ? unsaved : null;
     };
     const pending = hasPendingDraft();
-    const live = [draft, ...suspendedEditors.map(editor => editor.draft)].find(work => work.id === entry.id);
+    const live = [draft, ...suspendedEditors.map(editor => editor.draft)].find(work => work?.id === entry.id);
     const dirty = !!(pending || live && (!stored || JSON.stringify(live) !== JSON.stringify(stored)));
     if (previousRaw === null && !dirty) {
       finishImport(entry, message);
@@ -2182,13 +2199,18 @@
     const warning = older
       ? element('p', '불러오려는 데이터가 현재 저장된 작품보다 오래되었습니다. 기존 작품을 업데이트하시겠습니까?', 'blueprint-transfer-error')
       : null;
+    // An older text-only transfer must not erase an existing board or curve.
+    const merged = { ...entry };
+    for (const field of ['board', 'curve']) {
+      if (entry[field] === undefined && stored?.[field] !== undefined) merged[field] = stored[field];
+    }
     const update = button('기존 작품 업데이트', () => {
       try {
         if (localStorage.getItem(key(entry)) !== previousRaw || hasPendingDraft()) {
           message.textContent = '보관함의 작품이 변경되었습니다. 창을 닫고 다시 불러와 주세요.';
           return;
         }
-        finishImport(entry, message);
+        finishImport(merged, message);
       } catch {
         message.textContent = '보관함에 접근할 수 없습니다. 기존 작품은 유지됩니다.';
       }
@@ -2201,7 +2223,10 @@
     }), button('취소', () => dialog.close()));
     message.textContent = dirty ? '이 작품에 저장되지 않은 변경 사항이 있습니다. 별도 작품으로 저장할 수 있습니다.'
       : update.disabled ? '이 작품은 별도 작품으로 저장할 수 있습니다.' : '';
-    dialog.replaceChildren(title, info, ...(warning ? [warning] : []), message, choice);
+    const summary = element('p', '가져올 데이터 · ' + contentsSummary(entry) +
+      (merged.board !== entry.board || merged.curve !== entry.curve
+        ? ' (업데이트 시 누락된 보드나 곡선은 기존 기록 유지)' : ''));
+    dialog.replaceChildren(title, info, summary, ...(warning ? [warning] : []), message, choice);
     choice.lastElementChild.focus({ preventScroll: true });
   }
 
@@ -2210,21 +2235,39 @@
       message.textContent = '설계도를 저장하지 못했습니다. 저장 공간을 확인하고 다시 시도해 주세요.';
       return;
     }
+    // A clean editor for the same ID must not later write the pre-import copy.
+    for (const editor of suspendedEditors) {
+      if (editor.draft.id === entry.id) {
+        editor.draft = structuredClone(entry);
+        editor.mode = storedMode(entry);
+        editor.activeStep = 0;
+      }
+    }
+    if (draft?.id === entry.id) {
+      draft = structuredClone(entry);
+      mode = storedMode(entry);
+      activeStep = 0;
+      if (page === 'editor') go('editor', { keepNotice: true, focusBack: false });
+    }
     archiveType = entry.type;
     dialog.close();
     renderArchive();
   }
 
+  const confirmReset = message => confirmAction(message, '초기화');
+
   async function confirmAction(message, destructiveLabel) {
+    const reset = destructiveLabel === '초기화';
     const deletion = destructiveLabel === '삭제';
-    if (deletion || archive.open || reader.open || dialog.open) {
+    if (reset || deletion || archive.open || reader.open || dialog.open) {
       if (confirmDialog.open) return false;
+      confirmDialog.classList.toggle('blueprint-reset-confirm', reset);
       confirmDialog.querySelector('.app-dialog-msg').textContent = message;
       const actions = confirmDialog.querySelector('form');
-      const cancel = button(destructiveLabel ? '취소' : '아니오', () => confirmDialog.close());
+      const cancel = button(destructiveLabel && !reset ? '취소' : '아니오', () => confirmDialog.close());
       cancel.className = 'app-dialog-btn app-dialog-btn-cancel';
       const accept = button(destructiveLabel ?? '예', () => confirmDialog.close('accepted'));
-      accept.className = 'app-dialog-btn ' + (deletion ? 'app-dialog-btn-danger' : 'app-dialog-btn-confirm');
+      accept.className = 'app-dialog-btn ' + (deletion || reset ? 'app-dialog-btn-danger' : 'app-dialog-btn-confirm');
       actions.replaceChildren(...(deletion ? [accept, cancel] : [cancel, accept]));
       confirmDialog.returnValue = '';
       return new Promise(resolve => {
@@ -2264,9 +2307,9 @@
   }
 
   async function resetDraft() {
-    if (!await confirmAction('현재 설계도를 초기화하시겠습니까?')) return;
-    const { id, createdAt, board } = draft;
-    draft = { ...fresh(), id, createdAt, ...(board === undefined ? {} : { board }) };
+    if (!await confirmReset('설계도 본문과 메모, 페이지 배분을 초기화할까요? 서사 보드와 곡선은 유지됩니다.')) return;
+    const { id, createdAt, board, curve } = draft;
+    draft = { ...fresh(), id, createdAt, mode, curve, ...(board === undefined ? {} : { board }) };
     persistDraft('현재 설계도를 초기화했습니다.');
     activeStep = 0;
     go('editor', { keepNotice: true });

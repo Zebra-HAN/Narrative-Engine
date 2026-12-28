@@ -528,12 +528,11 @@ const narrativeWorkbench = (() => {
         persistAndRedraw();
       },
       async resetAnswers() {
-        if (!await ui.confirmAction('현재 18단계 작성 내용을 초기화하시겠습니까? 보관함 저장본은 유지됩니다.')) return;
+        if (!await ui.confirmReset('18단계 작성 내용을 초기화할까요? 서사 곡선과 보관함 저장본은 유지됩니다.')) return;
         for (const stage of project.order) stage.items = {};
         project.setup = {};
         project.engines = [];
         project.memo = '';
-        delete project.curve;
         persistAndRedraw();
       }
     };
