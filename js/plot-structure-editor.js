@@ -175,7 +175,7 @@ const plotStructure = (() => {
     const pick = list => list[Math.floor(random() * list.length)];
     const role = block.plotRole;
     if (role === 'need' || role === 'want') {
-      const row = pick(role === 'need' ? NEED_CREATOR_V2.rows : rows(role).filter(r => !r.status));
+      const row = pick(role === 'need' ? NEED_CREATOR_V2.rows.filter(r => !r.status) : rows(role).filter(r => !r.status));
       if (!row) return null;
       const plot = { id: row.id, name: row.name };
       const body = role === 'need' ? composeNeed(plot, row.id) : row.name;
@@ -206,7 +206,7 @@ const plotStructure = (() => {
     const valueName=role==='reward'?'보상':'대가·손실';
     const linkedBlock = linkedRole && primary(board,linkedRole);
     let pendingResult = null;
-    const menu = isNeed ? NEED_CREATOR_V2.rows : isStage ? [] : rows(role).filter(r => !r.status && (!isValue || r[role+'Choices']?.length));
+    const menu = isNeed ? NEED_CREATOR_V2.rows.filter(r => !r.status || r.id === draft.id) : isStage ? [] : rows(role).filter(r => (!r.status || r.id === draft.id) && (!isValue || r[role+'Choices']?.length));
     const valueLabel = row => row.name;
     const categories = [...new Set(menu.map(r => r.group))];
     const popup = element('dialog', undefined, 'plot-workroom plot-compact');
@@ -604,6 +604,7 @@ const plotStructure = (() => {
       for (const [value, label] of values) {
         const control = button(label, () => choose(value));
         control.setAttribute('aria-pressed', String(value === current));
+        if (cards && isMotive) control.title = menu.find(row => row.id === value)?.info || label;
         if (cards) control.replaceChildren(plotMotiveIcons.choice(value), element('span', label));
         box.append(control);
       }
