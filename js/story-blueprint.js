@@ -27,6 +27,15 @@
       ...NARRATIVE_BLUEPRINT_V2, id: upgradeType, title: '18단계 설계도 — 업그레이드 버전', version: '3.0', phases: upgradePhases
     }
   };
+  // Keep the shared source templates intact and append an optional theme field.
+  for (const [type, blueprint] of Object.entries(templates)) {
+    templates[type] = { ...blueprint, phases: blueprint.phases.map(phase =>
+      phase.id === 'prelude' ? { ...phase, items: [...phase.items, {
+        id: 'theme-question', title: '문제의식 · 주제 질문', core: true,
+        question: '이 작품을 통해 어떤 문제를 발견하고 어떤 질문을 남기고 싶은가?',
+        themePicker: true
+      }] } : phase) };
+  }
   const isLongBlueprint = type => type === 'narrative-v2' || type === upgradeType;
   const narrativeItemNumbers = new Map(NARRATIVE_V2_GROUPS.flat()
     .flatMap(group => group.items).map((item, index) => [item.id, index + 1]));
@@ -260,7 +269,7 @@
     const items = phases
       .filter(phase => entry.pages[phase.id] !== 0)
       .flatMap(phase => visibleItems(phase, selectedMode))
-      .filter(item => !entry.omitted[item.id]);
+      .filter(item => !entry.omitted[item.id] && (!item.themePicker || String(entry.values[item.id] ?? "").trim()));
     const completed = items.filter(item => {
       const value = entry.values[item.id];
       return (typeof value === 'string' && value.trim().length > 0) ||
@@ -874,6 +883,33 @@
   }
 
   function renderItem(item, stepId, updateProgress) {
+    if (item.themePicker) {
+      const section = element('section', undefined, 'blueprint-item blueprint-edit-item theme-field');
+      section.id = 'blueprint-item-' + item.id;
+      const heading = element('div', undefined, 'blueprint-item-heading');
+      const title = element('h4', item.title);
+      const question = element('p', item.question, 'blueprint-question');
+      const input = textarea(item.title, text(draft, item.id), '직접 작성하거나 아래에서 질문을 선택하세요.', value => {
+        draft.values[item.id] = value;
+        updateProgress();
+      });
+      const choose = button('문제의식 · 주제 질문 찾기', () => {
+        narrativeThemePicker.open({
+          current: input.value,
+          apply(value) {
+            draft.values[item.id] = value;
+            input.value = value;
+            resizeInput(input);
+            updateProgress();
+            persistDraft();
+          }
+        });
+      }, 'theme-open');
+      choose.setAttribute('aria-haspopup', 'dialog');
+      heading.append(title, question);
+      section.append(heading, input, choose);
+      return section;
+    }
     const section = element('section', undefined, 'blueprint-item blueprint-edit-item');
     section.id = 'blueprint-item-' + item.id;
     const heading = element('div', undefined, 'blueprint-item-heading');
