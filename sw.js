@@ -1,8 +1,8 @@
-const SHELL_CACHE = 'narrative-shell-v26.1229.1711';
+const SHELL_CACHE = 'narrative-shell-v26.1229.1736';
 const IMAGE_CACHE = 'narrative-images-v3';
 const SHELL = [
-  './sculpt-16.html?v=v26.1229.1711',
-  './sculpt-07.html?v=v26.1229.1711',
+  './sculpt-17.html?v=v26.1229.1736',
+  './sculpt-07.html?v=v26.1229.1736',
   './js/plot-motive-icons.js?v=v26.1224.1513',
   './docs/fun-design-v1.md', './data/fun-design.js?v=v26.1221.2337', './js/fun-design.js?v=v26.1221.2337', './css/fun-design.css?v=v26.1221.2337',
   './css/narrative-board.css?v=v26.1228.2034',
