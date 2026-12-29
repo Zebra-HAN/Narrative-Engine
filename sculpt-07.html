@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>인물 조각실 · 자유 조각</title>
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>인물 조각실 · 자유 조각</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#152c43;background:#e9edf2;font:14px system-ui,sans-serif}header{display:flex;align-items:center;gap:16px;padding:15px 4%;background:#13283e;color:white}header b{font-size:21px}header span{color:#edc27d;font-size:13px;letter-spacing:2px}main{display:grid;grid-template-columns:1fr 320px;gap:14px;max-width:1210px;margin:14px auto;padding:0 12px}section,aside{background:white;border-radius:16px;padding:14px;box-shadow:0 3px 9px #1731440a}nav{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}button{background:#edf2f6;color:#234;border:0;padding:9px 11px;border-radius:8px;cursor:pointer;font:bold 13px system-ui}button.on,button:hover{background:#1e445b;color:white}.gold{background:#f3ca7e}#view{position:relative;background:radial-gradient(#cdd2d9 .65px,transparent 1px) 0 0/16px 16px,#faf9f5;margin:10px 0;border-radius:12px}canvas{display:block;width:100%;height:clamp(410px,65vh,860px);cursor:grab;touch-action:none}canvas:active{cursor:grabbing}#info{position:absolute;top:10px;left:12px;font-size:12px;pointer-events:none;background:#ffffffdb;padding:5px;border-radius:5px}label{display:grid;align-items:center;grid-template-columns:78px 1fr 44px;gap:6px;font-size:13px;height:36px}input{width:100%;accent-color:#137b7c}output{text-align:right}h3{margin:5px 0 10px;font-size:16px}hr{border:0;border-top:1px solid #e1e7eb;margin:13px 0}p{font-size:12px;color:#536678;text-align:center;margin:10px 0 0}aside nav{justify-content:start}#types button{padding:9px 8px}#saved{margin-top:6px}#saved button{margin:2px} @media(max-width:790px){main{display:block;padding:0 5px;margin:5px auto}header{padding:8px}header b{font-size:17px}section{position:sticky;top:0;z-index:1;padding:6px}canvas{height:41dvh;min-height:210px}#view{margin:5px 0}button{padding:7px;font-size:12px}nav{gap:3px}aside{margin-top:6px}p{margin:4px 0}label{height:41px}}
 summary{font-weight:bold;cursor:pointer}#focus{margin-bottom:6px}#styles{margin-bottom:8px}#styles button{padding:9px}canvas{height:60vh}@media(max-width:790px){canvas{height:35dvh}section p{font-size:11px}#styles button{padding:7px}} dialog{width:min(90vw,1024px);border:none;border-radius:14px}dialog::backdrop{background:#14283ecc}#sheet{width:100%;display:block;margin-top:8px} aside{max-height:82vh;overflow:auto}summary{padding:7px 0}#saved button{overflow-wrap:anywhere;max-width:88%}header a{color:white;margin-left:auto;font-size:13px}@media(max-width:790px){aside{max-height:none}} #library{width:min(94vw,500px);max-height:85dvh;color:#153050}#tabs .on{background:#153050;color:white}#saved{display:grid;grid-template-columns:1fr 42px;gap:4px}#saved button{max-width:100%;text-align:left}#desc{margin:14px 0}header{gap:8px}header a{padding:8px}#openShelf{margin-left:auto}header span{white-space:nowrap}@media(max-width:420px){header span{display:none}} 
@@ -52,12 +52,19 @@ p,#tip{color:#c7d6e8;line-height:1.5}
 .room button svg{width:28px;height:28px}
 #adjust input{margin:0}
 @media(max-width:790px) and (orientation:landscape){section{min-width:0}main{grid-template-rows:100%}}
+#frame13{position:fixed;inset:0;width:100%;height:100dvh;background:white;z-index:1000;border:none}
+#frame13[hidden]{display:none}
+#shelves13{background:#10273f;border:1px solid #ccae76;border-radius:18px;width:min(92vw,390px);padding:20px;color:#fae5bb}
+#shelves13 button{display:block;width:100%;margin-top:10px;min-height:48px;background:#254564;color:white}
+#shelves13::backdrop{background:#081421aa}
+#lobby{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+@media(max-height:480px){#lobby .room>svg{display:none}.room h1{margin:0 0 8px}.room button{min-height:48px}}
 </style>
-<body class="inMenu"><div id="lobby"><div class="room">
+<body class="inMenu"><iframe id="frame13" title="인물 조각 작업실" hidden></iframe><dialog id="shelves13"><h3>보관함</h3><button id="current13">새 작업실 · 인물과 파츠</button><button id="legacy13">기존 편집기 · 인물과 파츠</button><button id="cancel13">닫기</button></dialog><div id="lobby"><div class="room">
 <svg viewBox="0 0 64 64" width="60" fill="none" stroke="#ead3a0" stroke-width="1.6"><path d="M8 33a24 24 0 1 1 48 0M15 50h34l-2-7-11-4 1-6 5-6V16l-7-5-9 1-5 6v6l-3 5 4 1 1 5 6 1-1 3-11 4ZM22 55h20M24 23h5m4-1 4-2-2 7m-7 12 5 4 3-4"/></svg>
 <h1>인물 조각실</h1>
-<button id="create"><svg viewBox="0 0 24 24"><circle cx="10" cy="7" r="4"/><path d="M2 21v-2a7 6 0 0 1 12-4M18 13v9m-4.5-4.5h9"/></svg>캐릭터 제작<span>›</span></button>
 <button id="browse"><svg viewBox="0 0 24 24"><path d="M2 4h20v5H2zM4 9v11h16V9m-11 4h6"/></svg>보관함<span>›</span></button>
+<button id="create"><svg viewBox="0 0 24 24"><circle cx="10" cy="7" r="4"/><path d="M2 21v-2a7 6 0 0 1 12-4M18 13v9m-4.5-4.5h9"/></svg>캐릭터 제작<span>›</span></button>
 <a href="./index.html" id="exit">← 비밀의 방</a></div></div>
 <header><b>인물 조각실</b><span>캐릭터 제작</span><button id="openShelf">보관함</button><button id="backMenu">메뉴</button></header>
 <main><section><nav aria-label="보기 방향" id="views"></nav><div id="view"><canvas id="c"></canvas><div hidden id="halo"></div><div id="info"></div></div><nav id="focus"></nav><nav id="modes"><button id="points">조절점</button></nav><nav id="tools"></nav><div id="brushBar"><label>반경<input type="range" min="10" max="110" value="42" id="radius"></label><button class="on" id="sym">좌우 대칭</button><button id="undoS">조각 취소</button><button id="clearS">조각 초기화</button></div><p id="tip"></p></section>
@@ -340,7 +347,32 @@ if(out.every(n=>!n))delete offsets[id];else offsets[id]=out}
 changed=true;draw(true)}
 function menu(){if(drag||stroke){drag=stroke=null;fingers.clear()}if($('library').open)$('library').close();document.body.classList.add('inMenu');$('create').focus()}
 function studio(){document.body.classList.remove("inMenu");$("addPart").hidden=false;draw()}
-$('create').onclick=studio;$('browse').onclick=()=>{tab='인물';$('addPart').hidden=true;shelf();$('library').showModal()}
+const frame13=$('frame13'),shelves13=$('shelves13')
+function launch13(shelf=false){
+ shelves13.close();frame13.hidden=false
+ let msg=shelf?'shelf13':'open13'
+ if(!frame13.hasAttribute('src')){
+ frame13.onload=()=>frame13.contentWindow.postMessage(msg,location.origin)
+ frame13.src='sculpt-13.html?v=v26.1229.1326'
+ }else frame13.contentWindow.postMessage(msg,location.origin)
+}
+function hide13(){
+ if(!frame13.hidden)frame13.contentWindow.postMessage('hide13',location.origin)
+ frame13.hidden=true;shelves13.close()
+}
+window.addEventListener('message',e=>{
+ if(e.origin!==location.origin)return
+ if(e.source===parent&&e.data==='sculpt-resize')hide13()
+ if(e.source!==frame13.contentWindow)return
+ if(e.data==='studio13-home'){hide13();menu()}
+ if(e.data==='studio13-classic'){hide13();studio()}
+})
+$('create').onclick=()=>launch13()
+$('browse').onclick=()=>shelves13.showModal()
+$('cancel13').onclick=()=>shelves13.close()
+$('current13').onclick=()=>launch13(true)
+$('legacy13').onclick=()=>{shelves13.close();oldShelf13()}
+const oldShelf13=()=>{tab='인물';$('addPart').hidden=true;shelf();$('library').showModal()}
 $('backMenu').onclick=menu
 $('exit').onclick=e=>{if(parent!==window){e.preventDefault();parent.document.getElementById('sculpt07').close()}}
 $('sym').onclick=()=>{mirror=!mirror;$('sym').classList.toggle('on',mirror)}
@@ -432,3 +464,4 @@ $('skin').hidden=true
 $('imgload').addEventListener('change',()=>$('skin').hidden=false)
 $('info').style.pointerEvents='none'
 </script></html>
+
