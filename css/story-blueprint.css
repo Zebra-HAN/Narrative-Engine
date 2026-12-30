@@ -2084,3 +2084,73 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
 #screen-story-blueprint #blueprint-reader-dialog:not(.is-narrative-curve) {
  background:linear-gradient(140deg,#162f49,#091726);color:#eef5ff;
 }
+
+/* Paper colors for the short/long editor body. The status and footer sit outside this scope. */
+#screen-story-blueprint[data-page="editor"] #blueprint-body:has(> #blueprint-view[data-blueprint-paper]) {
+  background: #c5cfd9;
+}
+#screen-story-blueprint[data-page="editor"] #blueprint-body:has(> #blueprint-view[data-blueprint-paper] > .blueprint-prelude-paper:only-child) {
+  background: #49677f;
+}
+#blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] {
+  --blueprint-card-paper: #e1e7ee;
+  --blueprint-card-button: #e8eff6;
+}
+#blueprint-view[data-blueprint-paper] .blueprint-prelude-paper {
+  --blueprint-card-paper: #d0dfeb;
+  --blueprint-card-button: #e5eef6;
+  position: relative;
+  isolation: isolate;
+}
+#blueprint-view[data-blueprint-paper] .blueprint-prelude-paper::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(-1 * var(--blueprint-gutter));
+  background: #49677f;
+}
+#screen-story-blueprint #blueprint-view[data-blueprint-paper]
+  :is(.blueprint-step[data-phase-accent], .blueprint-prelude-paper) .blueprint-edit-item {
+  /* A transparent border preserves the existing card dimensions. */
+  border-color: transparent;
+  background: var(--blueprint-card-paper);
+  box-shadow: 0 2px 4px #162b4714;
+}
+#screen-story-blueprint #blueprint-view[data-blueprint-paper]
+  :is(.blueprint-step[data-phase-accent], .blueprint-prelude-paper) .blueprint-edit-item.is-omitted {
+  background: color-mix(in srgb, var(--blueprint-card-paper) 75%, #c3cdd7);
+  box-shadow: none;
+}
+#screen-story-blueprint #blueprint-view[data-blueprint-paper]
+  :is(.blueprint-step[data-phase-accent], .blueprint-prelude-paper) .blueprint-edit-item
+  :is(.blueprint-item-controls button, .blueprint-item-example, .blueprint-v2-formula-arrows button, .blueprint-v2-picker):not([aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--blueprint-card-button);
+}
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent]
+  :is(.blueprint-step-intro h3, .blueprint-substage-number) {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--phase-accent) 88%, #fff), var(--phase-accent) 65%);
+}
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-prelude-paper .blueprint-step-intro h3 {
+  color: #ebd69a;
+}
+#blueprint-view[data-blueprint-paper] .blueprint-prelude-paper .blueprint-step-intro h3::before,
+#blueprint-view[data-blueprint-paper] .blueprint-prelude-paper .blueprint-step-intro h3::after {
+  background: linear-gradient(90deg, transparent, #ebd69a);
+}
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-prelude-paper .blueprint-step-intro .blueprint-question {
+  color: #e5edf4;
+}
+.blueprint-prelude-feather {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: #ebd69a;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#blueprint-view[data-blueprint-paper] .blueprint-prelude-paper .blueprint-item-heading h4::before {
+  content: '✦' / '';
+  color: #906a20;
+  margin-inline-end: .3em;
+}

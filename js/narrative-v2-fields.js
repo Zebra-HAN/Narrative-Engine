@@ -115,7 +115,7 @@ const narrativeV2Fields = (() => {
     });
   }
 
-  function renderFormula(work, item, { element, button, icon, save }) {
+  function renderFormula(work, item, { element, button, icon, save, showChooser = true }) {
     const upgraded = work().type === 'narrative-v3';
     const choices = options(item, work().type).filter(formula =>
       !upgraded || formula.id !== 'base' || work().formulaEntries?.[item.id]?.answers.base?.some(value => value.trim()));
@@ -152,7 +152,8 @@ const narrativeV2Fields = (() => {
     const next = arrow('right', '다음 공식', 1);
     arrows.append(previous, next);
     controls.append(picker, arrows);
-    panel.append(controls, savedPicker, sentence);
+    if (showChooser) panel.append(controls);
+    panel.append(savedPicker, sentence);
 
     function slot() {
       const entry = work();

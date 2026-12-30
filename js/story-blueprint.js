@@ -316,6 +316,7 @@
     footer.classList.toggle('room-menu-footer', roomMenu);
     status.hidden = !editing;
     if (!keepNotice) tell();
+    view.toggleAttribute('data-blueprint-paper', page === 'editor' && draft?.type === upgradeType);
     view.replaceChildren();
     status.replaceChildren();
     footer.replaceChildren();
@@ -926,10 +927,14 @@
     });
     input.setAttribute('aria-describedby', question.id);
     const itemTools = hasItemTools();
-    const formula = item.formula ? narrativeV2Fields.renderFormula(() => draft, item, { element, button, icon, save() {
-      updateProgress();
-      persistDraft();
-    } }) : null;
+    const formula = item.formula ? narrativeV2Fields.renderFormula(() => draft, item, {
+      element, button, icon,
+      showChooser: !(draft.type === upgradeType && stepId === 'prelude'),
+      save() {
+        updateProgress();
+        persistDraft();
+      }
+    }) : null;
     if (formula) input.setAttribute('aria-label', item.title + ' 추가 작성');
     const skip = button('', () => {
       draft.omitted[item.id] = !draft.omitted[item.id];
@@ -1085,6 +1090,12 @@
     heading.tabIndex = -1;
     const intro = element('header', undefined, 'blueprint-step-intro');
     const range = element('span', '', 'blueprint-range blueprint-muted');
+    if (draft.type === upgradeType && step.id === 'prelude') {
+      section.classList.add('blueprint-prelude-paper');
+      const feather = plotMotiveIcons.icon('feather');
+      feather.classList.add('blueprint-prelude-feather');
+      intro.append(feather);
+    }
     if (applyPhaseAccent(section, step)) {
       heading.append(element('span', ' · ', 'blueprint-phase-separator'), range);
       intro.append(heading);

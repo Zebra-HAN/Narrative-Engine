@@ -39,6 +39,25 @@ const { chromium } = require('playwright');
       const setupBlank = setup.getByRole('textbox', { name: '핵심 발상 공식 빈칸 1' });
       const setupFree = setup.getByRole('textbox', { name: '핵심 발상 추가 작성' });
       assert.equal(await setupBlank.getAttribute('placeholder'), '이야기가 펼쳐질 곳이나 상황');
+      assert.equal(await setup.locator('.blueprint-v2-formula-controls').count(), 0);
+      assert.equal(await screen.locator('.blueprint-prelude-feather').count(), 1);
+      assert.equal(await screen.locator('#blueprint-body').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(73, 103, 127)');
+      assert.equal(await setup.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(208, 223, 235)');
+      const compareProtectedStyles = async () => assert(await page.evaluate(() => {
+        const view = document.getElementById('blueprint-view');
+        const read = () => Array.from(document.querySelectorAll(
+          '#blueprint-status, #blueprint-footer, #blueprint-footer .blueprint-steps-nav button, .narrative-formula-blank, .blueprint-item-input-row textarea'
+        )).map(node => {
+          const { background, color, borderColor, fontSize } = getComputedStyle(node);
+          return [background, color, borderColor, fontSize];
+        });
+        const styled = read();
+        view.removeAttribute('data-blueprint-paper');
+        const baseline = read();
+        view.setAttribute('data-blueprint-paper', '');
+        return JSON.stringify(styled) === JSON.stringify(baseline);
+      }));
+      await compareProtectedStyles();
       await setupFree.fill('기존 자유 메모');
       await setupBlank.fill('작은 항구');
       assert.equal(await screen.locator('.blueprint-progress-count').textContent(), '0/37');
@@ -61,6 +80,9 @@ const { chromium } = require('playwright');
       await button('닫기', setupReader).click();
       await stage('도입');
       assert.equal(await blank.getAttribute('placeholder'), '어떤 인물이');
+      assert.equal(await screen.locator('#blueprint-body').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(197, 207, 217)');
+      assert.equal(await first.locator('.blueprint-v2-formula-controls').count(), 1);
+      await compareProtectedStyles();
       await blank.focus();
       assert.deepEqual(await blank.evaluate(node => {
         const style = getComputedStyle(node);
@@ -68,6 +90,17 @@ const { chromium } = require('playwright');
       }), ['2px', '1']);
       await blank.blur();
       await button('전체 펼치기').click();
+      const phases = await screen.locator('.blueprint-step[data-phase-accent]').evaluateAll(nodes => nodes.map(node => ({
+        color: node.style.getPropertyValue('--phase-color'),
+        line: getComputedStyle(node.querySelector('.blueprint-step-intro h3')).backgroundImage,
+        decoration: getComputedStyle(node.querySelector('.blueprint-step-intro h3'), '::before').content,
+        badge: getComputedStyle(node.querySelector('.blueprint-substage-number')).backgroundImage,
+        card: getComputedStyle(node.querySelector('.blueprint-edit-item')).backgroundColor,
+        border: getComputedStyle(node.querySelector('.blueprint-edit-item')).borderTopColor
+      })));
+      assert.equal(new Set(phases.map(phase => phase.color)).size, 7);
+      assert(phases.every(phase => phase.line.startsWith('linear-gradient') && phase.badge.startsWith('linear-gradient') &&
+        phase.decoration === 'none' && phase.card === 'rgb(225, 231, 238)' && phase.border === 'rgba(0, 0, 0, 0)'));
       const headings = await screen.locator('.blueprint-v2-substage > h4').allTextContents();
       assert.equal(headings.length, 18);
       headings.forEach((text, index) => assert.match(text, new RegExp('^' + String(index + 1).padStart(2, '0') + ' [^·・]')));
