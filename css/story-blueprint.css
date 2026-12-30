@@ -2085,72 +2085,207 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
  background:linear-gradient(140deg,#162f49,#091726);color:#eef5ff;
 }
 
-/* Paper colors for the short/long editor body. The status and footer sit outside this scope. */
+/* Short/long blueprint paper. All selectors stay inside the editor scrollport;
+   top status, navigation and bottom management retain their existing styles. */
 #screen-story-blueprint[data-page="editor"] #blueprint-body:has(> #blueprint-view[data-blueprint-paper]) {
-  background: #c5cfd9;
+  background-color: #d6e4f1;
+  background-image: var(--blueprint-page-image, none);
+  background-position: center top;
+  background-size: cover;
+  background-repeat: no-repeat;
 }
-#screen-story-blueprint[data-page="editor"] #blueprint-body:has(> #blueprint-view[data-blueprint-paper] > .blueprint-prelude-paper:only-child) {
-  background: #49677f;
+:is(#blueprint-body:has(> #blueprint-view[data-blueprint-paper] > .blueprint-prelude-paper:only-child),
+    #blueprint-view[data-blueprint-paper] > .blueprint-prelude-paper) {
+  --blueprint-page-image: url('../images/core/blueprint/backgrounds/deep-blue-paper-texture.webp');
+  --blueprint-paper-fallback: #365d7b;
 }
-#blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] {
-  --blueprint-card-paper: #e1e7ee;
-  --blueprint-card-button: #e8eff6;
+:is(#blueprint-body:has(> #blueprint-view[data-blueprint-paper] > .blueprint-step:is([data-phase-accent="introduction"], [data-phase-accent="ending"]):only-child),
+    #blueprint-view[data-blueprint-paper] > .blueprint-step:is([data-phase-accent="introduction"], [data-phase-accent="ending"])) {
+  --blueprint-page-image: url('../images/core/blueprint/backgrounds/sky-castle.webp');
 }
-#blueprint-view[data-blueprint-paper] .blueprint-prelude-paper {
-  --blueprint-card-paper: #d0dfeb;
-  --blueprint-card-button: #e5eef6;
+:is(#blueprint-body:has(> #blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="incident"]:only-child),
+    #blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="incident"]) {
+  --blueprint-page-image: url('../images/core/blueprint/backgrounds/light-blue-contour.webp');
+}
+:is(#blueprint-body:has(> #blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="development"]:only-child),
+    #blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="development"]) {
+  --blueprint-page-image: url('../images/core/blueprint/backgrounds/light-blue-constellation.webp');
+}
+:is(#blueprint-body:has(> #blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="turn"]:only-child),
+    #blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="turn"]) {
+  --blueprint-page-image: url('../images/core/blueprint/backgrounds/light-blue-flow.webp');
+}
+:is(#blueprint-body:has(> #blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="crisis"]:only-child),
+    #blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="crisis"]) {
+  --blueprint-page-image: url('../images/core/blueprint/backgrounds/blue-linen-texture.webp');
+  --blueprint-paper-fallback: #4c7292;
+}
+:is(#blueprint-body:has(> #blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="climax"]:only-child),
+    #blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="climax"]) {
+  --blueprint-page-image: url('../images/core/blueprint/backgrounds/light-blue-constellation.webp');
+}
+#screen-story-blueprint[data-page="editor"] #blueprint-body:has(> #blueprint-view[data-blueprint-paper] > .blueprint-step:only-child) {
+  background-color: var(--blueprint-paper-fallback, #d6e4f1);
+}
+/* The expanded editor has one paper per section rather than one paper for
+   the whole scrollport. The cards and background remain in normal flow. */
+#blueprint-view[data-blueprint-paper] > .blueprint-step {
   position: relative;
   isolation: isolate;
+  --blueprint-card-paper: linear-gradient(148deg, #f3f7fdf5, #e1ebf5f7);
+  --blueprint-card-button: linear-gradient(155deg, #f6f9fdef, #cfdeed);
+  --blueprint-button-rim: #b6cce1;
 }
-#blueprint-view[data-blueprint-paper] .blueprint-prelude-paper::before {
+#blueprint-view[data-blueprint-paper] > .blueprint-step:not(:only-child)::before {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: 0 calc(-1 * var(--blueprint-gutter));
-  background: #49677f;
+  inset: -.25rem calc(-1 * var(--blueprint-gutter));
+  background: var(--blueprint-page-image, none) center top / 100% auto repeat-y;
+  background-color: var(--blueprint-paper-fallback, #d6e4f1);
+  pointer-events: none;
 }
-#screen-story-blueprint #blueprint-view[data-blueprint-paper]
-  :is(.blueprint-step[data-phase-accent], .blueprint-prelude-paper) .blueprint-edit-item {
-  /* A transparent border preserves the existing card dimensions. */
-  border-color: transparent;
+#blueprint-view[data-blueprint-paper] > .blueprint-prelude-paper {
+  --blueprint-card-paper: linear-gradient(145deg, #dceaf6, #c6d9ea);
+  --blueprint-card-button: linear-gradient(150deg, #f5faff, #e0ecf6);
+  --blueprint-button-rim: #bed2e5;
+}
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-edit-item {
+  border: 1px solid transparent;
   background: var(--blueprint-card-paper);
-  box-shadow: 0 2px 4px #162b4714;
+  box-shadow: 0 3px 8px #16375226, inset 0 1px #ffffff8c;
 }
-#screen-story-blueprint #blueprint-view[data-blueprint-paper]
-  :is(.blueprint-step[data-phase-accent], .blueprint-prelude-paper) .blueprint-edit-item.is-omitted {
-  background: color-mix(in srgb, var(--blueprint-card-paper) 75%, #c3cdd7);
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-edit-item.is-omitted {
+  background: #d3dde8d9;
   box-shadow: none;
 }
-#screen-story-blueprint #blueprint-view[data-blueprint-paper]
-  :is(.blueprint-step[data-phase-accent], .blueprint-prelude-paper) .blueprint-edit-item
-  :is(.blueprint-item-controls button, .blueprint-item-example, .blueprint-v2-formula-arrows button, .blueprint-v2-picker):not([aria-pressed="true"], [aria-expanded="true"]) {
-  background: var(--blueprint-card-button);
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-edit-item:not(.is-omitted) .blueprint-item-heading h4 {
+  color: #112b51;
 }
-#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent]
-  :is(.blueprint-step-intro h3, .blueprint-substage-number) {
-  background: linear-gradient(145deg, color-mix(in srgb, var(--phase-accent) 88%, #fff), var(--phase-accent) 65%);
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-edit-item:not(.is-omitted) .blueprint-item-heading .blueprint-question {
+  color: #234568;
+}
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-edit-item .blueprint-item-number {
+  color: #54799e;
+  opacity: 1;
+}
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-edit-item
+  :is(.blueprint-item-controls button, .blueprint-item-example, .blueprint-v2-formula-arrows button, .blueprint-v2-picker, .theme-open):not([aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--blueprint-card-button);
+  border: 1px solid var(--blueprint-button-rim);
+  color: #214b73;
+  box-shadow: 0 1px 2px #1939531a, inset 0 1px #ffffff99;
+}
+/* The actual formula blanks, their white frame and free-text fields keep the
+   existing colors. Only the surrounding card and separate controls change. */
+#blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="introduction"] {
+  --badge-light: #d4efff; --badge-mid: #98c9ee; --badge-dark: #6ca7d7; --badge-rim: #e7f6ff;
+}
+#blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="incident"] {
+  --badge-light: #dff8ef; --badge-mid: #9cd9c5; --badge-dark: #69b8a0; --badge-rim: #effff8;
+}
+#blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="development"] {
+  --badge-light: #eff8d8; --badge-mid: #bfdb93; --badge-dark: #99bf6b; --badge-rim: #f9ffe8;
+}
+#blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="turn"] {
+  --badge-light: #fff1b5; --badge-mid: #f4d577; --badge-dark: #c8a044; --badge-rim: #fff8d5;
+}
+#blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="crisis"] {
+  --badge-light: #fbe5e2; --badge-mid: #efb6b0; --badge-dark: #d78c87; --badge-rim: #fff1ed;
+}
+#blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="climax"] {
+  --badge-light: #f2e8ff; --badge-mid: #cbb5ed; --badge-dark: #a38acb; --badge-rim: #fbf4ff;
+}
+#blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="ending"] {
+  --badge-light: #e7edff; --badge-mid: #bfcae9; --badge-dark: #8e9fca; --badge-rim: #f4f6ff;
+}
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3 {
+  color: #102b4d;
+  background:
+    linear-gradient(148deg, transparent 0 16%, #ffffff34 16.4%, transparent 29%, transparent 79%, #ffffff38 79.4%, transparent 94%),
+    radial-gradient(ellipse at 50% 0, var(--badge-light), transparent 72%),
+    linear-gradient(105deg, var(--badge-dark), var(--badge-mid) 27%, var(--badge-light) 51%, var(--badge-mid) 77%, var(--badge-dark));
+  border-top: 1px solid var(--badge-rim);
+  border-bottom: 1px solid var(--badge-rim);
+  box-shadow: 0 3px 7px #1d40652b, inset 0 1px #ffffff70;
+  text-shadow: 0 1px #ffffff70;
+}
+/* No horizontal ornaments in the phase label strip. */
+#blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3::before,
+#blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3::after { content: none; }
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-substage-number {
+  color: #122b4e;
+  background: radial-gradient(ellipse at 28% 18%, var(--badge-light), transparent 68%),
+    linear-gradient(155deg, var(--badge-light), var(--badge-mid) 53%, var(--badge-dark));
+  border: 1px solid var(--badge-rim);
+  box-shadow: 0 2px 5px #1b3e6550, inset 0 1px #ffffffa6;
+  font-family: 'Cinzel', 'Noto Serif KR', Georgia, serif;
+  text-shadow: 0 1px #ffffff80;
+}
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-v2-substage > h4 {
+  color: #112f51;
+  text-shadow: 0 1px 1px #ffffffa3;
+}
+#blueprint-view[data-blueprint-paper] .blueprint-v2-substage > h4::before,
+#blueprint-view[data-blueprint-paper] .blueprint-v2-substage > h4::after {
+  content: '';
+  flex: 1 1 28px;
+  min-width: 8px;
+  max-width: 80px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #5e83aa);
+}
+#blueprint-view[data-blueprint-paper] .blueprint-v2-substage > h4::after { transform: scaleX(-1); }
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent="crisis"] .blueprint-v2-substage > h4 {
+  color: #f6f9ff;
+  text-shadow: 0 1px 3px #143956;
+}
+#blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent="crisis"] .blueprint-v2-substage > h4::before,
+#blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent="crisis"] .blueprint-v2-substage > h4::after {
+  background: linear-gradient(90deg, transparent, #d0e2f3);
+}
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-prelude-paper .blueprint-step-intro {
+  gap: .24rem;
+  padding-block: .42rem .72rem;
 }
 #screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-prelude-paper .blueprint-step-intro h3 {
-  color: #ebd69a;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: min(100%, 430px);
+  gap: .42rem;
+  color: #ffe3a4;
+  font-family: 'Noto Serif KR', 'Noto Serif CJK KR', 'AppleMyungjo', 'Batang', serif;
+  font-size: clamp(1.6rem, 6.4vw, 2.1rem);
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 2px 2px #14273985, 0 1px #fff0ce80;
 }
 #blueprint-view[data-blueprint-paper] .blueprint-prelude-paper .blueprint-step-intro h3::before,
-#blueprint-view[data-blueprint-paper] .blueprint-prelude-paper .blueprint-step-intro h3::after {
-  background: linear-gradient(90deg, transparent, #ebd69a);
-}
+#blueprint-view[data-blueprint-paper] .blueprint-prelude-paper .blueprint-step-intro h3::after { content: none; }
 #screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-prelude-paper .blueprint-step-intro .blueprint-question {
-  color: #e5edf4;
+  color: #edf5fc;
+  text-shadow: 0 1px 2px #153a56;
 }
-#blueprint-view[data-blueprint-paper] .blueprint-prelude-feather {
-  width: 23px;
-  height: 23px;
-  fill: none;
-  stroke: #ebd69a;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] svg.blueprint-prelude-ornament {
+  stroke: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] svg.blueprint-prelude-feather {
+  width: 37px;
+  height: 35px;
+  filter: drop-shadow(0 1px 1px #122d4380);
+}
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] svg:is(.blueprint-prelude-left-line, .blueprint-prelude-right-line) {
+  flex: 1 1 52px;
+  min-width: 0;
+  max-width: 105px;
+  width: 24%;
+  height: 22px;
 }
 #blueprint-view[data-blueprint-paper] .blueprint-prelude-paper .blueprint-item-heading h4::before {
   content: '✦' / '';
-  color: #906a20;
+  color: #b58a38;
   margin-inline-end: .3em;
 }

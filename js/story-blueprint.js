@@ -1083,6 +1083,42 @@
     return true;
   }
 
+  // Reuse the uploaded gold ornament in three cropped views. The source has
+  // an opaque neutral checkerboard; a chroma-to-alpha filter hides only that
+  // neutral backing at render time without changing the saved source asset.
+  function preludeOrnament(part, box) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', box);
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.classList.add('blueprint-prelude-ornament', 'blueprint-prelude-' + part);
+    const defs = document.createElementNS(ns, 'defs');
+    const filter = document.createElementNS(ns, 'filter');
+    const id = 'blueprint-gold-' + part;
+    filter.id = id;
+    filter.setAttribute('filterUnits', 'userSpaceOnUse');
+    filter.setAttribute('x', '0');
+    filter.setAttribute('y', '0');
+    filter.setAttribute('width', '2048');
+    filter.setAttribute('height', '682');
+    filter.setAttribute('color-interpolation-filters', 'sRGB');
+    const matrix = document.createElementNS(ns, 'feColorMatrix');
+    matrix.setAttribute('type', 'matrix');
+    matrix.setAttribute('values', '1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  4 0 -4 0 -.08');
+    filter.append(matrix);
+    defs.append(filter);
+    const image = document.createElementNS(ns, 'image');
+    const url = 'images/core/blueprint/decorations/gold-quill-divider.webp';
+    image.setAttribute('href', url);
+    image.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url);
+    image.setAttribute('width', '2048');
+    image.setAttribute('height', '682');
+    image.setAttribute('filter', 'url(#' + id + ')');
+    svg.append(defs, image);
+    return svg;
+  }
+
   function renderStep(step, updateProgress) {
     const section = element('section', undefined, 'blueprint-step');
     section.id = 'blueprint-step-' + step.id;
@@ -1092,9 +1128,9 @@
     const range = element('span', '', 'blueprint-range blueprint-muted');
     if (draft.type === upgradeType && step.id === 'prelude') {
       section.classList.add('blueprint-prelude-paper');
-      const feather = plotMotiveIcons.icon('feather');
-      feather.classList.add('blueprint-prelude-feather');
-      intro.append(feather);
+      intro.append(preludeOrnament('feather', '900 142 355 320'));
+      heading.prepend(preludeOrnament('left-line', '64 325 785 140'));
+      heading.append(preludeOrnament('right-line', '1200 325 790 140'));
     }
     if (applyPhaseAccent(section, step)) {
       heading.append(element('span', ' · ', 'blueprint-phase-separator'), range);
