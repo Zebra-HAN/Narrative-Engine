@@ -123,7 +123,31 @@ const narrativeThemePicker = (() => {
         setFoot(button('기존 내용 복원',()=>{input.value=state.value=edited},'theme-outline'),button('설계도에 적용',()=>{apply(input.value);modal.close()},'theme-primary'));
       }
     }
-    draw();modal.showModal();close.focus({preventScroll:true});
+    // Fixed category workspace; research remains available on demand.
+    let area='',group='',chosen=null,query='',mode='pair';
+    const preview=n('div',null,'theme-detail theme-preview'), layout=n('div',null,'theme-workspace'),nav=n('aside',null,'theme-nav'),main=n('section',null,'theme-main'),list=n('div',null,'theme-choices'),detailPane=n('div',null,'theme-inspect');
+    const search=n('input');search.type='search';search.placeholder='문제의식 · 주제 질문 검색';
+    const edit=n('textarea');edit.rows=3;edit.value=edited;edit.setAttribute('aria-label','선택한 내용');
+    const controls=n('div',null,'theme-pills');
+    const groupBox=n('div',null,'theme-pills');
+    function select(c){chosen=c;edit.value=format(c,c.q,c.p);paintDetail();paintList()}
+    function pool(){return cards.filter(c=>(!area||c.a===area)&&(!group||c.g===group)&&(mode==='pair'?!!c.p:!c.p)&&(!query||keys.get(c.i).includes(norm(query))))}
+    function paintNav(){nav.replaceChildren(n('h4','분류'),...['',...areas].map(a=>{const b=button(a||'전체',()=>{area=a;group='';paintNav();paintGroups();paintList()});b.setAttribute('aria-pressed',a===area);return b}));}
+    function paintGroups(){groupBox.replaceChildren(...['',...new Set(cards.filter(c=>!area||c.a===area).map(c=>c.g))].filter(g=>area||!g).map(g=>{const b=button(g||'전체 주제',()=>{group=g;paintGroups();paintList()});b.setAttribute('aria-pressed',g===group);return b}));}
+    function paintList(){const items=pool();list.replaceChildren(n('small',items.length+'개','theme-note'));for(const c of items){const b=button(c.p?c.t:c.q,()=>select(c),'theme-choice');b.setAttribute('aria-pressed',chosen?.i===c.i);list.append(b)}}
+    function paintDetail(){detailPane.replaceChildren();if(!chosen){detailPane.append(n('p','목록에서 항목을 선택해 봐.','theme-note'));return}const c=chosen;const hero=n('article',null,'theme-detail');if(c.p)hero.append(n('h4','문제의식'),n('p',c.p));hero.append(n('h4','주제 질문'),n('p',c.q,'theme-big-question'));detailPane.append(hero);
+      if(c.example)detailPane.append(fold('응용 예시',n('p',c.context),n('p',c.example),button('응용 질문 선택',()=>{edit.value=format(c,c.example,c.context||c.p)})));
+      if(c.neighbors.length>1)detailPane.append(fold('관련 질문',...c.neighbors.filter(i=>i!==c.i).map(i=>byId.get(i)).filter(Boolean).map(a=>button(a.q,()=>{select(a)}))));
+      if(c.w.length)detailPane.append(fold('작품 사례',...c.w.flatMap(([label,scene,id],i)=>[n('h4',label),n('p',scene),n('p',(c.notes[i]||[]).join(' · ')),...films.filter(f=>f.id===id).map(f=>filmFold(f))])));
+      if(c.o.length)detailPane.append(fold('최초 수집 질문',...c.o.map(([id,q])=>n('p',id+' '+q))));
+      if(c.why)detailPane.append(fold('수정 이유',n('p',c.oldq),n('p',c.why)));
+    }
+    function filmFold(f){const g=guides.find(g=>g.n===f.n);return fold(f.name,n('p',f.x),n('h4',g?.title),n('p',f.p),n('p',f.h),n('h4','한 가지를 바꾸면?'),n('p',f.t),n('p',f.y+' / '+f.z))}
+    function research(){return fold('창작 원리 및 작품 연구',fold('문제의식 발생',...[...new Set(films.map(f=>f.x))].map(x=>n('p',x))),fold('빌드업',...guides.map(g=>fold(g.title,n('p',g.how),n('p',g.act),n('p',g.check)))),fold('표현 방식',...[...new Set(films.map(f=>f.y))].map(x=>n('p',x))),fold('감정 조건',...[...new Set(films.map(f=>f.z))].map(x=>n('p',x))),fold('작품 사례',...films.map(filmFold)),fold('상황별 탐색',...routes.map(r=>fold(r.t,...r.b.map(([id,role])=>button(role,()=>{const c=byId.get(id);if(c)select(c)}))))))}
+    function paintMode(){controls.replaceChildren(...[['pair','문제의식'],['explore','주제 질문']].map(([id,label])=>{const b=button(label,()=>{mode=id;paintMode();paintList()});b.setAttribute('aria-pressed',mode===id);return b}));}
+    back.hidden=true;crumb.hidden=true;preview.append(n('h4','선택한 내용'),edit);body.append(preview,layout);layout.append(nav,main);main.append(controls,search,groupBox,list,detailPane,research());search.oninput=()=>{query=search.value;paintList()};paintNav();paintGroups();paintMode();paintList();paintDetail();
+    setFoot(button('초기화',()=>{area=group=query='';search.value='';chosen=null;edit.value='';paintNav();paintGroups();paintList();paintDetail()}),button('설계도에 적용',()=>{apply(edit.value);modal.close()},'theme-primary'));
+    modal.showModal();close.focus({preventScroll:true});
   }
   return {open};
 })();
