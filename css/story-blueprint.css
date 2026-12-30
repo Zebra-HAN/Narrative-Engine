@@ -2275,6 +2275,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
 #screen-story-blueprint #blueprint-view[data-blueprint-paper] svg.blueprint-prelude-feather {
   width: 37px;
   height: 35px;
+  clip-path: polygon(0 0, 100% 0, 100% 49%, 82% 60%, 82% 100%, 0 100%);
   filter: drop-shadow(0 1px 1px #122d4380);
 }
 #screen-story-blueprint #blueprint-view[data-blueprint-paper] svg:is(.blueprint-prelude-left-line, .blueprint-prelude-right-line) {
