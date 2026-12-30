@@ -43,6 +43,17 @@
   <link rel="stylesheet" href="css/narrative-board.css?v=v26.1228.2034" />
   <link rel="stylesheet" href="css/idea-mine.css" />
   <link rel="stylesheet" href="css/idea-mine-mining.css" />
+
+  <style>
+    #character-workshop-menu {box-sizing:border-box;width:100vw;height:100%;max-width:100vw;max-height:100%;padding:0;margin:auto;border:0;overflow:hidden;color:var(--hotel-title,#f8e8c4);--room-menu-padding:max(16px,env(safe-area-inset-top)) 16px calc(82px + env(safe-area-inset-bottom));background:linear-gradient(#101d3230,#101d3260),url('images/core/home/group_character-1.jpg') center/cover no-repeat,#0d203a}
+    #character-workshop-menu[open]{display:flex;flex-direction:column}
+    #character-workshop-menu .room-menu-title{margin:0 0 20px;color:var(--hotel-title,#f8e8c4);text-align:center;font:600 clamp(1.55rem,5vw,2rem)/1.4 'Noto Serif KR',serif}
+    #character-workshop-menu .room-menu-link{width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) 18px;align-items:center;gap:14px;min-height:62px;padding:10px 14px;text-align:start;font:inherit;color:var(--hotel-title,#f8e8c4);background:linear-gradient(155deg,#2a4767,#152a43);border:1px solid #a98a577a;border-radius:10px;box-shadow:var(--hotel-small-edge);cursor:pointer}
+    #character-workshop-menu svg{width:100%;height:auto;fill:none;stroke:var(--hotel-glint,#eacb90);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+    #character-workshop-menu .room-menu-footer{position:absolute;bottom:0;left:0;right:0;height:0;background:none;pointer-events:none}
+    #character-workshop-menu .room-menu-back{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));display:grid;place-items:center;width:56px;height:56px;padding:0;border:1px solid var(--hotel-bronze,#a98a57);border-radius:50%;background:linear-gradient(155deg,#2a4767,#152a43);box-shadow:var(--hotel-small-edge);pointer-events:auto;cursor:pointer}
+    #character-workshop-menu .room-menu-back svg{width:25px;height:25px;stroke-width:2.25}
+  </style>
 </head>
 <body>
 
@@ -68,7 +79,7 @@
     <button class="home-link" id="btn-story-blueprint" data-sound="card"><span class="home-menu-label">서사의 지도</span></button>
     <button class="home-link" id="btn-create" data-sound="card" onclick="goToCreate()"><span class="home-menu-label">창작 여행</span></button>
   </div>
-  <p class="home-version">v26.1230.2122</p>
+  <p class="home-version">v26.1231.0300</p>
 </div>
 
 
@@ -88,10 +99,9 @@
             <span>아이디어 광산</span>
             <svg class="secret-room-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
           </button>
-          <button type="button" class="secret-room-link room-menu-link pressable" id="btn-character-shop" data-sound="card" onclick="const d=document.getElementById('sculpt07');const f=d.querySelector('iframe');d.showModal();if(!f.hasAttribute('src'))f.src='sculpt-07.html?v=v26.1229.1736';else f.contentWindow.postMessage('sculpt-resize','*')">
-            <svg class="secret-room-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21v-2a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v2"/></svg>
-            <span>인물 조각실</span>
-            <svg class="secret-room-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          <button type="button" class="secret-room-link room-menu-link pressable" id="btn-character-shop" data-sound="card" onclick="document.getElementById('character-workshop-menu').showModal()">
+            <svg class="secret-room-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></svg>
+            <span>인물 공방</span><svg class="secret-room-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
           </button>
         </nav>
       </div>
@@ -581,5 +591,46 @@
 <script src="js/theme-design.js?v=v26.1230.1705"></script>
 <script src="js/story-blueprint.js?v=v26.1230.2054"></script>
 <dialog id="sculpt07" aria-label="인물 조각" style="width:100vw;height:100%;max-width:100vw;max-height:100%;padding:0;margin:auto;border:0;overflow:hidden"><iframe title="인물 조각실" style="width:100%;height:100%;border:0;display:block"></iframe></dialog>
+
+<dialog id="character-workshop-menu" aria-labelledby="character-workshop-title">
+  <div class="secret-room-scroll"><div class="room-menu-content"><div class="room-menu-panel">
+    <h1 class="room-menu-title" id="character-workshop-title">인물 공방</h1>
+    <nav class="room-menu-links" aria-label="인물 공방 메뉴">
+      <button type="button" class="secret-room-link room-menu-link pressable" data-sound="card" onclick="openWorkshopSection('studio')">
+            <svg class="secret-room-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></svg>
+            <span>인물 조각실</span><svg class="secret-room-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+      <button type="button" class="secret-room-link room-menu-link pressable" data-sound="card" onclick="openWorkshopSection('parts')">
+            <svg class="secret-room-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
+            <span>부품 연구실</span><svg class="secret-room-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+      <button type="button" class="secret-room-link room-menu-link pressable" data-sound="card" onclick="openWorkshopSection('gallery')">
+            <svg class="secret-room-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 18h14M6 17V9m6 8V9m6 8V9M3 8l9-5 9 5z"/></svg>
+            <span>캐릭터 박물관</span><svg class="secret-room-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+    </nav>
+  </div></div></div>
+  <footer class="room-menu-footer"><button type="button" class="room-menu-back pressable" aria-label="비밀의 방으로 돌아가기" onclick="document.getElementById('character-workshop-menu').close()" data-sound="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button></footer>
+</dialog>
+<dialog id="character-workshop-2d" aria-label="인물 공방 2D" style="width:100vw;height:100%;max-width:100vw;max-height:100%;padding:0;margin:auto;border:0;overflow:hidden"><iframe title="인물 공방 2D" style="width:100%;height:100%;border:0;display:block"></iframe></dialog>
+<script>
+function openWorkshopSection(section) {
+  const dialog=document.getElementById('character-workshop-2d');
+  const frame=dialog.querySelector('iframe');
+  frame.src='character-workshop/index.html?v=v26.1231.0300#'+section;
+  if(!dialog.open)dialog.showModal();
+}
+function closeWorkshopSection() {
+  document.getElementById('character-workshop-2d').close();
+}
+function openLegacySculpt() {
+  closeWorkshopSection();
+  const d=document.getElementById('sculpt07');const f=d.querySelector('iframe');
+  d.showModal();
+  if(!f.hasAttribute('src'))f.src='sculpt-07.html?v=v26.1229.1736';
+  else f.contentWindow.postMessage('sculpt-resize','*');
+}
+document.getElementById('character-workshop-2d').addEventListener('cancel', e=>e.preventDefault());
+</script>
 </body>
 </html>

@@ -1,6 +1,13 @@
-const SHELL_CACHE = 'narrative-shell-v26.1230.2122';
+const SHELL_CACHE = 'narrative-shell-v26.1231.0300';
 const IMAGE_CACHE = 'narrative-images-v3';
 const SHELL = [
+  './character-workshop/index.html?v=v26.1231.0300',
+  './character-workshop/ui.css?v=v26.1231.0300',
+  './character-workshop/ui.js?v=v26.1231.0300',
+  './character-workshop/edit.js?v=v26.1231.0300',
+  './character-workshop/bruno.webp',
+  './character-workshop/luna.webp',
+
   './data/theme-design.js?v=v26.1230.1705', './js/theme-design.js?v=v26.1230.1705', './css/theme-design.css?v=v26.1230.1705',
   './sculpt-17.html?v=v26.1229.1736',
   './sculpt-07.html?v=v26.1229.1736',
