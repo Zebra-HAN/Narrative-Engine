@@ -40,7 +40,8 @@ const { chromium } = require('playwright');
       const setupFree = setup.getByRole('textbox', { name: '핵심 발상 추가 작성' });
       assert.equal(await setupBlank.getAttribute('placeholder'), '이야기가 펼쳐질 곳이나 상황');
       assert.equal(await setup.locator('.blueprint-v2-formula-controls').count(), 0);
-      assert.equal(await screen.locator('.blueprint-prelude-feather').count(), 1);
+      const feather = screen.locator('.blueprint-prelude-feather');
+      assert.equal(await feather.evaluate(node => getComputedStyle(node).stroke), 'rgb(235, 214, 154)');
       assert.equal(await screen.locator('#blueprint-body').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(73, 103, 127)');
       assert.equal(await setup.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(208, 223, 235)');
       const compareProtectedStyles = async () => assert(await page.evaluate(() => {

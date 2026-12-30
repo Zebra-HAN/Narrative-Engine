@@ -2140,7 +2140,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
 #screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-prelude-paper .blueprint-step-intro .blueprint-question {
   color: #e5edf4;
 }
-.blueprint-prelude-feather {
+#blueprint-view[data-blueprint-paper] .blueprint-prelude-feather {
   width: 23px;
   height: 23px;
   fill: none;
