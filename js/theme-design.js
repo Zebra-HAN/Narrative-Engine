@@ -1,128 +1,129 @@
 'use strict';
 const narrativeThemePicker = (() => {
-  const {cards, routes, guides, films} = window.NarrativeThemeData;
-  const norm = s => String(s ?? '').toLowerCase().normalize('NFC').replace(/[\s\p{P}]/gu,'');
-  const node = (tag, label, cls) => {
-    const e = document.createElement(tag);
-    if(label != null) e.textContent=label;
-    if(cls) e.className=cls;
-    return e;
-  };
-  const action = (label, fn, cls) => {
-    const b=node('button',label,cls); b.type='button'; b.addEventListener('click',fn); return b;
-  };
-  const select = (label, options) => {
-    const s=node('select');s.setAttribute('aria-label',label);
-    for(const [id,name] of options) s.add(new Option(name,id));
-    return s;
-  };
-  const fold = (title,...children) => {const d=node('details');d.append(node('summary',title),...children);return d;};
-  const keys = new Map(cards.map(c => [c.i,norm([c.n,c.t,c.g,c.a,c.p,c.q,c.oldq,c.example,c.focus,c.cmp,
-    ...c.o.flat(), ...c.w.flatMap(w=>w.slice(0,2)),...routes.filter(r=>r.b.some(b=>b[0]===c.i)).map(r=>r.t+' '+r.k)].join(' '))]));
-  function open({current,apply}) {
-    const dialog=node('dialog',null,'theme-modal');
-    dialog.setAttribute('aria-label','문제의식 · 주제 질문');
-    const bar=node('header',null,'theme-bar'), heading=node('h2','문제의식 · 주제 질문');
-    const close=action('닫기',()=>dialog.close());
-    bar.append(heading,close);
-    const tabs=node('nav',null,'theme-tabs'), body=node('div',null,'theme-body');
-    const browse=action('질문 찾기',()=>show('cards')), study=action('장면 설계 · 42개 작품',()=>show('films'));
-    tabs.append(browse,study);
-    // Maintain the user's existing text until they explicitly apply a selection.
-    const search=node('input');search.type='search';search.placeholder='질문, 작품명, 번호, 키워드 검색';search.setAttribute('aria-label','질문 검색');
-    const area=select('영역',[['','전체 영역'],...Array.from(new Set(cards.map(c=>c.a)),a=>[a,a])]);
-    const group=select('주제',[['','전체 주제']]);
-    const kind=select('종류',[['','전체 종류'],['p','문제의식 · 주제 질문'],['q','탐구 질문'],['w','관련 작품 있음'],['direct','직접 연결된 작품'],['edited','다듬은 질문'],['example','응용 질문 있음']]);
-    const situation=select('인물의 처지',[['','모든 상황'],...routes.map((r,i)=>[String(i),r.t])]);
-    const count=node('span',null,'theme-count'), list=node('div',null,'theme-list');
-    const more=action('더 보기',()=>{limit+=16;drawCards()});
-    const random=action('무작위 선택',()=>{const pool=matches();if(!pool.length)return;const c=pool[Math.floor(Math.random()*pool.length)];list.replaceChildren(card(c));count.textContent=pool.length+'개 중 1개';more.hidden=true;list.scrollIntoView({block:'nearest'})});
-    const reset=action('초기화',()=>{search.value=area.value=kind.value=situation.value='';groups();limit=16;drawCards()});
-    const filters=node('div',null,'theme-filters');filters.append(search,area,group,kind,situation);
-    const tools=node('div',null,'theme-tools');tools.append(count,random,reset);
-    const cardPane=node('section');cardPane.append(filters,tools,list,more);
-    const pattern=select('장면 설계 방식',[['','모든 방식'],...guides.map(g=>[String(g.n),g.title])]);
-    const filmSearch=node('input');filmSearch.type='search';filmSearch.placeholder='작품명 검색';filmSearch.setAttribute('aria-label','작품명 검색');
-    const filmList=node('div',null,'theme-list'),filmPane=node('section'),filmFilters=node('div',null,'theme-filters');
-    filmFilters.append(pattern,filmSearch);filmPane.append(filmFilters,filmList);
-    let limit=16;
-    function groups(){
-      group.replaceChildren(new Option('전체 주제',''));
-      for(const g of new Set(cards.filter(c=>!area.value||c.a===area.value).map(c=>c.g)))group.add(new Option(g,g));
+  const {cards,routes,guides,films}=window.NarrativeThemeData;
+  const norm=s=>String(s??'').toLowerCase().normalize('NFC').replace(/[\s\p{P}]/gu,'');
+  const byId=new Map(cards.map(c=>[c.i,c]));
+  const areas=[...new Set(cards.map(c=>c.a))];
+  const areaNotes=['나의 자유, 성장과 꿈','가족, 친구, 사랑과 신뢰','규칙, 정의, 일과 사회','자연, 생명과 기술','실패, 희생, 용기와 상실','삶과 죽음, 과거와 미래','진실, 기억과 믿음'];
+  const keys=new Map(cards.map(c=>[c.i,norm([c.n,c.t,c.g,c.a,c.p,c.q,c.oldq,c.example,c.focus,c.cmp,...c.o.flat(),...c.w.flatMap(w=>w.slice(0,2)),...routes.filter(r=>r.b.some(b=>b[0]===c.i)).map(r=>r.t+' '+r.k)].join(' '))]));
+  function n(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+  function button(label,fn,cls=''){const e=n('button',label,cls);e.type='button';e.onclick=fn;return e}
+  function fold(title,...items){const e=n('details');e.append(n('summary',title),...items);return e}
+  function open({current,apply}){
+    const modal=n('dialog',null,'theme-modal');modal.setAttribute('aria-label','문제의식 · 주제 질문');
+    const header=n('header',null,'theme-bar'), back=button('‹ 뒤로',()=>pop(),'theme-back'), title=n('h2','문제의식 · 주제 질문'),close=button('닫기',()=>modal.close());
+    header.append(back,title,close);
+    const crumb=n('div',null,'theme-crumb'),body=n('div',null,'theme-body'),foot=n('footer',null,'theme-footer');
+    modal.append(header,crumb,body,foot);document.body.append(modal);
+    modal.addEventListener('close',()=>modal.remove(),{once:true});
+    const stack=[];let state={page:'home'},scroll=0,edited=current||'';
+    function go(next){stack.push({state,scroll:body.scrollTop});state=next;draw();body.scrollTop=0}
+    function pop(){if(!stack.length)return;const prev=stack.pop();state=prev.state;draw();body.scrollTop=prev.scroll}
+    function tile(label,desc,meta,fn,cls=''){const b=button('',fn,'theme-tile '+cls);const txt=n('span',null,'theme-tile-text');txt.append(n('strong',label),n('span',desc,'theme-note'));b.append(txt,n('span',meta||'›','theme-tile-meta'));return b}
+    function grid(...items){const g=n('div',null,'theme-grid');g.append(...items);return g}
+    function section(label,description){body.append(n('h3',label,'theme-section-title'));if(description)body.append(n('p',description,'theme-lead'))}
+    function footerReview(){foot.replaceChildren();foot.hidden=false;foot.append(n('span',edited?'현재 설계도 내용 확인 및 수정':'질문을 찾은 뒤 설계도에 적용하세요.','theme-note'),button(edited?'적용 내용 보기':'직접 작성',()=>go({page:'review',value:edited}),'theme-outline'))}
+    function setFoot(...items){foot.replaceChildren(...items);foot.hidden=!items.length}
+    function studyModes(){
+      return grid(tile('빌드업','질문에 힘을 만드는 장면 순서','10',()=>go({page:'studyGroups',mode:'n'})),
+        tile('문제의식 발생','어떤 충돌에서 질문이 생길까','9',()=>go({page:'studyGroups',mode:'x'})),
+        tile('표현 방식','대사와 행동, 이미지로 보여 주기','8',()=>go({page:'studyGroups',mode:'y'})),
+        tile('감정 조건','무엇이 독자의 마음을 움직일까','9',()=>go({page:'studyGroups',mode:'z'})),
+        tile('작품으로 찾기','42개 분석을 작품명으로 검색','42',()=>go({page:'works'}),'theme-wide'));
     }
-    groups();
-    function matches() {
-      const q=search.value.trim(), exact=norm(q), terms=q.split(/\s+/).map(norm);
-      const r=situation.value===''?null:routes[Number(situation.value)];
-      const pool=r?r.b.map(([i])=>cards.find(c=>c.i===i)):cards;
-      return pool.filter(c=>(!area.value||c.a===area.value)&&(!group.value||c.g===group.value)&&
-        (!kind.value||(kind.value==='p'?c.p:kind.value==='q'?!c.p:kind.value==='w'?c.w.length:kind.value==='direct'?c.notes.some(n=>n[0]==='직접'):kind.value==='edited'?c.status==='다듬음':!!c.example))&&
-        (/^(원)?\d{4}$/.test(exact)?(exact.startsWith('원')?c.o.some(([n])=>norm(n)===exact.slice(1)):c.i===exact):terms.every(t=>keys.get(c.i).includes(t))));
+    function detail(c,role){go({page:'detail',id:c.i,role})}
+    function questionList(pool,route){
+      const list=n('div',null,'theme-question-list');
+      for(const c of pool){const role=route?.b.find(b=>b[0]===c.i)?.[1];
+        const b=button('',()=>detail(c,role),'theme-question-row');
+        const l=n('div');l.append(n('small',c.n+' · '+(c.p?c.t:c.g+' / 탐구'),'theme-note'),n('strong',c.q));
+        if(role)l.append(n('small',role,'theme-accent'));
+        b.append(l,n('span','›'));list.append(b)}
+      if(!pool.length)list.append(n('p','일치하는 질문이 없어. 다른 검색어를 입력해 봐.','theme-lead'));
+      return list;
     }
-    function selectCard(c,question,context) {
-      const value=[c.n+' '+(c.t==='탐구'?c.g+' · 탐구':c.t),context&&'문제의식 — '+context,'주제 질문 — '+question].filter(Boolean).join('\n');
-      draftBox.value=value;
-      changed.textContent='선택됨 · 아래 적용 버튼을 누르면 설계도에 반영됩니다.';
-      draftBox.scrollIntoView({block:'nearest'});
-    }
-    function seek(i) {search.value=i;area.value=kind.value=situation.value='';groups();limit=16;show('cards');body.scrollTop=0;}
-    function card(c) {
-      const e=node('article',null,'theme-card');
-      e.dataset.themeId=c.i;
-      const r=situation.value===''?null:routes[Number(situation.value)],role=r?.b.find(b=>b[0]===c.i)?.[1];
-      e.append(node('small',c.n+' · '+c.g),node('h3',c.t==='탐구'?c.g+' · 탐구':c.t));
-      if(role)e.append(node('p',role,'theme-gold'));
-      if(c.p)e.append(node('p',c.p));
-      e.append(node('p',c.q,'theme-question'),action('이 질문 선택',()=>selectCard(c,c.q,c.p),'theme-primary'));
-      if(c.example)e.append(fold('응용 질문',node('p',c.context),node('p',c.example,'theme-question'),action('응용 질문 선택',()=>selectCard(c,c.example,c.context||c.p),'theme-primary')));
-      if(c.neighbors.length>1)e.append(fold('비슷한 질문 비교',...c.neighbors.filter(i=>i!==c.i).map(i=>{const n=cards.find(c=>c.i===i);return action(n.n+' '+n.focus+' — '+n.q,()=>seek(i),'theme-peer')})));
-      if(c.w.length){
-        const d=fold('관련 작품 · 결말 포함');
-        c.w.forEach(([label,scene,id],i)=>{d.append(node('h4',label),node('p',scene),node('p',c.notes[i].join(' · '),'theme-note'));const f=films.find(f=>f.id===id);if(f)d.append(action('장면 설계 보기',()=>{filmSearch.value=f.name;pattern.value='';show('films');body.scrollTop=0}))});
-        e.append(d);
+    function filters(pool,route){
+      const shell=n('div'), controls=n('div',null,'theme-pills'),out=n('div');
+      let kind=state.kind||'all',limit=state.limit||24;
+      function paint(){
+        state.kind=kind;state.limit=limit;
+        const items=pool.filter(c=>kind==='all'||(kind==='pair'?!!c.p:kind==='explore'?!c.p:!!c.example));
+        controls.replaceChildren(...[['all','전체'],['pair','문제의식'],['explore','탐구'],['example','응용']].map(([id,name])=>{let b=button(name,()=>{kind=id;limit=24;paint()});b.setAttribute('aria-pressed',kind===id);return b}));
+        const line=n('div',null,'theme-result-bar');line.append(n('span',items.length+'개 질문'),button('무작위',()=>{if(items.length)detail(items[Math.floor(Math.random()*items.length)])},'theme-outline'));
+        out.replaceChildren(line,questionList(items.slice(0,limit),route));if(items.length>limit)out.append(button('더 보기',()=>{limit+=24;paint()},'theme-more'));
       }
-      if(c.o.length)e.append(fold('최초 수집 질문 '+c.o.length+'개',...c.o.map(([n,q])=>node('p','원 '+n+'　'+q))));
-      if(c.why)e.append(fold('수정·응용 이유',...(c.oldq?[node('p',c.oldq)]:[]),node('p',c.why)));
-      return e;
+      shell.append(controls,out);paint();return shell;
     }
-    function drawCards(){
-      const pool=matches();count.textContent=pool.length+'개';random.disabled=!pool.length;
-      list.replaceChildren(...pool.slice(0,limit).map(card));if(!pool.length)list.append(node('p','검색어나 필터를 바꿔 보세요.'));
-      more.hidden=pool.length<=limit;
+    function format(c,q,p){return [c.n+' '+(c.p?c.t:c.g+' · 탐구'),p&&'문제의식 — '+p,'주제 질문 — '+q].filter(Boolean).join('\n')}
+    function searchScreen(){
+      const input=n('input');input.type='search';input.placeholder='예) 가족, 고양이, 학교, 09·10';input.setAttribute('aria-label','질문 검색');input.value=state.query||'';
+      const result=n('div');body.append(input,result);
+      function run(){state.query=input.value;const raw=input.value.trim(),q=norm(raw),terms=raw.split(/\s+/).map(norm);
+        const pool=cards.filter(c=>/^(원)?\d{4}$/.test(q)?q.startsWith('원')?c.o.some(([id])=>norm(id)===q.slice(1)):c.i===q:terms.every(t=>keys.get(c.i).includes(t)));
+        result.replaceChildren(filters(pool))}
+      input.oninput=()=>{state.kind='all';state.limit=24;run()};run();
     }
-    for(const control of [search,area,group,kind,situation])control.addEventListener(control===search?'input':'change',()=>{
-      if(control===area)groups();limit=16;drawCards();
-    });
-    function drawFilms(){
-      filmList.replaceChildren();
-      for(const g of guides){
-        if(pattern.value&&Number(pattern.value)!==g.n)continue;
-        const matches=films.filter(f=>f.n===g.n&&norm(f.name).includes(norm(filmSearch.value)));
-        if(!matches.length)continue;
-        const d=fold(g.title,node('p',g.aim,'theme-gold'),node('p',g.how),node('p',g.act),node('p',g.check,'theme-note'));
-        d.open=!!(pattern.value||filmSearch.value);
-        matches.forEach(f=>{
-          const w=fold(f.name,node('p',f.p),node('p',f.h),node('h4','한 가지를 바꾸면?'),node('p',f.t),...f.cards.map(n=>action(n+' 질문 보기',()=>seek(norm(n)))));
-          w.open=!!filmSearch.value;d.append(w);
-        });filmList.append(d);
+    function filmList(pool){const list=n('div',null,'theme-question-list');for(const f of pool)list.append(tile(f.name,guides.find(g=>g.n===f.n).title,'›',()=>go({page:'film',id:f.id}),'theme-work'));if(!pool.length)list.append(n('p','일치하는 작품이 없어.'));return list}
+    function draw(){
+      const p=state.page;title.textContent='문제의식 · 주제 질문';back.hidden=!stack.length;body.replaceChildren();setFoot();
+      crumb.textContent=({home:'',areas:'주제별 탐색',groups:'주제별 탐색 / '+state.area,list:state.label,situations:'상황별 탐색',search:'전체 질문 검색',detail:'질문 상세',study:'주제 전달 연구',studyGroups:'주제 전달 연구 / 분류',studyList:'주제 전달 연구 / '+state.label,works:'주제 전달 연구 / 작품',film:'작품 장면 분석',review:'설계도에 적용'})[p]||'';
+      crumb.hidden=!crumb.textContent;
+      if(p==='home'){
+        section('무엇을 찾고 있어?','창작에 사용할 질문과 장면을 설계하는 방법을 따로 찾아볼 수 있어.');
+        body.append(grid(tile('주제별로 찾기','가족, 자유, 성장, 사회 등','45개 주제',()=>go({page:'areas'}),'theme-main-tile'),
+          tile('상황에서 찾기','인물의 처지나 사건으로 질문 발견','12가지 상황',()=>go({page:'situations'}),'theme-main-tile'),
+          tile('전체 질문 검색','작품명, 키워드, 번호로 찾기','306개',()=>go({page:'search'}),'theme-main-tile'),
+          tile('주제 전달 연구','기존 작품에서 빌드업과 표현을 공부','42개 작품',()=>go({page:'study'}),'theme-main-tile')));
+        body.append(button('질문 하나 무작위로 뽑기',()=>detail(cards[Math.floor(Math.random()*cards.length)]),'theme-random'));
+        footerReview();
+      }else if(p==='areas'){
+        section('어떤 영역의 질문을 찾을까?');body.append(grid(...areas.map((a,i)=>tile(a,areaNotes[i],new Set(cards.filter(c=>c.a===a).map(c=>c.g)).size+'개 주제',()=>go({page:'groups',area:a})))));
+      }else if(p==='groups'){
+        section(state.area,'세부 주제를 고르면 관련된 질문만 보여.');
+        const pool=cards.filter(c=>c.a===state.area);body.append(grid(...[...new Set(pool.map(c=>c.g))].map(g=>tile(g,'',pool.filter(c=>c.g===g).length+'개',()=>go({page:'list',label:g,ids:pool.filter(c=>c.g===g).map(c=>c.i)})))));
+      }else if(p==='situations'){
+        section('어떤 상황에서 시작할까?','비슷한 사건도 바라보는 인물에 따라 질문이 달라져.');
+        body.append(grid(...routes.map((r,i)=>tile(r.t,r.b.map(x=>x[1]).join(' · '),r.b.length+'개',()=>go({page:'list',label:r.t,ids:r.b.map(x=>x[0]),route:i})))));
+      }else if(p==='list'){
+        section(state.label,state.route!=null?routes[state.route].h:'질문을 선택하면 문제의식과 관련 작품을 볼 수 있어.');
+        body.append(filters(state.ids.map(i=>byId.get(i)),state.route!=null?routes[state.route]:null));
+      }else if(p==='search'){section('전체 질문 검색');searchScreen()
+      }else if(p==='detail'){
+        const c=byId.get(state.id);section(c.p?c.t:c.g+' · 탐구',c.n+'　/　'+c.a+' · '+c.g);
+        if(state.role)body.append(n('p',state.role,'theme-accent'));
+        const hero=n('article',null,'theme-detail');if(c.p)hero.append(n('h4','문제의식'),n('p',c.p));hero.append(n('h4','주제 질문'),n('p',c.q,'theme-big-question'));body.append(hero);
+        if(c.example){const a=n('article',null,'theme-subcard');a.append(n('h4','응용 질문'),n('p',c.context),n('p',c.example,'theme-big-question'),button('응용 질문으로 적용',()=>go({page:'review',value:format(c,c.example,c.context||c.p)}),'theme-outline'));body.append(a)}
+        if(c.neighbors.length>1)body.append(fold('비슷한 질문과의 차이',...c.neighbors.filter(i=>i!==c.i).map(i=>{const a=byId.get(i);return tile(a.n+' '+a.focus,a.q,'›',()=>detail(a))})));
+        if(c.w.length){const items=c.w.flatMap(([label,scene,id],i)=>[n('h4',label),n('p',scene),n('p',c.notes[i].join(' · '),'theme-note'),...(films.some(f=>f.id===id)?[button('이 장면의 빌드업 보기',()=>go({page:'film',id}),'theme-outline')]:[])]);body.append(fold('관련 작품 · 결말 포함',...items))}
+        if(c.o.length)body.append(fold('최초 수집 질문 '+c.o.length+'개',...c.o.map(([num,q])=>n('p','원 '+num+'　'+q))));
+        if(c.why)body.append(fold('수정·응용 이유',...(c.oldq?[n('p',c.oldq)]:[]),n('p',c.why)));
+        setFoot(button('이 질문 적용하기',()=>go({page:'review',value:format(c,c.q,c.p)}),'theme-primary'));
+      }else if(p==='study'){
+        section('주제를 서사로 만드는 법','질문의 내용보다 장면을 어떤 순서로 보여 줄지 공부하는 공간이야.');body.append(studyModes());
+      }else if(p==='studyGroups'){
+        const m=state.mode;section({n:'빌드업',x:'문제의식 발생',y:'표현 방식',z:'감정 조건'}[m]);
+        const vals=m==='n'?guides.map(g=>g.n):[...new Set(films.map(f=>f[m]))];
+        body.append(grid(...vals.map(v=>{const g=m==='n'?guides.find(g=>g.n===v):null;const pool=films.filter(f=>f[m]===v);return tile(g?g.title:v,g?g.aim:'',pool.length+'개 작품',()=>go({page:'studyList',mode:m,val:v,label:g?g.title:v}));})));
+      }else if(p==='studyList'){
+        section(state.label);const g=state.mode==='n'?guides.find(g=>g.n===state.val):null;
+        if(g){const b=n('article',null,'theme-detail');b.append(n('h4','어떤 순서로 보여 줄까'),n('p',g.how),n('p',g.act),n('h4','점검할 것'),n('p',g.check));body.append(b)}
+        body.append(filmList(films.filter(f=>f[state.mode]===state.val)));
+      }else if(p==='works'){
+        section('작품 사례','작품명 또는 해당 빌드업 방식으로 검색해 봐. 결말이 포함돼.');
+        const input=n('input');input.type='search';input.placeholder='작품명 검색';input.setAttribute('aria-label','작품명 검색');input.value=state.query||'';const out=n('div');body.append(input,out);
+        const run=()=>{state.query=input.value;out.replaceChildren(filmList(films.filter(f=>norm(f.name+' '+guides.find(g=>g.n===f.n).title).includes(norm(input.value)))))};input.oninput=run;run();
+      }else if(p==='film'){
+        const f=films.find(f=>f.id===state.id),g=guides.find(g=>g.n===f.n);section(f.name,'결말 포함');
+        const b=n('article',null,'theme-detail');b.append(n('h4','문제의식 발생'),n('p',f.x),n('h4','빌드업 · '+g.title),n('p',f.p),n('div','↓','theme-arrow'),n('p',f.h),n('h4','한 가지를 바꾸면?'),n('p',f.t),n('h4','표현 방식 / 예상 감정'),n('p',f.y+' / '+f.z));body.append(b);
+        if(f.cards.length){section('관련 질문');body.append(questionList(f.cards.map(i=>byId.get(norm(i))).filter(Boolean)))}
+      }else if(p==='review'){
+        section('적용할 내용','작품에 맞게 자유롭게 수정할 수 있어.');
+        const input=n('textarea');input.value=state.value;input.rows=8;input.setAttribute('aria-label','설계도에 적용할 내용');input.oninput=()=>state.value=input.value;body.append(input);
+        body.append(n('p','적용 버튼을 누르기 전에는 기존 설계도 내용이 유지돼.','theme-note'));
+        setFoot(button('기존 내용 복원',()=>{input.value=state.value=edited},'theme-outline'),button('설계도에 적용',()=>{apply(input.value);modal.close()},'theme-primary'));
       }
-      if(!filmList.childElementCount)filmList.append(node('p','해당 작품이 없습니다.'));
     }
-    pattern.addEventListener('change',drawFilms);filmSearch.addEventListener('input',drawFilms);
-    function show(tab){
-      browse.setAttribute('aria-pressed',tab==='cards');study.setAttribute('aria-pressed',tab==='films');
-      body.replaceChildren(tab==='cards'?cardPane:filmPane);
-      tab==='cards'?drawCards():drawFilms();
-    }
-    const footer=node('footer',null,'theme-footer'),draftBox=node('textarea');
-    draftBox.rows=3;draftBox.value=current||'';draftBox.setAttribute('aria-label','설계도에 적용할 내용');draftBox.placeholder='카드를 선택하거나 직접 작성하세요.';
-    const changed=node('small','적용하면 현재 항목의 내용이 바뀝니다.');
-    const buttons=node('div',null,'theme-tools');
-    buttons.append(action('현재 내용 복원',()=>{draftBox.value=current||'';changed.textContent='현재 설계도 내용으로 복원했습니다.'}),action('설계도에 적용',()=>{apply(draftBox.value);dialog.close()},'theme-primary'));
-    footer.append(changed,draftBox,buttons);
-    dialog.append(bar,tabs,body,footer);document.body.append(dialog);
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    show('cards');dialog.showModal();close.focus({preventScroll:true});
+    draw();modal.showModal();close.focus({preventScroll:true});
   }
   return {open};
 })();
