@@ -2290,3 +2290,35 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   color: #b58a38;
   margin-inline-end: .3em;
 }
+
+/* The pre-design tag uses the same warm gold as its heading. */
+#screen-story-blueprint #blueprint-footer .blueprint-steps-nav #blueprint-nav-prelude {
+  border-color: #ffe3a4;
+}
+#screen-story-blueprint #blueprint-footer .blueprint-steps-nav #blueprint-nav-prelude[aria-current="step"] {
+  border-color: #ffe3a4;
+  color: #ffe3a4;
+}
+
+/* Only extend the phase ribbon while it travels. Keep its resting gradient,
+   text and height unchanged. The writing scrollport clips the wings. */
+#screen-story-blueprint:is(.is-back-swiping,.is-forward-swiping,.is-stage-entering) #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3 {
+  position: relative;
+}
+#screen-story-blueprint:is(.is-back-swiping,.is-forward-swiping,.is-stage-entering) #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3::before,
+#screen-story-blueprint:is(.is-back-swiping,.is-forward-swiping,.is-stage-entering) #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 60vw;
+  height: auto;
+  margin: 0;
+  background: var(--badge-dark);
+  border-block: 1px solid var(--badge-rim);
+  box-shadow: 0 3px 7px #1d40652b, inset 0 1px #ffffff70;
+  transform: none;
+  pointer-events: none;
+}
+#screen-story-blueprint:is(.is-back-swiping,.is-forward-swiping,.is-stage-entering) #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3::before { right: 100%; }
+#screen-story-blueprint:is(.is-back-swiping,.is-forward-swiping,.is-stage-entering) #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3::after { left: 100%; }

@@ -12,20 +12,42 @@ dialog.theme-modal.plot-workroom.plot-board-theme{
 .theme-modal [hidden]{display:none!important}
 .theme-modal>header h2{flex:1;text-align:left}
 .theme-modal>header .theme-search-toggle{margin-left:auto}
-.theme-modal .plot-design{overflow:hidden;max-height:min(38dvh,280px)}
-.theme-modal .theme-selection{grid-template-columns:repeat(3,minmax(0,1fr))}
-.theme-modal .theme-selection>.theme-summary-cell{padding:1px 5px 3px;display:flex;flex-direction:column;justify-content:flex-start}
+/* Fixed-height selection summary and two independently editable result fields. */
+.theme-modal.plot-compact.plot-board-theme .plot-design{
+  gap:3px;padding:2px clamp(5px,2vw,14px) 4px;
+  max-height:none;overflow:hidden;
+}
+.theme-modal .theme-selection{grid-template-columns:repeat(3,minmax(0,1fr));height:44px;align-items:stretch}
+.theme-modal.plot-board-theme .theme-selection>.theme-summary-cell{
+  padding:0 5px;display:flex;flex-direction:column;justify-content:flex-start;gap:0;overflow:hidden;
+}
 .theme-modal .theme-summary-cell+.theme-summary-cell{border-left:1px solid #657284}
-.theme-modal .theme-summary-cell strong{font-size:clamp(11px,3vw,15px);line-height:1.35;color:var(--plot-accent);font-weight:500;word-break:keep-all;overflow-wrap:anywhere}
-.theme-modal .theme-result-head{font-size:10px;font-weight:700;color:#526175;margin-bottom:3px}
-.theme-modal .theme-result-text{max-height:min(17dvh,145px);overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere}
-.theme-modal .theme-result-text p,.theme-modal .theme-result-text strong{margin:0;display:block;color:#112744;font-size:13px;line-height:1.5}
-.theme-modal .theme-result-text strong{font-size:clamp(13px,3.4vw,17px);font-weight:750}
-.theme-modal .theme-result-line small{font-size:10px;color:#526175;font-weight:650}
-.theme-modal .theme-result-line+.theme-result-line{margin-top:4px;padding-top:4px;border-top:1px solid #dce4ee}
-.theme-modal .theme-result-text .theme-empty{color:#68778a;font-size:13px}
-.theme-modal .plot-result .theme-edit{display:block;background:#fff;color:#112744;border:0;font-size:16px;line-height:1.45;resize:none;padding:0;min-height:55px;height:92px;max-height:16dvh}
-.theme-modal .plot-result .plot-edit-result{color:#153150}
+.theme-modal .theme-summary-cell strong{
+  font-size:clamp(11px,3vw,15px);line-height:1.25;color:var(--plot-accent);font-weight:500;
+  word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+}
+.theme-modal.plot-compact.plot-board-theme .plot-result.theme-preview{
+  display:grid;gap:0;padding:2px 7px 3px;overflow:hidden;background:#fff;
+}
+.theme-modal.plot-workroom .theme-result-line{
+  display:grid;grid-template-rows:16px 44px;gap:0;margin:0;padding:0;min-height:0;
+}
+.theme-modal .theme-result-line+.theme-result-line{border-top:1px solid #dce4ee}
+.theme-modal .theme-result-caption{
+  justify-self:end;align-self:center;padding-right:1px;
+  color:#a47c2c;font-size:12px;font-weight:650;line-height:1.2;
+  font-family:Gungsuh,GungSeo,"궁서","AppleMyungjo","Batang","Noto Serif CJK KR","Noto Serif KR",serif;
+}
+.theme-modal.plot-workroom .plot-result textarea.theme-result-input{
+  display:block;width:100%;height:44px;min-height:44px;max-height:44px;
+  resize:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  font-size:16px;line-height:22px;padding:0;border:0;border-radius:0;background:transparent;color:#112744;
+  text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;
+}
+.theme-modal .theme-result-question{font-weight:700}
+.theme-modal .theme-result-input::placeholder{color:#8490a0;font-size:13px;font-weight:400}
+.theme-modal .theme-result-input:focus{outline:1px solid #c5a25d;outline-offset:-1px;border-radius:3px}
+.theme-modal{touch-action:pan-y}
 .theme-modal .theme-workspace{grid-template-columns:clamp(84px,25%,175px) minmax(0,1fr)}
 /* Seven top-level categories stay in view; the 45 subtopics scroll separately. */
 .theme-modal .theme-nav{display:flex;flex-direction:column;overflow:hidden;padding:0;background:#0e1e30}
@@ -82,12 +104,10 @@ dialog.theme-modal.plot-workroom.plot-board-theme{
 }
 @media(max-height:560px){
  .theme-modal .theme-area-list{max-height:55%}
- .theme-modal .theme-result-text{max-height:13dvh}
  .theme-modal .theme-selection>.theme-summary-cell{padding-block:0}
 }
 
 /* Keep the white summary legible and avoid oversized final grid tiles. */
-.theme-modal.plot-board-theme.plot-motive .theme-result-line small{color:#526175}
 @media(max-width:600px){
  .theme-modal .theme-area-list button{padding-inline:4px;gap:3px;font-size:clamp(10px,2.8vw,12px)}
  .theme-modal .theme-area-list button span{letter-spacing:-.035em}

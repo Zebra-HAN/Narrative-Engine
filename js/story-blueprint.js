@@ -65,6 +65,7 @@
   const transferDateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'medium' });
   let draft, activeStep, mode, expanded, oneColumn, needsWork, editorFrom;
   let syncExpandedStep;
+  let editorUpdateProgress;
   let page = 'menu';
   let researchStage;
   let researchInstance;
@@ -88,7 +89,10 @@
   const phases = () => template().phases;
   const steps = () => template().review.length ? [...phases(), { id: 'review', title: '최종 검수' }] : phases();
   const nameOf = entry => entry.title.trim() || '제목 없는 작품';
-  const text = (entry, id) => entry.values[id] ?? '';
+  const text = (entry, id) => {
+    const value = entry.values[id] ?? '';
+    return id === 'theme-question' ? narrativeThemePicker.displayValue(value) : value;
+  };
   const writtenText = (entry, item) => narrativeV2Fields.writtenText(entry, item, text(entry, item.id));
   const key = entry => prefix + entry.id;
   const newSlot = type => draftPrefix + 'new:' + type;
@@ -298,6 +302,7 @@
   function go(next, { keepPosition = false, keepNotice = false, focusBack = true } = {}) {
     const previousScroll = body.scrollTop;
     syncExpandedStep = undefined;
+    editorUpdateProgress = undefined;
     cancelSwipe();
     finishFooterDrag(true);
     view.getAnimations().forEach(animation => animation.cancel());
@@ -662,7 +667,28 @@
     if (index < 0 || index >= steps().length) return;
     activeStep = index;
     expanded = false;
-    go('editor', { focusBack: false });
+    // The stage navigation changes only writing content. Rebuilding the top
+    // carousel during every swipe resets its translated pages for a frame.
+    if (page === 'editor' && draft.type === upgradeType && editorUpdateProgress) {
+      syncExpandedStep = undefined;
+      cancelSwipe();
+      finishFooterDrag(true);
+      view.getAnimations().forEach(animation => animation.cancel());
+      view.querySelectorAll('textarea').forEach(input => inputObserver.unobserve(input));
+      tell();
+      view.replaceChildren(renderStep(steps()[index], editorUpdateProgress));
+      footer.replaceChildren();
+      const back = button('', () => navigateBack(), 'blueprint-back');
+      back.id = 'blueprint-back';
+      back.setAttribute('aria-label', '서사 설계도 돌아가기');
+      renderEditorFooter(back);
+      editorUpdateProgress();
+      measureStatus();
+      measureFooter();
+      body.scrollLeft = 0;
+      body.scrollTop = scrollLead.offsetHeight;
+      fitViewport();
+    } else go('editor', { focusBack: false });
     const target = itemId ? document.getElementById('blueprint-item-' + itemId) : document.getElementById('blueprint-step-' + steps()[index].id);
     const heading = target.querySelector(itemId ? 'h4' : 'h3');
     heading.tabIndex = -1;
@@ -1239,6 +1265,7 @@
     const hasBoard = !custom;
     const curvePage = hasBoard ? 2 : 1;
     statusPage = Math.max(0, Math.min(statusPage, curvePage));
+    main.style.setProperty('--status-rest', -100 * statusPage + '%');
     const boardMini = hasBoard ? button('', () => {
       if (performance.now() < suppressStatusSwipeUntil || main.classList.contains('is-sliding')) return;
       narrativeBoard.open(owner, { persist, confirmReset, updateMini: board => narrativeBoard.renderMini(boardMini, board), opener: boardMini });
@@ -1552,6 +1579,7 @@
       }
     }
 
+    editorUpdateProgress = updateProgress;
     steps().forEach((step, index) => {
       if (expanded || index === activeStep) view.append(renderStep(step, updateProgress));
     });
@@ -2509,7 +2537,7 @@
     swipe?.button?.classList.remove('is-swipe-origin');
     swipe = null;
     view.style.removeProperty('transform');
-    screen.classList.remove('is-back-swiping', 'is-forward-swiping');
+    screen.classList.remove('is-back-swiping', 'is-forward-swiping', 'is-stage-entering');
   }
 
   body.addEventListener('touchstart', event => {
@@ -2580,10 +2608,14 @@
       if (page === 'research-stage') researchChrome.choose(action);
       else selectStep(action);
       if (!reduceMotion.matches) {
-        view.animate([
+        screen.classList.add('is-stage-entering');
+        const animation = view.animate([
           { transform: 'translateX(' + (-gesture.direction * body.clientWidth * .45) + 'px)', opacity: .55 },
           { transform: 'translateX(0)', opacity: 1 }
         ], { duration: 240, easing: 'cubic-bezier(.2,.7,.25,1)' });
+        const finish = () => screen.classList.remove('is-stage-entering');
+        animation.addEventListener('finish', finish, { once: true });
+        animation.addEventListener('cancel', finish, { once: true });
       }
     }
   }, { passive: false });
