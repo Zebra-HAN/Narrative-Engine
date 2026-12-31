@@ -183,3 +183,7 @@ dialog.theme-modal.plot-workroom.plot-board-theme{
  .theme-modal.plot-board-theme>footer>button{padding-inline:7px}
  .theme-modal.plot-board-theme>footer>button:last-child{min-width:64px}
 }
+
+/* A parent being open should not rotate all descendants' disclosure icons. */
+.theme-modal .theme-fold:not([open])>summary svg:last-child{transform:none}
+.theme-modal .theme-fold[open]>summary svg:last-child{transform:rotate(180deg)}

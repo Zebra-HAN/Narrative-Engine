@@ -18,8 +18,9 @@ const { chromium } = require('playwright');
       });
       const before=await geometry();
       const grip=screen.getByRole('button',{name:'상태 정보 접기 또는 펼치기',exact:true});
-      await grip.click();assert.deepEqual(await geometry(),before);
-      await grip.click();assert.deepEqual(await geometry(),before);
+      const tools=screen.locator('.blueprint-status-tools');
+      await tools.press('Enter');assert.equal(await grip.getAttribute('aria-expanded'),'false');assert.deepEqual(await geometry(),before);
+      await tools.press('Enter');assert.equal(await grip.getAttribute('aria-expanded'),'true');assert.deepEqual(await geometry(),before);
       const opener=screen.getByRole('button',{name:'문제의식 · 주제 질문 찾기',exact:true});
       await opener.click();
       const modal=page.locator('.theme-modal');
@@ -44,7 +45,6 @@ const { chromium } = require('playwright');
       const routes=modal.locator('.theme-resources>details').first();
       await routes.locator(':scope>summary').click();
       const first=routes.locator('.theme-column').first(),second=routes.locator('.theme-column').last();
-      const otherTop=(await second.locator('summary').first().boundingBox()).y;
       await first.locator('summary').first().click();
       // Scrolling may move the whole view, but the independent right stack does
       // not expand when the left card opens.

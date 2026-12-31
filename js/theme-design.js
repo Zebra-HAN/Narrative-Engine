@@ -80,8 +80,9 @@ const narrativeThemePicker = (() => {
   }
   // Each column has its own flow: opening a card never stretches the other column.
   function columns(parent,items,build){
-    const grid=n('div',null,'theme-columns'),mid=Math.ceil(items.length/2);
-    for(const itemsInColumn of [items.slice(0,mid),items.slice(mid)]){
+    const grid=n('div',null,'theme-columns');
+    for(const parity of [0,1]){
+      const itemsInColumn=items.filter((_,i)=>i%2===parity);
       const col=n('div',null,'theme-column');
       for(const item of itemsInColumn)col.append(build(item));
       grid.append(col);
