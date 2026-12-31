@@ -27,10 +27,14 @@
       ...NARRATIVE_BLUEPRINT_V2, id: upgradeType, title: '18단계 설계도 — 업그레이드 버전', version: '3.0', phases: upgradePhases
     }
   };
-  // Keep the shared source templates intact and append an optional theme field.
+  // Keep shared templates intact and add optional planning tools.
   for (const [type, blueprint] of Object.entries(templates)) {
     templates[type] = { ...blueprint, phases: blueprint.phases.map(phase =>
-      phase.id === 'prelude' ? { ...phase, items: [...phase.items, {
+      phase.id === 'prelude' ? { ...phase, items: [...phase.items.flatMap(item => item.id === 'hero' ? [item, {
+        id: 'character-charm', title: '캐릭터 매력', core: true,
+        question: '이 인물의 매력을 어떤 원형과 공식으로 설계할까?',
+        charmPicker: true
+      }] : [item]), {
         id: 'theme-question', title: '문제의식 · 주제 질문', core: true,
         question: '이 작품을 통해 어떤 문제를 발견하고 어떤 질문을 남기고 싶은가?',
         themePicker: true
@@ -91,7 +95,8 @@
   const nameOf = entry => entry.title.trim() || '제목 없는 작품';
   const text = (entry, id) => {
     const value = entry.values[id] ?? '';
-    return id === 'theme-question' ? narrativeThemePicker.displayValue(value) : value;
+    return id === 'theme-question' ? narrativeThemePicker.displayValue(value) :
+      id === 'character-charm' ? narrativeCharacterCharm.displayValue(value) : value;
   };
   const writtenText = (entry, item) => narrativeV2Fields.writtenText(entry, item, text(entry, item.id));
   const key = entry => prefix + entry.id;
@@ -273,7 +278,7 @@
     const items = phases
       .filter(phase => entry.pages[phase.id] !== 0)
       .flatMap(phase => visibleItems(phase, selectedMode))
-      .filter(item => !entry.omitted[item.id] && (!item.themePicker || String(entry.values[item.id] ?? "").trim()));
+      .filter(item => !entry.omitted[item.id] && (!(item.themePicker || item.charmPicker) || String(entry.values[item.id] ?? "").trim()));
     const completed = items.filter(item => {
       const value = entry.values[item.id];
       return (typeof value === 'string' && value.trim().length > 0) ||
@@ -910,6 +915,28 @@
   }
 
   function renderItem(item, stepId, updateProgress) {
+    if (item.charmPicker) {
+      const section = element('section', undefined, 'blueprint-item blueprint-edit-item theme-field charm-field');
+      section.id = 'blueprint-item-' + item.id;
+      const heading = element('div', undefined, 'blueprint-item-heading');
+      heading.append(element('h4', item.title), element('p', item.question, 'blueprint-question'));
+      const selected = element('div', undefined, 'charm-applied');
+      narrativeCharacterCharm.renderApplied(selected, draft.values[item.id]);
+      const choose = button('캐릭터 매력 선택', () => {
+        narrativeCharacterCharm.open({
+          current: draft.values[item.id], confirmReset,
+          apply(value) {
+            draft.values[item.id] = value;
+            narrativeCharacterCharm.renderApplied(selected, value);
+            updateProgress();
+            persistDraft();
+          }
+        });
+      }, 'theme-open');
+      choose.setAttribute('aria-haspopup', 'dialog');
+      section.append(heading, selected, choose);
+      return section;
+    }
     if (item.themePicker) {
       const section = element('section', undefined, 'blueprint-item blueprint-edit-item theme-field');
       section.id = 'blueprint-item-' + item.id;
@@ -2742,3 +2769,4 @@
     }, { type: 'instant' });
   });
 })();
+
