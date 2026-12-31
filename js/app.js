@@ -357,8 +357,10 @@ function initUiSounds() {
     // initial click must not also play a generic sound.
     const blueprintControl = event.target.closest('button, [role="button"]');
     if (blueprintControl && document.querySelector('#screen-story-blueprint.active') &&
-        blueprintControl.closest('#screen-story-blueprint, #app-dialog-overlay.active, .plot-workroom, .narrative-board-dialog, .board-roll-preview, .plot-replace-confirm')) {
+        blueprintControl.closest('#screen-story-blueprint, #app-dialog-overlay.active, #blueprint-confirm-dialog, .plot-workroom, .narrative-board-dialog, .board-roll-preview, .plot-replace-confirm')) {
       if (blueprintControl.disabled) return;
+      // The confirmed reset owns its sound; accepting must not also click.
+      if (blueprintControl.matches('[data-blueprint-reset-confirm]')) return;
       const label = (blueprintControl.getAttribute('aria-label') || blueprintControl.textContent || '').trim();
       if (blueprintControl.matches('.charm-item-title, .charm-check')) {
         playRandom(['pongNew1', 'pongNew3', 'pong1']);
@@ -369,7 +371,7 @@ function initUiSounds() {
         return;
       }
       if (label === '초기화 및 기본값' || label === '초기화' || label.endsWith(' 초기화')) {
-        UI_SOUND.play('delete');
+        UI_SOUND.play('click');
         return;
       }
       if (['설계도 확인','다른 기기에 저장','보관함 저장','보관함에 저장','현재 설계도 보관함에 저장'].includes(label)) return;

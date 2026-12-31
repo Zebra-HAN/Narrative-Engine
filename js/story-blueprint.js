@@ -2411,10 +2411,17 @@
       cancel.className = 'app-dialog-btn app-dialog-btn-cancel';
       const accept = button(destructiveLabel ?? '예', () => confirmDialog.close('accepted'));
       accept.className = 'app-dialog-btn ' + (deletion || reset ? 'app-dialog-btn-danger' : 'app-dialog-btn-confirm');
+      if (reset) accept.dataset.blueprintResetConfirm = '';
       actions.replaceChildren(cancel, accept);
       confirmDialog.returnValue = '';
       return new Promise(resolve => {
-        confirmDialog.addEventListener('close', () => resolve(confirmDialog.returnValue === 'accepted'), { once: true });
+        confirmDialog.addEventListener('close', () => {
+          const accepted = confirmDialog.returnValue === 'accepted';
+          // Every blueprint reset (including the curve) passes through here.
+          // Never play on opening the menu, cancelling, or dismissing the dialog.
+          if (accepted && reset) UI_SOUND.play('delete');
+          resolve(accepted);
+        }, { once: true });
         cancel.autofocus = true;
         confirmDialog.showModal();
       });
