@@ -1377,7 +1377,9 @@
     });
 
     function selectStatusPage(index) {
-      statusPage = Math.max(0, Math.min(curvePage, index));
+      const next = Math.max(0, Math.min(curvePage, index));
+      if (next !== statusPage) UI_SOUND.play(WORKSPACE_PAGE_SOUND);
+      statusPage = next;
       if (statusPage === curvePage && !minimap.firstElementChild) updateMinimap();
       syncPanels();
     }

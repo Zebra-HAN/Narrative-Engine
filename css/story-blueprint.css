@@ -2199,19 +2199,35 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
 #blueprint-view[data-blueprint-paper] > .blueprint-step[data-phase-accent="ending"] {
   --badge-light: #e7edff; --badge-mid: #bfcae9; --badge-dark: #8e9fca; --badge-rim: #f4f6ff;
 }
+/* A single continuous ribbon surface follows the heading. The central color
+   stops remain tied to the original heading width, while the dark ends extend
+   during a swipe. No separately painted side panels or vertical seams. */
 #screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3 {
+  --ribbon-wing: 0px;
+  position: relative;
+  isolation: isolate;
   color: #102b4d;
-  background:
-    linear-gradient(148deg, transparent 0 16%, #ffffff34 16.4%, transparent 29%, transparent 79%, #ffffff38 79.4%, transparent 94%),
-    radial-gradient(ellipse at 50% 0, var(--badge-light), transparent 72%),
-    linear-gradient(105deg, var(--badge-dark), var(--badge-mid) 27%, var(--badge-light) 51%, var(--badge-mid) 77%, var(--badge-dark));
-  border-top: 1px solid var(--badge-rim);
-  border-bottom: 1px solid var(--badge-rim);
-  box-shadow: 0 3px 7px #1d40652b, inset 0 1px #ffffff70;
+  background: transparent;
+  border-top: 1px solid transparent;
+  border-bottom: 1px solid transparent;
+  box-shadow: none;
   text-shadow: 0 1px #ffffff70;
 }
-/* No horizontal ornaments in the phase label strip. */
-#blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3::before,
+#screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1px calc(-1 * var(--ribbon-wing));
+  height: auto;
+  margin: 0;
+  background:
+    linear-gradient(148deg, transparent 0 calc(16% + var(--ribbon-wing) * .68), #ffffff34 calc(16.4% + var(--ribbon-wing) * .672), transparent calc(29% + var(--ribbon-wing) * .42), transparent calc(79% - var(--ribbon-wing) * .58), #ffffff38 calc(79.4% - var(--ribbon-wing) * .588), transparent calc(94% - var(--ribbon-wing) * .88)),
+    radial-gradient(ellipse calc(50% - var(--ribbon-wing)) 100% at 50% 0, var(--badge-light), transparent 100%),
+    linear-gradient(105deg, var(--badge-dark) 0 var(--ribbon-wing), var(--badge-mid) calc(27% + var(--ribbon-wing) * .46), var(--badge-light) calc(51% - var(--ribbon-wing) * .02), var(--badge-mid) calc(77% - var(--ribbon-wing) * .54), var(--badge-dark) calc(100% - var(--ribbon-wing)) 100%);
+  border-block: 1px solid var(--badge-rim);
+  box-shadow: 0 3px 7px #1d40652b, inset 0 1px #ffffff70;
+  pointer-events: none;
+}
 #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3::after { content: none; }
 #screen-story-blueprint #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-substage-number {
   color: #122b4e;
@@ -2300,25 +2316,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   color: #ffe3a4;
 }
 
-/* Only extend the phase ribbon while it travels. Keep its resting gradient,
-   text and height unchanged. The writing scrollport clips the wings. */
+/* Expand the same painted surface, not two added wings. */
 #screen-story-blueprint:is(.is-back-swiping,.is-forward-swiping,.is-stage-entering) #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3 {
-  position: relative;
+  --ribbon-wing: 60vw;
 }
-#screen-story-blueprint:is(.is-back-swiping,.is-forward-swiping,.is-stage-entering) #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3::before,
-#screen-story-blueprint:is(.is-back-swiping,.is-forward-swiping,.is-stage-entering) #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3::after {
-  content: '';
-  position: absolute;
-  top: -1px;
-  bottom: -1px;
-  width: 60vw;
-  height: auto;
-  margin: 0;
-  background: var(--badge-dark);
-  border-block: 1px solid var(--badge-rim);
-  box-shadow: 0 3px 7px #1d40652b, inset 0 1px #ffffff70;
-  transform: none;
-  pointer-events: none;
-}
-#screen-story-blueprint:is(.is-back-swiping,.is-forward-swiping,.is-stage-entering) #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3::before { right: 100%; }
-#screen-story-blueprint:is(.is-back-swiping,.is-forward-swiping,.is-stage-entering) #blueprint-view[data-blueprint-paper] .blueprint-step[data-phase-accent] .blueprint-step-intro h3::after { left: 100%; }

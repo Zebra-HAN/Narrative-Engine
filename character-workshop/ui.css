@@ -140,3 +140,8 @@ input[type=range]{accent-color:var(--gold);cursor:pointer}
 @media(max-width:390px){nav button{font-size:12px}.tools h1{font-size:18px}.tools .actions{gap:4px}.tools .out{padding:0 7px}}
 
 .legacy-entry{margin:0 0 14px;justify-content:flex-end}.legacy-entry button{min-height:36px;font-size:14px}
+
+/* Preserve vertical scrolling while reserving horizontal back navigation. */
+#root,#dlg{touch-action:pan-y pinch-zoom;}
+#root .stage{touch-action:none;}
+#root .tabs{touch-action:pan-x;}

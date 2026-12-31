@@ -351,7 +351,13 @@ function initUiSounds() {
   }
 
   function playActivationSound(event) {
-    if (event.target.closest('#blueprint-back, .blueprint-status-grip')) return;
+    if (event.target.closest('#blueprint-back, .blueprint-status-grip, .blueprint-status-dot')) return;
+    const themeControl = event.target.closest('.theme-modal :is(button, summary, textarea)');
+    if (themeControl) {
+      if (!themeControl.disabled) UI_SOUND.play(themeControl.matches('summary') ? CARD_INFO_OPEN_SOUND :
+        themeControl.matches('.theme-area, .theme-group, .theme-choice, .theme-related, .theme-question-card') ? CATEGORY_SELECT_SOUND : 'click');
+      return;
+    }
     if (document.querySelector('#screen-story-blueprint.active[data-page="editor"]')) {
       const control = event.target.closest('button, input, textarea, select');
       if (control?.closest('#screen-story-blueprint, #app-dialog-overlay.active')) {
@@ -5281,7 +5287,7 @@ function resetPopupBackdrop(surface) {
 
 function attachSwipeToClose(panelEl, closeFn, {
   lockDirection = false, suppressSwipeClick = false, nativeVerticalScroll = false,
-  overlayEl = panelEl?.parentElement, canStart = () => true, exitToViewport = false
+  overlayEl = panelEl?.parentElement, canStart = () => true, exitToViewport = false, rightOnly = false
 } = {}) {
   if (!panelEl) return;
 
@@ -5378,6 +5384,7 @@ function attachSwipeToClose(panelEl, closeFn, {
       }
       if (axis !== 'horizontal') return;
     }
+    if (rightOnly && dx <= 0 && !isDragging) return;
     // 수평 스와이프 판정 (세로 스크롤과 구분)
     if (!isDragging && Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
       isDragging = true;
@@ -5389,7 +5396,7 @@ function attachSwipeToClose(panelEl, closeFn, {
         if (!nativeVerticalScroll && e.cancelable) e.preventDefault();
         panelEl.querySelectorAll('.is-pressing').forEach(node => node.classList.remove('is-pressing'));
       }
-      const offset = Math.max(-leftExit, Math.min(rightExit, dx));
+      const offset = Math.max(rightOnly ? 0 : -leftExit, Math.min(rightExit, dx));
       const opacity = popupBackdropOpacity(offset, exitDistance(offset));
       panelEl.style.transform = `translateX(${offset}px)`;
       panelEl.style.opacity = String(opacity);
@@ -5409,7 +5416,7 @@ function attachSwipeToClose(panelEl, closeFn, {
 
     if (lockDirection || suppressSwipeClick) suppressClickUntil = performance.now() + 500;
     const dx = e.changedTouches[0].clientX - startX;
-    const shouldClose = Math.abs(dx) > CLOSE_THRESHOLD;
+    const shouldClose = (rightOnly ? dx : Math.abs(dx)) > CLOSE_THRESHOLD;
     const closeDirection = dx < 0 ? -1 : 1;
 
     if (shouldClose) {

@@ -43,15 +43,15 @@
   </style>
   <link rel="stylesheet" href="css/creator-notebook.css" />
   <link rel="stylesheet" href="css/fun-design.css?v=v26.1221.2337" />
-  <link rel="stylesheet" href="css/theme-design.css?v=v26.1231.1438" />
-  <link rel="stylesheet" href="css/story-blueprint.css?v=v26.1231.1436" />
+  <link rel="stylesheet" href="css/theme-design.css?v=v26.1231.1506" />
+  <link rel="stylesheet" href="css/story-blueprint.css?v=v26.1231.1506" />
   <link rel="stylesheet" href="css/narrative-board.css?v=v26.1231.1404" />
   <link rel="stylesheet" href="css/idea-mine.css" />
   <link rel="stylesheet" href="css/idea-mine-mining.css" />
 
   <style>
     #character-workshop-menu {box-sizing:border-box;width:100vw;height:100%;max-width:100vw;max-height:100%;padding:0;margin:auto;border:0;overflow:hidden;color:var(--hotel-title,#f8e8c4);--room-menu-padding:max(16px,env(safe-area-inset-top)) 16px calc(82px + env(safe-area-inset-bottom));background:linear-gradient(#101d3230,#101d3260),url('images/core/home/group_character-1.jpg') center/cover no-repeat,#0d203a}
-    #character-workshop-menu[open]{display:flex;flex-direction:column}
+    #character-workshop-menu[open]{display:flex;flex-direction:column;touch-action:pan-y;}
     #character-workshop-menu .room-menu-title{margin:0 0 20px;color:var(--hotel-title,#f8e8c4);text-align:center;font:600 clamp(1.55rem,5vw,2rem)/1.4 'Noto Serif KR',serif}
     #character-workshop-menu .room-menu-link{width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) 18px;align-items:center;gap:14px;min-height:62px;padding:10px 14px;text-align:start;font:inherit;color:var(--hotel-title,#f8e8c4);background:linear-gradient(155deg,#2a4767,#152a43);border:1px solid #a98a577a;border-radius:10px;box-shadow:var(--hotel-small-edge);cursor:pointer}
     #character-workshop-menu svg{width:100%;height:auto;fill:none;stroke:var(--hotel-glint,#eacb90);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
@@ -84,7 +84,7 @@
     <button class="home-link" id="btn-story-blueprint" data-sound="card"><span class="home-menu-label">서사의 지도</span></button>
     <button class="home-link" id="btn-create" data-sound="card" onclick="goToCreate()"><span class="home-menu-label">창작 여행</span></button>
   </div>
-  <p class="home-version">v26.1231.1438</p>
+  <p class="home-version">v26.1231.1506</p>
 </div>
 
 
@@ -566,7 +566,7 @@
 <script src="data/world.js"></script>
 <script src="data/compass.js"></script>
 <script src="js/popup-dismiss.js?v=v26.1231.1404"></script>
-<script src="js/app.js?v=v26.1231.1404"></script>
+<script src="js/app.js?v=v26.1231.1506"></script>
 <script src="data/idea-mine-materials.js"></script>
 <script src="js/idea-mine-core.js"></script>
 <script src="data/idea-mine-appearance.js"></script>
@@ -594,8 +594,8 @@
 <script src="data/fun-design.js?v=v26.1221.2337"></script>
 <script src="js/fun-design.js?v=v26.1221.2337"></script>
 <script src="data/theme-design.js?v=v26.1230.1705"></script>
-<script src="js/theme-design.js?v=v26.1231.1436"></script>
-<script src="js/story-blueprint.js?v=v26.1231.1436"></script>
+<script src="js/theme-design.js?v=v26.1231.1506"></script>
+<script src="js/story-blueprint.js?v=v26.1231.1506"></script>
 <dialog id="sculpt07" aria-label="인물 조각" style="width:100vw;height:100%;max-width:100vw;max-height:100%;padding:0;margin:auto;border:0;overflow:hidden"><iframe title="인물 조각실" style="width:100%;height:100%;border:0;display:block"></iframe></dialog>
 
 <dialog id="character-workshop-menu" aria-labelledby="character-workshop-title">
@@ -623,7 +623,7 @@
 function openWorkshopSection(section) {
   const dialog=document.getElementById('character-workshop-2d');
   const frame=dialog.querySelector('iframe');
-  frame.src='character-workshop/index.html?v=v26.1231.1404#'+section;
+  frame.src='character-workshop/index.html?v=v26.1231.1506#'+section;
   if(!dialog.open)dialog.showModal();
 }
 function closeWorkshopSection() {
@@ -637,6 +637,11 @@ function openLegacySculpt() {
   else f.contentWindow.postMessage('sculpt-resize','*');
 }
 document.getElementById('character-workshop-2d').addEventListener('cancel', e=>e.preventDefault());
+const workshopMenu=document.getElementById('character-workshop-menu');
+attachSwipeToClose(workshopMenu,()=>workshopMenu.close(),{
+  rightOnly:true,lockDirection:true,suppressSwipeClick:true,nativeVerticalScroll:true,
+  exitToViewport:true,canStart:()=>workshopMenu.open&&!document.getElementById('character-workshop-2d').open&&!document.getElementById('sculpt07').open
+});
 </script>
 </body>
 </html>

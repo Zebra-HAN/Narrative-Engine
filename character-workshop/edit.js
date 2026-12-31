@@ -17,7 +17,7 @@ function loc(e){let r=ed.s.getBoundingClientRect();return{x:e.clientX-r.left,y:e
 function rad(){return Math.max(4,ed.x.rects[0][3]*Number($('#radius').value)/100)}
 function ring(p){let r=$('#ring');Object.assign(r.style,{display:ed.pan||ed.show?'none':'block',left:p.x+'px',top:p.y+'px',width:rad()*ed.scale*2+'px',height:rad()*ed.scale*2+'px'})}
 function pinch(){let [p,q]=ed.points.values();return {x:(p.x+q.x)/2,y:(p.y+q.y)/2,d:Math.max(1,Math.hypot(q.x-p.x,q.y-p.y))}}
-function begin(e){if(e.target.closest('button')||e.button!==0)return;e.preventDefault();let a=ed,p=loc(e);a.s.setPointerCapture(e.pointerId);a.points.set(e.pointerId,p);$('#tip').hidden=true;
+function begin(e){if(e.target.closest('button')||e.button!==0||(e.pointerType==='touch'&&e.clientX<=24&&!ed.points.size))return;e.preventDefault();let a=ed,p=loc(e);a.s.setPointerCapture(e.pointerId);a.points.set(e.pointerId,p);$('#tip').hidden=true;
 if(a.points.size>1){a.g.putImageData(a.show?a.orig:a.cur,0,0);a.gesture={type:'pinch',p:pinch()};$('#ring').style.display='none';return}
 let type=a.pan||a.show?'pan':'warp';a.gesture={type,p,X:a.X,Y:a.Y,x:(p.x-a.X)/a.scale,y:(p.y-a.Y)/a.scale,r:rad(),mir:a.mirror};ring(p)}
 function moving(e){let a=ed,t=a.gesture,p=loc(e);if(!a.points.has(e.pointerId)){if(!t&&e.pointerType==='mouse'&&!e.target.closest('button'))ring(p);return}

@@ -110,3 +110,39 @@ for(let i of [4,5])if(rs[i]){let [x,y,r,t]=rs[i],b=scan([0,y,x+r,t]);rs[i]=[Math
 return rs}
 async function bounds(x){if(x.parent&&!x.measured){
 let i=await loadImage(x.src),c=document.createElement('canvas');c.width=i.width;c.height=i.height;let g=c.getContext('2d');g.drawImage(i,0,0);x.rects=newBounds(g.getImageData(0,0,i.width,i.height),x.rects);x.measured=true}}
+
+// A right swipe follows the same safe return path as the visible back button.
+// The drawing canvas owns central gestures; only its left edge is navigation.
+function workshopSwipeBack(){
+  try{if(parent!==window&&typeof parent.playReturnSound==='function')parent.playReturnSound()}catch{}
+  if(dlg.open){dlg.close();return}
+  if(ed){editorAction('leave');return}
+  if(page==='compare'){page=prevPage;render();return}
+  if(parent!==window&&typeof parent.closeWorkshopSection==='function'){parent.closeWorkshopSection();return}
+  page='gallery';filter='all';render();
+}
+let workshopSwipe=null,workshopSuppressUntil=0;
+document.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1){workshopSwipe=null;return}
+  const t=e.touches[0],target=e.target;
+  if(target.closest('input,textarea,select,[contenteditable],.tabs')||
+    (target.closest('.stage')&&(t.clientX>24||target.closest('button')))){workshopSwipe=null;return}
+  workshopSwipe={x:t.clientX,y:t.clientY,id:t.identifier,axis:''};
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+  const g=workshopSwipe;if(!g||e.touches.length!==1){workshopSwipe=null;return}
+  const t=e.touches[0];if(t.identifier!==g.id){workshopSwipe=null;return}
+  const dx=t.clientX-g.x,dy=t.clientY-g.y;
+  if(!g.axis&&Math.hypot(dx,dy)>12)g.axis=dx>Math.abs(dy)*1.5?'right':'other';
+  if(g.axis==='right'&&e.cancelable)e.preventDefault();
+},{passive:false});
+document.addEventListener('touchend',e=>{
+  const g=workshopSwipe;workshopSwipe=null;if(!g||e.touches.length||g.axis!=='right')return;
+  const t=[...e.changedTouches].find(t=>t.identifier===g.id);if(!t)return;
+  const dx=t.clientX-g.x,dy=t.clientY-g.y;
+  if(dx>=80&&dx>Math.abs(dy)*1.5){workshopSuppressUntil=performance.now()+450;workshopSwipeBack()}
+},{passive:true});
+document.addEventListener('touchcancel',()=>{workshopSwipe=null},{passive:true});
+document.addEventListener('click',e=>{
+  if(performance.now()<workshopSuppressUntil){e.preventDefault();e.stopImmediatePropagation()}
+},true);

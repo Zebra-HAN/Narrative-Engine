@@ -29,10 +29,16 @@ const { chromium } = require('playwright');
       const layout=await modal.evaluate(m=>{
         const nav=m.querySelector('.theme-nav').getBoundingClientRect(),preview=m.querySelector('.theme-preview').getBoundingClientRect();
         const right=m.querySelector('.theme-right').getBoundingClientRect(),body=m.querySelector('.theme-workspace').getBoundingClientRect();
-        return {navBelow:nav.top>=preview.bottom,full:Math.abs(right.width-body.width)<2};
+        const [left,rightField]=m.querySelectorAll(".theme-result-line");
+        return {navBelow:nav.top>=preview.bottom,full:Math.abs(right.width-body.width)<2, split:left.getBoundingClientRect().right<=rightField.getBoundingClientRect().left+1};
       });
-      assert(layout.navBelow&&layout.full);
+      assert(layout.navBelow&&layout.full&&layout.split);
       await modal.locator('.theme-choice').first().click();
+      const pair=modal.locator('.theme-inspector>.theme-columns');
+      if(await pair.locator('.theme-column:not(:empty)').count()===2){
+        const boxes=await pair.locator('.theme-column').evaluateAll(cols=>cols.map(c=>({x:c.getBoundingClientRect().x,text:c.textContent})));
+        assert(boxes[0].x<boxes[1].x&&boxes[0].text.includes('응용 질문')&&boxes[1].text.includes('비슷한 질문'));
+      }
       const original=await modal.locator('.theme-result-issue').inputValue();
       await modal.locator('.theme-area').nth(2).click();
       await modal.locator('.theme-choice').first().click();
@@ -49,8 +55,13 @@ const { chromium } = require('playwright');
       // Scrolling may move the whole view, but the independent right stack does
       // not expand when the left card opens.
       assert.equal(await routes.locator(':scope>.theme-fold-content>.theme-columns>.theme-column').count(),2);
+      const hiddenNav=()=>modal.evaluate(m=>m.querySelector('.theme-nav').getBoundingClientRect().bottom<=m.querySelector('.theme-right').getBoundingClientRect().top+2);
+      await modal.locator('.theme-right').evaluate(el=>el.scrollTop=el.querySelector('.theme-nav').offsetHeight+1);
+      assert(await hiddenNav(),'categories hide with content scroll');
       const otherRelative=await second.evaluate(el=>el.firstElementChild.offsetTop);
       await second.locator('summary').first().click();assert.equal(await second.evaluate(el=>el.firstElementChild.offsetTop),otherRelative);
+      assert(await hiddenNav(),"expansion must not reveal category navigation");
+      await modal.locator(".theme-right").evaluate(el=>el.scrollTop=0);assert(!await hiddenNav(),"scrolling to start reveals navigation");
       assert(await first.locator('details[open]').count()>0&&await second.locator('details[open]').count()>0);
       await modal.getByRole('button',{name:'초기화',exact:true}).click();
       const confirm=page.locator('#blueprint-confirm-dialog');
