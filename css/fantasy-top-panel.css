@@ -52,28 +52,6 @@
   border-radius: 13px;
   box-shadow: 0 0 0 1px #0309119c;
 }
-.creative-hud-corner,
-.creative-hud-corner::before,
-.creative-hud-corner::after {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.creative-hud-corner::before,
-.creative-hud-corner::after {
-  content: '';
-  inset: -1px auto 0 -1px;
-  width: 29px;
-  border: 2px solid #f3c369;
-  border-right: 0;
-  border-radius: 24px 16px 16px 24px;
-  box-shadow: -2px 0 2px #b77a34a6;
-  transform: rotate(5deg);
-}
-.creative-hud-corner::after {
-  inset: -1px -1px 0 auto;
-  transform: scaleX(-1) rotate(5deg);
-}
 .creative-hud-profile {
   display: flex;
   flex-direction: column;
