@@ -2222,7 +2222,7 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   margin: 0;
   background:
     linear-gradient(148deg, transparent 0 calc(16% + var(--ribbon-wing) * .68), #ffffff34 calc(16.4% + var(--ribbon-wing) * .672), transparent calc(29% + var(--ribbon-wing) * .42), transparent calc(79% - var(--ribbon-wing) * .58), #ffffff38 calc(79.4% - var(--ribbon-wing) * .588), transparent calc(94% - var(--ribbon-wing) * .88)),
-    radial-gradient(ellipse calc(50% - var(--ribbon-wing)) 100% at 50% 0, var(--badge-light), transparent 100%),
+    radial-gradient(ellipse 45% 110% at 50% 0, var(--badge-light), transparent 100%) center / calc(100% - 2 * var(--ribbon-wing)) 100% no-repeat,
     linear-gradient(105deg, var(--badge-dark) 0 var(--ribbon-wing), var(--badge-mid) calc(27% + var(--ribbon-wing) * .46), var(--badge-light) calc(51% - var(--ribbon-wing) * .02), var(--badge-mid) calc(77% - var(--ribbon-wing) * .54), var(--badge-dark) calc(100% - var(--ribbon-wing)) 100%);
   border-block: 1px solid var(--badge-rim);
   box-shadow: 0 3px 7px #1d40652b, inset 0 1px #ffffff70;
