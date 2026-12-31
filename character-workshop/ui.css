@@ -75,7 +75,7 @@ aside .note{margin:27px 9px;color:#9aadc8;font-size:13px;line-height:1.75}
 .muted{color:var(--soft);font-size:14px;margin:14px 0}
 .mob{display:none}
 dialog{border:1px solid #63728b;color:var(--ink);background:linear-gradient(155deg,#203955,#0f213a);padding:24px;width:min(440px,92vw);border-radius:18px;box-shadow:0 25px 100px #0007;max-height:90dvh;overflow:auto}
-dialog::backdrop{background:#040d1cc7;backdrop-filter:blur(4px)}
+dialog::backdrop{background:rgb(0 0 0 / .4)}
 dialog .row{justify-content:space-between;margin-bottom:14px}
 dialog .actions{justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
 dialog input[type=text]{background:#10233c;width:100%;border:1px solid #4c6685;border-radius:8px;padding:11px 12px;margin-top:5px}

@@ -2135,21 +2135,6 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  for (const popup of [dialog, reader, archive, confirmDialog]) {
-    let startedOutside = false;
-    function outside(event) {
-      const bounds = popup.getBoundingClientRect();
-      return event.target === popup && (event.clientX < bounds.left || event.clientX > bounds.right ||
-        event.clientY < bounds.top || event.clientY > bounds.bottom);
-    }
-    popup.addEventListener('pointerdown', event => { startedOutside = outside(event); });
-    popup.addEventListener('pointercancel', () => { startedOutside = false; });
-    popup.addEventListener('click', event => {
-      if (startedOutside && outside(event)) popup.close();
-      startedOutside = false;
-    });
-  }
-
   function openChoices(title, choices, { saveTiles = false } = {}) {
     const heading = element('h2', title);
     heading.id = 'blueprint-dialog-title';

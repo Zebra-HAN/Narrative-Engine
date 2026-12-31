@@ -11,7 +11,7 @@
   <link rel="preload" href="images/core/home/royal-banner.webp" as="image" fetchpriority="high" />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Gothic+A1:wght@900&family=Jua&family=Noto+Serif+KR:wght@300;400;500;600&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet" />
   
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=v26.1231.1404" />
   <link rel="stylesheet" href="css/layout-3.css" />
   <link rel="stylesheet" href="css/fantasy-bottom-ui.css" />
   <link rel="stylesheet" href="css/fantasy-top-panel.css" />
@@ -38,9 +38,9 @@
   </style>
   <link rel="stylesheet" href="css/creator-notebook.css" />
   <link rel="stylesheet" href="css/fun-design.css?v=v26.1221.2337" />
-  <link rel="stylesheet" href="css/theme-design.css?v=v26.1231.1214" />
+  <link rel="stylesheet" href="css/theme-design.css?v=v26.1231.1404" />
   <link rel="stylesheet" href="css/story-blueprint.css?v=v26.1231.1150" />
-  <link rel="stylesheet" href="css/narrative-board.css?v=v26.1228.2034" />
+  <link rel="stylesheet" href="css/narrative-board.css?v=v26.1231.1404" />
   <link rel="stylesheet" href="css/idea-mine.css" />
   <link rel="stylesheet" href="css/idea-mine-mining.css" />
 
@@ -79,7 +79,7 @@
     <button class="home-link" id="btn-story-blueprint" data-sound="card"><span class="home-menu-label">서사의 지도</span></button>
     <button class="home-link" id="btn-create" data-sound="card" onclick="goToCreate()"><span class="home-menu-label">창작 여행</span></button>
   </div>
-  <p class="home-version">v26.1231.1214</p>
+  <p class="home-version">v26.1231.1404</p>
 </div>
 
 
@@ -498,7 +498,7 @@
   </div>
 
   <!-- 상태 오버레이 -->
-  <div class="status-overlay popup-backdrop" id="status-overlay" onclick="closeStatusOverlay(event)">
+  <div class="status-overlay popup-backdrop" id="status-overlay">
     <div class="popup-swipe-frame">
       <div class="status-panel">
         <div class="status-header">
@@ -516,7 +516,7 @@
   </div>
 
   <!-- 상세 정보 시트 -->
-  <div class="detail-overlay popup-backdrop" id="detail-overlay" onclick="closeDetailSheet(event)">
+  <div class="detail-overlay popup-backdrop" id="detail-overlay">
     <div class="popup-swipe-frame">
       <div class="detail-sheet">
         <button type="button" class="detail-state-action" onclick="activateDetailStateAction(event)" hidden disabled>
@@ -560,7 +560,8 @@
 <script src="data/narrative.js"></script>
 <script src="data/world.js"></script>
 <script src="data/compass.js"></script>
-<script src="js/app.js?v=v26.1221.2201"></script>
+<script src="js/popup-dismiss.js?v=v26.1231.1404"></script>
+<script src="js/app.js?v=v26.1231.1404"></script>
 <script src="data/idea-mine-materials.js"></script>
 <script src="js/idea-mine-core.js"></script>
 <script src="data/idea-mine-appearance.js"></script>
@@ -589,7 +590,7 @@
 <script src="js/fun-design.js?v=v26.1221.2337"></script>
 <script src="data/theme-design.js?v=v26.1230.1705"></script>
 <script src="js/theme-design.js?v=v26.1231.1214"></script>
-<script src="js/story-blueprint.js?v=v26.1231.1214"></script>
+<script src="js/story-blueprint.js?v=v26.1231.1404"></script>
 <dialog id="sculpt07" aria-label="인물 조각" style="width:100vw;height:100%;max-width:100vw;max-height:100%;padding:0;margin:auto;border:0;overflow:hidden"><iframe title="인물 조각실" style="width:100%;height:100%;border:0;display:block"></iframe></dialog>
 
 <dialog id="character-workshop-menu" aria-labelledby="character-workshop-title">
@@ -617,7 +618,7 @@
 function openWorkshopSection(section) {
   const dialog=document.getElementById('character-workshop-2d');
   const frame=dialog.querySelector('iframe');
-  frame.src='character-workshop/index.html?v=v26.1231.0300#'+section;
+  frame.src='character-workshop/index.html?v=v26.1231.1404#'+section;
   if(!dialog.open)dialog.showModal();
 }
 function closeWorkshopSection() {
@@ -627,7 +628,7 @@ function openLegacySculpt() {
   closeWorkshopSection();
   const d=document.getElementById('sculpt07');const f=d.querySelector('iframe');
   d.showModal();
-  if(!f.hasAttribute('src'))f.src='sculpt-07.html?v=v26.1229.1736';
+  if(!f.hasAttribute('src'))f.src='sculpt-07.html?v=v26.1231.1404';
   else f.contentWindow.postMessage('sculpt-resize','*');
 }
 document.getElementById('character-workshop-2d').addEventListener('cancel', e=>e.preventDefault());

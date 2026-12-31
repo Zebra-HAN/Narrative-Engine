@@ -4618,16 +4618,18 @@ function showAppDialog(msg, buttons) {
       actions.appendChild(btn);
     });
     overlay.classList.add('active');
-
-    // 외부(오버레이 배경) 클릭시 취소(false)로 닫기
-    function onOverlayClick(e) {
-      if (e.target === overlay) {
-        overlay.removeEventListener('click', onOverlayClick);
-        closeAppDialog(false);
-      }
-    }
-    overlay.addEventListener('click', onOverlayClick);
   });
+}
+
+// Custom overlays use their real panel, not the full swipe frame, as the
+// inside boundary. Native dialogs are handled by the same shared module.
+for (const [id, selector, dismiss] of [
+  ['app-dialog-overlay', '.app-dialog', () => closeAppDialog(false)],
+  ['detail-overlay', '.detail-sheet', () => closeDetailSheet(null)],
+  ['status-overlay', '.status-panel', () => closeStatusOverlay(null)]
+]) {
+  const overlay = document.getElementById(id);
+  registerPopupOutside(overlay, overlay?.querySelector(selector), dismiss);
 }
 
 function closeAppDialog(value) {
@@ -5335,6 +5337,11 @@ function attachSwipeToClose(panelEl, closeFn, {
     if (e.touches.length !== 1) return onTouchCancel();
     if (closeTimer !== null || resetTimer !== null) return;
     const rect = panelEl.getBoundingClientRect();
+    // Backdrop taps belong to light dismissal, not a swipe of the dialog.
+    if (panelEl instanceof HTMLDialogElement) {
+      const { clientX, clientY } = e.touches[0];
+      if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return;
+    }
     const defaultExit = Math.max(1, rect.width * 1.1);
     leftExit = exitToViewport ? Math.max(1, rect.right + 1) : defaultExit;
     rightExit = exitToViewport ? Math.max(1, document.documentElement.clientWidth - rect.left + 1) : defaultExit;

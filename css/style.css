@@ -1,3 +1,6 @@
+/* Korean display headings: use the same Apple serif before the webfont, never GungSeo. */
+:root { --korean-heading-serif: "AppleMyungjo", "Noto Serif KR", "Noto Serif CJK KR", serif; }
+
 /* ═══════════════════════════════════════════════
        초기화 및 루트 변수
     ══════════════════════════════════════════════ */
@@ -1735,7 +1738,7 @@ body::after {
       bottom: 0;
       left: 50%;
       width: 100%;
-      max-width: var(--app-max-width);
+      max-width: none;
       transform: translateX(-50%);
       z-index: 800;
       display: flex;

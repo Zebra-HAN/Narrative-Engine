@@ -285,7 +285,7 @@
 .narrative-board-mini-title {
   background: #1b2c3e;
   color: var(--board-accent, var(--block-color));
-  font-family: Gungsuh, GungSeo, "궁서", "AppleMyungjo", "Batang", "바탕", "Noto Serif CJK KR", "Noto Serif KR", serif;
+  font-family: var(--korean-heading-serif);
   font-weight: 400;
   text-align: right;
 }
@@ -923,7 +923,7 @@ dialog.plot-workroom.kw-room { width:min(1200px,98vw);height:min(920px,98dvh); }
 }
 
 .plot-board-theme:is(.plot-motive,.kw-room) :is(.plot-choices > h3,.plot-detail strong,.plot-option-head h3) {
-  font-family: Gungsuh, GungSeo, "궁서", "AppleMyungjo", "Batang", "바탕", "Noto Serif CJK KR", "Noto Serif KR", serif;
+  font-family: var(--korean-heading-serif);
 }
 .plot-board-theme.plot-motive .plot-choices > h3 { text-align:right; }
 .kw-room .plot-choices > h3 svg { width:18px; height:18px; flex:none; }

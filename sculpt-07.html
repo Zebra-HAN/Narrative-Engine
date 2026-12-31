@@ -353,7 +353,7 @@ function launch13(shelf=false){
  let msg=shelf?'shelf13':'open13'
  if(!frame13.hasAttribute('src')){
  frame13.onload=()=>frame13.contentWindow.postMessage(msg,location.origin)
- frame13.src='sculpt-17.html?v=v26.1229.1736'
+ frame13.src='sculpt-17.html?v=v26.1231.1404'
  }else frame13.contentWindow.postMessage(msg,location.origin)
 }
 function hide13(){
@@ -463,5 +463,5 @@ showPanel(0)
 $('skin').hidden=true
 $('imgload').addEventListener('change',()=>$('skin').hidden=false)
 $('info').style.pointerEvents='none'
-</script></html>
+</script><script src="js/popup-dismiss.js?v=v26.1231.1404"></script></html>
 
