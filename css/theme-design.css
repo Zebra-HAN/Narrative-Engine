@@ -185,5 +185,5 @@ dialog.theme-modal.plot-workroom.plot-board-theme{
 }
 
 /* A parent being open should not rotate all descendants' disclosure icons. */
-.theme-modal .theme-fold:not([open])>summary svg:last-child{transform:none}
-.theme-modal .theme-fold[open]>summary svg:last-child{transform:rotate(180deg)}
+.theme-modal.plot-board-theme .theme-fold:not([open])>summary svg:last-child{transform:none}
+.theme-modal.plot-board-theme .theme-fold[open]>summary svg:last-child{transform:rotate(180deg)}
