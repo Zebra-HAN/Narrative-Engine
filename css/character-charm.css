@@ -31,22 +31,26 @@ dialog.charm-modal.plot-workroom.plot-board-theme {
 /* Horizontal square categories and compact subgroup filters, using the same
    blue/gold vocabulary as the problem-awareness popup. Full-width catalog. */
 .charm-workspace{display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);min-height:0;overflow:hidden}
-.charm-nav{display:grid;grid-template-rows:auto 32px;gap:0;background:#102237;padding:4px 7px 3px}
+.charm-nav{display:grid;grid-template-rows:auto 34px;gap:0;background:#102237;padding:4px 7px 3px}
 .charm-rail,.charm-subrail{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-inline:contain;touch-action:pan-x;min-width:0}
 .charm-rail::-webkit-scrollbar,.charm-subrail::-webkit-scrollbar,.charm-list::-webkit-scrollbar,.charm-preview::-webkit-scrollbar{display:none}
-.charm-rail{padding:1px 0 0;border-bottom:1px solid #b18f50}
+.charm-rail{position:relative;z-index:1;margin-bottom:-1px;padding:1px 5px 0}
 .charm-modal .charm-rail .charm-area{
-  display:flex;flex:0 0 clamp(62px,17vw,69px);width:clamp(62px,17vw,69px);height:clamp(62px,17vw,69px);
-  min-height:0;max-height:none;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  display:flex;flex:0 0 clamp(62px,17vw,69px);width:clamp(62px,17vw,69px);height:clamp(51px,14vw,57px);
+  min-height:0;max-height:none;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   padding:2px 2px;border:1px solid #49627a;border-radius:7px;background:linear-gradient(145deg,#203b55,#142b42);
   color:#e5eff9;text-align:center;font-weight:550;
 }
-.charm-modal .charm-area svg{width:clamp(19px,5vw,27px);height:clamp(19px,5vw,27px);color:#e2c181;flex:none}
+.charm-modal .charm-area svg{width:clamp(18px,4.6vw,24px);height:clamp(18px,4.6vw,24px);color:#e2c181;flex:none}
 .charm-area span{font-size:clamp(9px,2.5vw,11px);line-height:1.14;word-break:keep-all;overflow-wrap:anywhere}
 .charm-modal .charm-rail .charm-area-all{color:#e2c181}
-.charm-modal .charm-rail .charm-area[aria-pressed=true]{background:linear-gradient(#f8dda0,#e4b86e);border-color:#ffe8aa;color:#13293e;font-weight:550;border-bottom:3px solid #d9ae59;border-radius:7px 7px 2px 2px}
+.charm-modal .charm-rail .charm-area[aria-pressed=true]{background:linear-gradient(#f8dda0,#e4b86e);border-color:#d9b875;color:#13293e;font-weight:550;border-bottom:0;border-radius:7px 7px 0 0}
 .charm-modal .charm-area[aria-pressed=true] svg{color:#243951}
-.charm-subrail{align-items:center;padding:2px 3px;box-shadow:inset 0 0 0 1px #b18f507f;border-radius:0 0 7px 7px;background:#14263a}
+/* The stationary frame is independent of the scrolling chips. The active
+   category rests on its top edge; the chips can never cover either side. */
+.charm-subframe{display:flex;min-width:0;border:1px solid #d9b875;border-radius:7px;background:#14263a;overflow:hidden;padding:3px 5px}
+.charm-subrail{flex:1;align-items:center;padding:0;box-shadow:none;background:transparent}
+.charm-modal .charm-rail .charm-area:active{transform:none}
 .charm-modal .charm-subrail .charm-subgroup{flex:0 0 auto;min-height:26px;height:26px;max-width:none;padding:2px 7px;border-radius:5px;font-size:clamp(10px,2.8vw,12px);white-space:nowrap;line-height:1.3;background:#1a3047;color:#edf3fa;border:1px solid #425d74;font-weight:550}
 .charm-modal .charm-subrail .charm-subgroup[aria-pressed=true]{background:#e2c181;color:#172c45;border-color:#fae0a6;font-weight:550}
 .charm-nav-note{padding:0 4px;color:#c5b997;font-size:11px;white-space:nowrap}
@@ -64,6 +68,7 @@ dialog.charm-modal.plot-workroom.plot-board-theme {
 .charm-group-head::before{content:'';height:1px;background:#40536b;flex:1;order:1}
 .charm-group-head small{font-size:10px;color:#a9bfd4;order:2;flex:none}
 .charm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.charm-list.is-selected-list .charm-grid{grid-template-columns:minmax(0,1fr)}
 .charm-item{display:grid;grid-template-columns:minmax(0,1fr) 26px;align-items:stretch;min-height:45px;border-bottom:1px solid #2e455e;border-left:3px solid transparent;border-radius:4px;padding:0 0 0 2px;gap:1px;background:#172a40}
 .charm-modal .charm-item button{min-height:44px;border:0;border-radius:0;background:transparent;max-width:100%}
 .charm-item .charm-item-title{text-align:left;padding:6px 3px;color:#edf2f8;font-size:clamp(12px,3vw,14px);line-height:1.4;font-weight:500;word-break:keep-all;overflow-wrap:anywhere}
@@ -75,7 +80,7 @@ dialog.charm-modal.plot-workroom.plot-board-theme {
 .charm-item.is-chosen .charm-item-title,.charm-item.is-chosen .charm-check{color:#30271a}
 .charm-item.is-chosen .charm-check{font-weight:750}
 .charm-empty{margin:16px 5px;color:#aabbd0;text-align:center}
-.charm-modal.plot-board-theme>footer{display:grid;grid-template-columns:minmax(0,.68fr) repeat(2,minmax(0,1.4fr)) minmax(0,1.62fr);gap:4px;padding:7px 7px max(7px,env(safe-area-inset-bottom))}
+.charm-modal.plot-board-theme>footer{display:grid;grid-template-columns:repeat(3,minmax(0,1.16fr)) minmax(0,1.62fr);gap:4px;padding:7px 7px max(7px,env(safe-area-inset-bottom))}
 .charm-modal.plot-board-theme>footer>button{height:40px;min-width:0;min-height:40px;width:100%;padding:4px 2px;white-space:nowrap;font-size:clamp(10px,2.8vw,12px);gap:3px;margin:0}
 .charm-modal.plot-board-theme>footer>button svg{width:clamp(12px,3.5vw,17px);height:clamp(12px,3.5vw,17px)}
 .charm-modal.plot-board-theme>footer .charm-apply{min-width:0;font-weight:750;font-variant-numeric:tabular-nums}
@@ -88,14 +93,21 @@ dialog.charm-modal.plot-workroom.plot-board-theme {
   .charm-preview-title{font-size:17px}
   .charm-description,.charm-formula,.charm-item .charm-item-title{font-size:14px}
   .charm-item{min-height:42px}.charm-list{padding-inline:12px}.charm-results-head{padding-inline:15px}
-  .charm-modal.plot-board-theme>footer{grid-template-columns:75px 162px 162px minmax(0,1fr);gap:6px;padding-inline:10px}
+  .charm-modal.plot-board-theme>footer{grid-template-columns:repeat(3,133px) minmax(0,1fr);gap:6px;padding-inline:10px}
   .charm-modal.plot-board-theme>footer>button{font-size:13px}
 }
 @media(max-width:360px){
   .charm-nav{padding-inline:5px}
   .charm-item{grid-template-columns:minmax(0,1fr) 22px}
   .charm-preview{padding-inline:6px}.charm-summary{height:180px;padding-inline:6px}
-  .charm-modal.plot-board-theme>footer{grid-template-columns:49px repeat(2,minmax(0,1fr)) minmax(0,1.2fr);gap:3px;padding-inline:5px}
+  .charm-modal.plot-board-theme>footer{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,calc((100% - 58px)*.375));gap:3px;padding-inline:5px}
   .charm-modal.plot-board-theme>footer>button{font-size:10px;gap:2px}
 }
 @media(max-height:480px){.charm-summary{height:125px}}
+
+/* Only the popup preview is fitted; saved display cards keep their original layout. */
+.charm-preview-title{align-self:center;flex:none;width:max-content;max-width:none;white-space:nowrap;text-align:center;overflow-wrap:normal}
+.charm-formula-box{display:flex;justify-content:center;min-width:0;flex:none}
+.charm-preview .charm-formula{width:max-content;max-width:none;flex:none;flex-wrap:nowrap;white-space:nowrap;gap:.3em}
+.charm-preview .charm-tag{font-weight:400;white-space:nowrap;overflow-wrap:normal;padding:.25em .5em;flex:none}
+.charm-preview .charm-times{font-weight:400;flex:none}

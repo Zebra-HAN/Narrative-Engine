@@ -23,7 +23,7 @@ const narrativeCharacterCharm = (() => {
     const close=button('',()=>modal.close());close.setAttribute('aria-label','닫기');close.append(plotMotiveIcons.icon('x'));header.append(heading,search,searchButton,close);
     const summary=n('div',null,'charm-summary'),summaryTop=n('div',null,'charm-summary-top'),category=n('strong',null,'charm-category'),action=button('선택',()=>toggle(previewId),'charm-action');summaryTop.append(category,action);
     const preview=n('div',null,'charm-preview'),title=n('strong',null,'charm-preview-title'),formulaBox=n('div',null,'charm-formula-box'),description=n('p',null,'charm-description');preview.setAttribute('aria-live','polite');preview.append(title,formulaBox,description);summary.append(summaryTop,preview);
-    const workspace=n('div',null,'charm-workspace'),navigation=n('nav',null,'charm-nav'),rail=n('div',null,'charm-rail'),subRail=n('div',null,'charm-subrail'),results=n('div',null,'charm-results'),listHeading=n('strong'),count=n('span'),resultsHead=n('div',null,'charm-results-head'),list=n('div',null,'charm-list');
+    const workspace=n('div',null,'charm-workspace'),navigation=n('nav',null,'charm-nav'),rail=n('div',null,'charm-rail'),subRail=n('div',null,'charm-subrail'),subFrame=n('div',null,'charm-subframe'),results=n('div',null,'charm-results'),listHeading=n('strong'),count=n('span'),resultsHead=n('div',null,'charm-results-head'),list=n('div',null,'charm-list');
     navigation.setAttribute('aria-label','분류');
     rail.setAttribute('aria-label','대분류');subRail.setAttribute('aria-label','소분류');
     for(const strip of [rail,subRail]){
@@ -33,7 +33,7 @@ const narrativeCharacterCharm = (() => {
         if(event.cancelable)event.preventDefault();strip.scrollLeft+=event.deltaY;
       },{passive:false});
     }
-    navigation.append(rail,subRail);resultsHead.append(listHeading,count);results.append(resultsHead,list);workspace.append(navigation,results);
+    subFrame.append(subRail);navigation.append(rail,subFrame);resultsHead.append(listHeading,count);results.append(resultsHead,list);workspace.append(navigation,results);
     const footer=n('footer'),reset=button('초기화',resetSelection,'charm-reset'),selected=button('선택 목록',showSelected,'charm-selected'),random=button('무작위',randomize,'charm-random'),commit=button('적용',()=>{apply(chosen.join(','));modal.close()},'charm-apply');plotMotiveIcons.action(reset,'reset');plotMotiveIcons.action(selected,'selected');plotMotiveIcons.action(random,'random');plotMotiveIcons.action(commit,'apply');const selectedLabel=selected.lastElementChild,commitLabel=commit.lastElementChild;footer.append(reset,selected,random,commit);modal.append(header,summary,workspace,footer);
     const railButtons=new Map();
     for(const c of [{id:'all',name:'전체'},...categories]){
@@ -69,8 +69,31 @@ const narrativeCharacterCharm = (() => {
       }
       for(const b of subRail.querySelectorAll('button'))mark(b,b.dataset.group===subGroup);
     }
+    // Fit the complete title and formula to one line without changing the
+    // description, the underlying text, or the preview's fixed geometry.
+    function fitLine(element,available){
+      if(!element||available<=0)return;
+      element.style.removeProperty('font-size');
+      const base=parseFloat(getComputedStyle(element).fontSize);
+      if(element.getBoundingClientRect().width<=available)return;
+      let low=1,high=base;
+      for(let i=0;i<12;i++){
+        const size=(low+high)/2;
+        element.style.fontSize=size+'px';
+        if(element.getBoundingClientRect().width<=available)low=size;else high=size;
+      }
+      element.style.fontSize=low+'px';
+    }
+    function fitPreview(){
+      if(!modal.open)return;
+      const style=getComputedStyle(preview);
+      const width=preview.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+      fitLine(title,width);
+      if(!formulaBox.hidden)fitLine(formulaBox.firstElementChild,formulaBox.clientWidth);
+    }
+    const previewResize=typeof ResizeObserver==='function'?new ResizeObserver(fitPreview):null;
     let lastPreviewId;
-    function paintPreview(){const c=byId.get(previewId),on=chosen.includes(previewId);category.textContent=c?nameOf(c.id[0])+' · '+groupByCard.get(c.id).name:onlySelected?'선택 목록':nameOf(group);category.title=category.textContent;title.textContent=c?.name||'원형을 골라 봐';formulaBox.replaceChildren(...(c?[formula(c)]:[]));description.textContent=c?.description||'';if(lastPreviewId!==previewId){preview.scrollTop=0;lastPreviewId=previewId}formulaBox.hidden=description.hidden=!c;action.textContent=on?'선택 해제':'선택';action.disabled=!c;mark(action,on);selectedLabel.textContent='선택 목록'+(chosen.length?' '+chosen.length:'');mark(selected,onlySelected);commitLabel.textContent=chosen.length?'적용 ('+chosen.length+')':'적용';random.disabled=!filtered().some(item=>!chosen.includes(item.id));syncRail()}
+    function paintPreview(){const c=byId.get(previewId),on=chosen.includes(previewId);category.textContent=c?nameOf(c.id[0])+' · '+groupByCard.get(c.id).name:onlySelected?'선택 목록':nameOf(group);category.title=category.textContent;title.textContent=c?.name||'원형을 골라 봐';formulaBox.replaceChildren(...(c?[formula(c)]:[]));description.textContent=c?.description||'';if(lastPreviewId!==previewId){preview.scrollTop=0;lastPreviewId=previewId}formulaBox.hidden=description.hidden=!c;action.textContent=on?'선택 해제':'선택';action.disabled=!c;mark(action,on);selectedLabel.textContent='선택 목록'+(chosen.length?' '+chosen.length:'');mark(selected,onlySelected);commitLabel.textContent=chosen.length?'적용 ('+chosen.length+')':'적용';random.disabled=!filtered().some(item=>!chosen.includes(item.id));syncRail();fitPreview()}
     function paintList(resetScroll=false){
       const arr=filtered(),visible=new Set(arr.map(c=>c.id));
       listHeading.textContent=onlySelected?'선택 목록':nameOf(group)+(subGroup?' · '+groups.find(g=>g.id===subGroup).name:'');
@@ -99,7 +122,7 @@ const narrativeCharacterCharm = (() => {
         section.append(head,grid);fragment.append(section);
       }
       if(!arr.length)fragment.append(n('p',onlySelected?'선택한 원형이 없어.':'일치하는 원형이 없어.','charm-empty'));
-      list.replaceChildren(fragment);syncItems();if(resetScroll)list.scrollTop=0;
+      list.classList.toggle('is-selected-list',onlySelected);list.replaceChildren(fragment);syncItems();if(resetScroll)list.scrollTop=0;
     }
     function syncItems(){for(const row of list.querySelectorAll('.charm-item')){const id=row.dataset.id,on=chosen.includes(id);row.classList.toggle('is-preview',id===previewId);row.classList.toggle('is-chosen',on);const check=row.lastElementChild, label=row.firstElementChild;label.setAttribute('aria-current',String(id===previewId));check.textContent=on?'✓':'+';check.setAttribute('aria-label',byId.get(id).name+(on?' 선택 해제':' 선택'));mark(check,on)}}
     function render(resetScroll=false){paintPreview();paintList(resetScroll)}
@@ -109,8 +132,8 @@ const narrativeCharacterCharm = (() => {
     search.addEventListener('input',()=>{selectMatching();render(true)});
     async function resetSelection(){if(!await confirmReset('캐릭터 매력 선택을 초기화하시겠습니까?'))return;chosen=[];group='all';subGroup='';onlySelected=false;search.value='';previewId=cards[0].id;render(true)}
     function randomize(){const pool=filtered().filter(c=>!chosen.includes(c.id));if(!pool.length)return;previewId=pool[Math.floor(Math.random()*pool.length)].id;toggle(previewId);const row=list.querySelector('[data-id="'+previewId+'"]');if(row)row.scrollIntoView({block:'nearest'})}
-    modal.addEventListener('close',()=>{modal._swipeCleanup?.();modal.remove()},{once:true});
-    document.body.append(modal);render(true);modal.showModal();syncRail();close.focus({preventScroll:true});
+    modal.addEventListener('close',()=>{previewResize?.disconnect();modal._swipeCleanup?.();modal.remove()},{once:true});
+    document.body.append(modal);render(true);modal.showModal();syncRail();fitPreview();previewResize?.observe(preview);document.fonts?.ready.then(fitPreview);close.focus({preventScroll:true});
     if(typeof attachSwipeToClose==='function')attachSwipeToClose(modal,()=>modal.close(),{lockDirection:true,suppressSwipeClick:true,nativeVerticalScroll:true,canStart:event=>!event.target.closest('input'),exitToViewport:true});
   }
   return {open,renderApplied,displayValue};
