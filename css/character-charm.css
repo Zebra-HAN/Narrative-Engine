@@ -28,21 +28,45 @@ dialog.charm-modal.plot-workroom.plot-board-theme {
 .charm-tag{background:#f6e6bd;border:1px solid #e3c88e;color:#28364b;border-radius:4px;padding:3px 6px;font-weight:650;word-break:keep-all;overflow-wrap:anywhere}
 .charm-times{color:#5e6f84;font-weight:700}
 .charm-description{margin:0;color:#344b65;font-size:13px;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
-.charm-workspace{display:grid;grid-template-columns:clamp(112px,28%,175px) minmax(0,1fr);min-height:0;overflow:hidden}
-.charm-rail,.charm-list{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;min-height:0}
-.charm-rail::-webkit-scrollbar,.charm-list::-webkit-scrollbar,.charm-preview::-webkit-scrollbar{display:none}
-.charm-rail{position:relative;background:#0e1e30;border-right:1px solid #486079;padding:6px 4px;display:flex;flex-direction:column;gap:0}
-.charm-modal .charm-rail button{flex:0 0 38px;height:38px;min-height:38px;max-height:38px;width:100%;border:0;border-left:3px solid transparent;border-radius:4px;background:transparent;text-align:left;padding:0 4px 0 5px;white-space:nowrap;font-weight:550;font-size:clamp(10px,2.85vw,13px);line-height:1.2;color:#edf2f8}
-.charm-modal .charm-rail button[aria-pressed=true]{background:#273e56;border-left-color:#e2c181;color:#e2c181;font-weight:550}
-.charm-modal .charm-rail .plot-action-all{color:#e2c181;justify-content:flex-start;gap:4px}
-.charm-modal .charm-rail .plot-action-all svg{width:14px;height:14px}
+/* Horizontal square categories and compact subgroup filters, using the same
+   blue/gold vocabulary as the problem-awareness popup. Full-width catalog. */
+.charm-workspace{display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);min-height:0;overflow:hidden}
+.charm-nav{display:grid;grid-template-rows:auto 32px;gap:0;background:#102237;padding:4px 7px 3px}
+.charm-rail,.charm-subrail{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-inline:contain;touch-action:pan-x;min-width:0}
+.charm-rail::-webkit-scrollbar,.charm-subrail::-webkit-scrollbar,.charm-list::-webkit-scrollbar,.charm-preview::-webkit-scrollbar{display:none}
+.charm-rail{padding:1px 0 0;border-bottom:1px solid #b18f50}
+.charm-modal .charm-rail .charm-area{
+  display:flex;flex:0 0 clamp(62px,17vw,69px);width:clamp(62px,17vw,69px);height:clamp(62px,17vw,69px);
+  min-height:0;max-height:none;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  padding:2px 2px;border:1px solid #49627a;border-radius:7px;background:linear-gradient(145deg,#203b55,#142b42);
+  color:#e5eff9;text-align:center;font-weight:550;
+}
+.charm-modal .charm-area svg{width:clamp(19px,5vw,27px);height:clamp(19px,5vw,27px);color:#e2c181;flex:none}
+.charm-area span{font-size:clamp(9px,2.5vw,11px);line-height:1.14;word-break:keep-all;overflow-wrap:anywhere}
+.charm-modal .charm-rail .charm-area-all{color:#e2c181}
+.charm-modal .charm-rail .charm-area[aria-pressed=true]{background:linear-gradient(#f8dda0,#e4b86e);border-color:#ffe8aa;color:#13293e;font-weight:550;border-bottom:3px solid #d9ae59;border-radius:7px 7px 2px 2px}
+.charm-modal .charm-area[aria-pressed=true] svg{color:#243951}
+.charm-subrail{align-items:center;padding:2px 3px;box-shadow:inset 0 0 0 1px #b18f507f;border-radius:0 0 7px 7px;background:#14263a}
+.charm-modal .charm-subrail .charm-subgroup{flex:0 0 auto;min-height:26px;height:26px;max-width:none;padding:2px 7px;border-radius:5px;font-size:clamp(10px,2.8vw,12px);white-space:nowrap;line-height:1.3;background:#1a3047;color:#edf3fa;border:1px solid #425d74;font-weight:550}
+.charm-modal .charm-subrail .charm-subgroup[aria-pressed=true]{background:#e2c181;color:#172c45;border-color:#fae0a6;font-weight:550}
+.charm-nav-note{padding:0 4px;color:#c5b997;font-size:11px;white-space:nowrap}
+.charm-category{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .charm-results{display:grid;grid-template-rows:34px minmax(0,1fr);min-height:0;overflow:hidden}
 .charm-results-head{display:flex;justify-content:space-between;align-items:center;gap:5px;background:#0d1b2c;border-bottom:1px solid #40536b;color:#bbcde1;padding:0 10px;font-size:11px;width:100%}
-.charm-results-head strong{color:#e2c181;font-size:14px;font-weight:650}
-.charm-list{padding:5px 7px 16px}
-.charm-item{display:grid;grid-template-columns:minmax(0,1fr) 36px;align-items:stretch;min-height:41px;border-bottom:1px solid #2e455e;border-left:3px solid transparent;border-radius:4px;padding:0 0 0 2px;gap:2px}
-.charm-modal .charm-item button{min-height:40px;border:0;border-radius:0;background:transparent;max-width:100%}
-.charm-item .charm-item-title{text-align:left;padding:6px 4px;color:#edf2f8;font-size:13px;line-height:1.4;font-weight:500;word-break:keep-all;overflow-wrap:anywhere}
+.charm-results-head strong{color:#e2c181;font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.charm-results-head>span{flex:none}
+.charm-list{padding:5px 7px 16px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;min-height:0}
+.charm-modal .charm-list .charm-major-head{display:flex;align-items:center;gap:6px;padding:9px 3px 5px;margin:4px 0 0;color:#ffe2a2;font-weight:700;font-size:14px;border-bottom:1px solid #a4874d}
+.charm-modal .charm-list .charm-major-head:first-child{margin-top:0;padding-top:2px}
+.charm-major-head svg{width:16px;height:16px;color:#e2c181}
+.charm-modal .charm-list .charm-section{border:0;padding:6px 0 9px;margin:0}
+.charm-group-head{display:flex;align-items:center;gap:6px;color:#e2c181;font-size:13px;font-weight:650;margin:1px 0 5px;padding:0 2px}
+.charm-group-head::before{content:'';height:1px;background:#40536b;flex:1;order:1}
+.charm-group-head small{font-size:10px;color:#a9bfd4;order:2;flex:none}
+.charm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.charm-item{display:grid;grid-template-columns:minmax(0,1fr) 26px;align-items:stretch;min-height:45px;border-bottom:1px solid #2e455e;border-left:3px solid transparent;border-radius:4px;padding:0 0 0 2px;gap:1px;background:#172a40}
+.charm-modal .charm-item button{min-height:44px;border:0;border-radius:0;background:transparent;max-width:100%}
+.charm-item .charm-item-title{text-align:left;padding:6px 3px;color:#edf2f8;font-size:clamp(12px,3vw,14px);line-height:1.4;font-weight:500;word-break:keep-all;overflow-wrap:anywhere}
 .charm-item.is-preview{background:#263f58;border-left-color:#e2c181}
 .charm-item.is-preview .charm-item-title{color:#f4dfad}
 .charm-item .charm-check{font-size:18px;color:#a9c0d9;font-weight:500;padding:2px}
@@ -68,8 +92,8 @@ dialog.charm-modal.plot-workroom.plot-board-theme {
   .charm-modal.plot-board-theme>footer>button{font-size:13px}
 }
 @media(max-width:360px){
-  .charm-workspace{grid-template-columns:104px minmax(0,1fr)}
-  .charm-modal .charm-rail button{font-size:10px;padding-left:3px}
+  .charm-nav{padding-inline:5px}
+  .charm-item{grid-template-columns:minmax(0,1fr) 22px}
   .charm-preview{padding-inline:6px}.charm-summary{height:180px;padding-inline:6px}
   .charm-modal.plot-board-theme>footer{grid-template-columns:49px repeat(2,minmax(0,1fr)) minmax(0,1.2fr);gap:3px;padding-inline:5px}
   .charm-modal.plot-board-theme>footer>button{font-size:10px;gap:2px}
