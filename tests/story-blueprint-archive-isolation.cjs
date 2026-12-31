@@ -19,6 +19,11 @@ const { chromium } = require('playwright');
     const enter = async () => { await page.locator('#btn-story-blueprint').tap(); await openLegacyShort(page); };
     const archive = async () => { await tap('저장 메뉴'); await tap('보관함'); };
     const saveOptions = async () => { await tap('저장 메뉴'); await tap('저장'); };
+    const closeSaveChild = async () => {
+      await tap('닫기');
+      await screen.locator('#blueprint-dialog[open]').getByRole('heading', {name:'저장 메뉴', exact:true}).waitFor();
+      await tap('닫기');
+    };
     const snapshot = () => page.evaluate(() => Object.entries(localStorage)
       .filter(([key]) => key.startsWith('narrative_blueprint_v1:')).sort());
     const unchanged = async (before, action) => {
@@ -36,13 +41,13 @@ const { chromium } = require('playwright');
       for (let count = 0; count < 3; count++) {
         await archive();
         await screen.getByText('저장된 설계도가 없습니다.').waitFor();
-        await tap('닫기');
+        await closeSaveChild();
         assert(await screen.locator('#blueprint-body').evaluate((node, scroll) =>
           node.firstElementChild === window.editorBeforeArchive && node.scrollTop === scroll, before));
         assert.equal(await field('핵심 발상').inputValue(), '저장하지 않은 내용');
       }
     });
-    await unchanged([], async () => { await saveOptions(); await tap('닫기'); });
+    await unchanged([], async () => { await saveOptions(); await closeSaveChild(); });
     await unchanged([], async () => { await saveOptions(); await tap('마크다운 복사'); });
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), /저장하지 않은 내용/);
     await unchanged([], async () => { await saveOptions(); await tap('다른 기기에 저장'); });
@@ -67,7 +72,7 @@ const { chromium } = require('playwright');
       await tap('이어서 작성');
       await field('핵심 발상').fill('편집 중인 내용');
       await archive();
-      await tap('닫기');
+      await closeSaveChild();
       assert.equal(await field('핵심 발상').inputValue(), '편집 중인 내용');
       await page.reload();
       await enter();
@@ -114,7 +119,7 @@ const { chromium } = require('playwright');
     await screen.locator('.blueprint-archive-item').filter({ hasText: editedTitle })
       .getByRole('button', { name: '삭제', exact: true }).tap();
     await screen.locator('#blueprint-confirm-dialog').getByRole('button', { name: '삭제', exact: true }).tap();
-    await tap('닫기');
+    await closeSaveChild();
     assert.equal(await field('작품 제목').inputValue(), '보관본 삭제 후에도 남을 초안');
     assert.equal(await field('핵심 발상').inputValue(), '저장하지 않은 내용');
     assert.equal((await snapshot()).length, 1);

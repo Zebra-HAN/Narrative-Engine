@@ -90,7 +90,7 @@ const narrativeWorkbench = (() => {
     function saveProject() {
       const previous = state.saved[project.id];
       state.saved[project.id] = { project: structuredClone(project), savedAt: new Date().toISOString() };
-      if (persist(tell)) tell('18단계 보관함에 저장되었습니다.');
+      if (persist(tell)) { UI_SOUND.play('touch2'); tell('18단계 보관함에 저장되었습니다.'); }
       else if (previous) state.saved[project.id] = previous;
       else delete state.saved[project.id];
     }

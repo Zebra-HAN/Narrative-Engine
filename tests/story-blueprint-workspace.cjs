@@ -69,6 +69,8 @@ const { chromium } = require('playwright');
     await tap('저장 메뉴');
     await tap('저장');
     await tap('닫기');
+    await screen.locator('#blueprint-dialog[open]').getByRole('heading', {name:'저장 메뉴', exact:true}).waitFor();
+    await tap('닫기');
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('narrative_blueprint_v1:'))), [storageKey]);
 
     await tap('저장 메뉴');

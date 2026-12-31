@@ -352,6 +352,28 @@ function initUiSounds() {
 
   function playActivationSound(event) {
     if (event.target.closest('#blueprint-back, .blueprint-status-grip, .blueprint-status-dot')) return;
+    // Blueprint-specific activation sounds share the actual Creative Journey
+    // effects. The save/read handlers own completion feedback, so their
+    // initial click must not also play a generic sound.
+    const blueprintControl = event.target.closest('button, [role="button"]');
+    if (blueprintControl && document.querySelector('#screen-story-blueprint.active') &&
+        blueprintControl.closest('#screen-story-blueprint, #app-dialog-overlay.active, .plot-workroom, .narrative-board-dialog, .board-roll-preview, .plot-replace-confirm')) {
+      if (blueprintControl.disabled) return;
+      const label = (blueprintControl.getAttribute('aria-label') || blueprintControl.textContent || '').trim();
+      if (blueprintControl.matches('.charm-item-title, .charm-check')) {
+        playRandom(['pongNew1', 'pongNew3', 'pong1']);
+        return;
+      }
+      if (label === '닫기' || label === '취소' || label === '아니오' || label.endsWith(' 닫기')) {
+        UI_SOUND.play('cancel1');
+        return;
+      }
+      if (label === '초기화 및 기본값' || label === '초기화' || label.endsWith(' 초기화')) {
+        UI_SOUND.play('delete');
+        return;
+      }
+      if (['설계도 확인','다른 기기에 저장','보관함 저장','보관함에 저장','현재 설계도 보관함에 저장'].includes(label)) return;
+    }
     const themeControl = event.target.closest('.theme-modal :is(button, summary, textarea)');
     if (themeControl) {
       if (!themeControl.disabled) UI_SOUND.play(themeControl.matches('summary') ? CARD_INFO_OPEN_SOUND :

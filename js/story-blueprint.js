@@ -84,6 +84,7 @@
   let statusPage = 0;
   let memoOpen = false;
   let archiveType;
+  let archiveReturn = null;
   let suppressPanelClick = false;
   let suppressStatusSwipeUntil = 0;
   const openExamples = new Set();
@@ -247,6 +248,7 @@
     const snapshot = { ...draft, mode };
     const saved = writeArchive(snapshot, '보관함 저장 완료 · ' + contentsSummary(snapshot));
     if (!saved) return;
+    UI_SOUND.play('touch2');
     clearDraft(draftSlot, draft);
     // The open curve and page controls retain the current draft object.
     Object.assign(draft, saved);
@@ -526,7 +528,7 @@
     const importButton = button('데이터 불러오기', openImport);
     importButton.setAttribute('aria-haspopup', 'dialog');
     importButton.prepend(icon('clipboard'));
-    const tools = row(heading, importButton, button('닫기', () => archive.close()));
+    const tools = row(heading, importButton, button('닫기', closeArchiveExplicit));
     tools.classList.add('blueprint-archive-tools');
     archive.replaceChildren(tools, announcement, element('p', '이 브라우저에 저장됩니다.', 'blueprint-muted'), list);
     archive.scrollTop = 0;
@@ -1405,7 +1407,7 @@
 
     function selectStatusPage(index) {
       const next = Math.max(0, Math.min(curvePage, index));
-      if (next !== statusPage) UI_SOUND.play(WORKSPACE_PAGE_SOUND);
+      if (next !== statusPage) UI_SOUND.play(WORKSPACE_BACK_SOUND);
       statusPage = next;
       if (statusPage === curvePage && !minimap.firstElementChild) updateMinimap();
       syncPanels();
@@ -1643,6 +1645,7 @@
     const read = iconButton('설계도 확인', 'document', () => {
       renderReader();
       showBlueprintReader();
+      UI_SOUND.play('touch2');
     });
     read.setAttribute('aria-haspopup', 'dialog');
     const expand = iconButton(expanded ? '단계 접기' : '전체 펼치기', expanded ? 'collapse' : 'expand', () => {
@@ -1654,10 +1657,11 @@
     });
     expand.id = 'blueprint-expand';
     expand.setAttribute('aria-expanded', expanded);
-    const saveMenu = iconButton('저장 메뉴', 'share', () => openChoices('저장 메뉴', [
-      { label: '보관함', image: 'archive', action: openArchive },
-      { label: '저장', image: 'save', action: () => openChoices('저장 및 내보내기', saveChoices(), { saveTiles: true }) }
-    ]));
+    const openSaveMenu = () => openChoices('저장 메뉴', [
+      { label: '보관함', image: 'archive', action: () => openArchive(draft.type, openSaveMenu) },
+      { label: '저장', image: 'save', action: () => openChoices('저장 및 내보내기', saveChoices(), { saveTiles: true, back: openSaveMenu }) }
+    ]);
+    const saveMenu = iconButton('저장 메뉴', 'share', openSaveMenu);
     saveMenu.setAttribute('aria-haspopup', 'dialog');
     const step = steps()[activeStep];
     const action = hasItemTools()
@@ -1831,12 +1835,14 @@
       message.setAttribute('role', 'status');
       reader.append(message);
       showEditorPopup(reader);
+      UI_SOUND.play('touch2');
     });
-    const saveMenu = iconButton('저장 메뉴', 'share', () => openChoices('저장 메뉴', [
+    const openSaveMenu = () => openChoices('저장 메뉴', [
       { label: '보관함', image: 'archive', action() {
+        archiveReturn = openSaveMenu;
         const announcement = element('p', undefined, 'blueprint-archive-notice blueprint-toast');
         announcement.setAttribute('role', 'status');
-        archive.replaceChildren(row(pageHeading('18단계 보관함'), button('닫기', () => archive.close())), announcement);
+        archive.replaceChildren(row(pageHeading('18단계 보관함'), button('닫기', closeArchiveExplicit)), announcement);
         archive.firstElementChild.firstElementChild.id = 'blueprint-archive-title';
         model.archive(archive, () => archive.close());
         showEditorPopup(archive);
@@ -1845,10 +1851,11 @@
         { label: '마크다운 복사', image: 'document', action: () => copy(model.overview(element('div'))) },
         { label: '다른 기기에 저장', image: 'devices', action: () => copy(
           JSON.stringify({ format: 'narrative-workbench', version: 1, project }),
-          '복사되었습니다. 다른 기기에서 불러올 수 있습니다.', '복사할 설계도 데이터') },
+          '복사되었습니다. 다른 기기에서 불러올 수 있습니다.', '복사할 설계도 데이터', 'touch2') },
         { label: '보관함 저장', image: 'archive', action: model.saveProject }
-      ], { saveTiles: true }) }
-    ]));
+      ], { saveTiles: true, back: openSaveMenu }) }
+    ]);
+    const saveMenu = iconButton('저장 메뉴', 'share', openSaveMenu);
     for (const control of [read, saveMenu, reset, modeButton]) control.setAttribute('aria-haspopup', 'dialog');
     const examples = examplesToggle(researchExamples, current.id, researchExpanded, true);
     const navigate = renderStepNavigation(entries, index, model.choose);
@@ -1884,7 +1891,17 @@
     return control;
   }
 
-  function openArchive(type = draft.type) {
+  // Only the explicit Close control returns to the save menu. A backdrop,
+  // swipe, Escape or opening another work closes the archive normally.
+  function closeArchiveExplicit() {
+    const back = archiveReturn;
+    archiveReturn = null;
+    archive.close();
+    back?.();
+  }
+
+  function openArchive(type = draft.type, back = null) {
+    archiveReturn = back;
     archiveType = type;
     renderArchive();
     archive.showModal();
@@ -2107,7 +2124,7 @@
   }
 
   reader.addEventListener('close', () => reader._swipeCleanup?.());
-  archive.addEventListener('close', () => archive._swipeCleanup?.());
+  archive.addEventListener('close', () => { if (!archive.open) { archiveReturn = null; archive._swipeCleanup?.(); } });
 
   function copyText() {
     const { stages, total } = allocation(draft);
@@ -2137,9 +2154,10 @@
     return contents.join('\n\n') + '\n\n【메모】' + (draft.memo ? '\n\n' + draft.memo : '');
   }
 
-  async function copy(value, success = '클립보드에 복사되었습니다.', label = '복사할 Markdown') {
+  async function copy(value, success = '클립보드에 복사되었습니다.', label = '복사할 Markdown', successSound = null) {
     try {
       await navigator.clipboard.writeText(value);
+      if (successSound) UI_SOUND.play(successSound);
       tell(success);
     } catch {
       const selection = element('textarea', undefined, 'blueprint-copy-fallback');
@@ -2165,7 +2183,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function openChoices(title, choices, { saveTiles = false } = {}) {
+  function openChoices(title, choices, { saveTiles = false, back = null } = {}) {
     const heading = element('h2', title);
     heading.id = 'blueprint-dialog-title';
     heading.tabIndex = -1;
@@ -2182,7 +2200,7 @@
     }
     options.classList.toggle('blueprint-save-tiles', saveTiles);
     options.classList.toggle('blueprint-choice-tiles', choices.every(choice => choice.image));
-    dialog.replaceChildren(heading, options, button('닫기', () => dialog.close()));
+    dialog.replaceChildren(heading, options, button('닫기', () => { dialog.close(); back?.(); }));
     if (saveTiles && page === 'editor') {
       heading.after(element('p', '보관함 저장과 기기 이동에는 본문과 현재 보드·곡선이 함께 담겨요. 마크다운은 읽기용이에요.', 'blueprint-muted'));
     }
@@ -2208,7 +2226,7 @@
       tell('기기 이동용 데이터 확인 실패 · ' + error.message, true);
       return;
     }
-    return copy(raw, '복사 완료 · ' + contentsSummary(data), '설계도 전체 데이터');
+    return copy(raw, '복사 완료 · ' + contentsSummary(data), '설계도 전체 데이터', 'touch2');
   }
 
   function saveChoices() {
@@ -2389,11 +2407,11 @@
       confirmDialog.classList.toggle('blueprint-reset-confirm', reset);
       confirmDialog.querySelector('.app-dialog-msg').textContent = message;
       const actions = confirmDialog.querySelector('form');
-      const cancel = button(destructiveLabel && !reset ? '취소' : '아니오', () => confirmDialog.close());
+      const cancel = button(destructiveLabel && !reset && !deletion ? '취소' : '아니오', () => confirmDialog.close());
       cancel.className = 'app-dialog-btn app-dialog-btn-cancel';
       const accept = button(destructiveLabel ?? '예', () => confirmDialog.close('accepted'));
       accept.className = 'app-dialog-btn ' + (deletion || reset ? 'app-dialog-btn-danger' : 'app-dialog-btn-confirm');
-      actions.replaceChildren(...(deletion ? [accept, cancel] : [cancel, accept]));
+      actions.replaceChildren(cancel, accept);
       confirmDialog.returnValue = '';
       return new Promise(resolve => {
         confirmDialog.addEventListener('close', () => resolve(confirmDialog.returnValue === 'accepted'), { once: true });

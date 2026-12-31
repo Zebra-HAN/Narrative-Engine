@@ -103,12 +103,34 @@ const narrativeThemePicker = (() => {
     const close=iconButton('x','닫기',()=>modal.close());
     header.append(title,searchToggle,close);
     const design=n('div',null,'plot-design'),summary=n('div',null,'plot-selection-summary theme-selection'),preview=n('div',null,'plot-result theme-preview');
+    // Fit the actual textarea text to its fixed height. Measure the browser's
+    // wrapping, not character counts; Korean words, spaces and manual line
+    // breaks therefore all use the same rule. Very long user-entered text
+    // remains scrollable rather than becoming unreadably small.
+    function fitResult(edit) {
+      if (!edit.clientWidth || !edit.clientHeight) return;
+      edit.style.overflowY='hidden';
+      edit.style.fontSize='13px';
+      if (!edit.value || edit.scrollHeight<=edit.clientHeight+1) return;
+      let low=6.5,high=13;
+      edit.style.fontSize=low+'px';
+      if(edit.scrollHeight>edit.clientHeight+1){edit.style.overflowY='auto';return}
+      for(let i=0;i<8;i++){
+        const mid=(low+high)/2;
+        edit.style.fontSize=mid+'px';
+        if(edit.scrollHeight<=edit.clientHeight+1)low=mid;else high=mid;
+      }
+      edit.style.fontSize=low.toFixed(2)+'px';
+      edit.scrollTop=0;
+    }
+    function fitResults(){fitResult(issueEdit);fitResult(questionEdit)}
     function resultField(title,key){
       const row=n('label',null,'theme-result-line'),caption=n('span',title,'theme-result-caption'),edit=n('textarea',null,'theme-result-input theme-result-'+key);
       edit.rows=2;edit.setAttribute('aria-label',title);edit.placeholder=title+' 직접 입력';
       edit.addEventListener('input',()=>{
         if(future.length){future.length=0;syncHistory()}
         parts[key]=edit.value;
+        fitResult(edit);
         value=compose(parts.heading,parts.issue,parts.question);
         syncCommit();
       });
@@ -140,7 +162,8 @@ const narrativeThemePicker = (() => {
     const redo=iconButton('undo-2','다시 앞으로',()=>restore(future,past),'theme-history theme-redo');
     plotMotiveIcons.action(reset,'reset');plotMotiveIcons.action(commit,'apply');
     footer.append(reset,undo,redo,cancel,commit);modal.append(header,design,body,footer);
-    modal.addEventListener('close',()=>{modal._swipeCleanup?.();modal.remove()},{once:true});
+    const previewResize=new ResizeObserver(fitResults);
+    modal.addEventListener('close',()=>{previewResize.disconnect();modal._swipeCleanup?.();modal.remove()},{once:true});
     function syncCommit(){commit.disabled=!value.trim()&&!original.trim()}
     function syncHistory(){undo.disabled=!past.length;redo.disabled=!future.length}
     function openFolds(root){return [...root.querySelectorAll('details')].filter(d=>d.open).map(d=>d.firstElementChild.textContent)}
@@ -183,6 +206,7 @@ const narrativeThemePicker = (() => {
       issueEdit.value=parts.issue;
       questionEdit.value=parts.question;
       issueEdit.scrollTop=questionEdit.scrollTop=0;
+      fitResults();
       syncCommit();
     }
     function paintNavigation(){
@@ -306,6 +330,8 @@ const narrativeThemePicker = (() => {
     },'book-open-text'));
     paintNavigation();paintPreview();paintChoices();syncHistory();
     document.body.append(modal);modal.showModal();
+    fitResults();previewResize.observe(preview);
+    document.fonts?.ready.then(()=>{if(modal.open)fitResults()});
     paintNavigation();
     attachSwipeToClose(modal,()=>modal.close(),{
       lockDirection:true,suppressSwipeClick:true,nativeVerticalScroll:true,
