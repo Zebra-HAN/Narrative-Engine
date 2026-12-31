@@ -54,25 +54,37 @@ dialog.theme-modal.plot-workroom.plot-board-theme{
 }
 .theme-modal .theme-result-input::placeholder{color:#8490a0;font-size:13px;font-weight:400}
 .theme-modal .theme-result-input:focus{outline:1px solid #c5a25d;outline-offset:-1px;border-radius:3px}
+/* Categories sit above the full-width scrolling content. Both rows can
+   scroll horizontally without dismissing the dialog. */
 .theme-modal{touch-action:pan-y}
-.theme-modal .theme-workspace{grid-template-columns:clamp(84px,25%,175px) minmax(0,1fr)}
-/* Seven top-level categories stay in view; the 45 subtopics scroll separately. */
-.theme-modal.plot-board-theme .theme-nav{display:flex;flex-direction:column;overflow:hidden;padding:0;gap:0;background:#0e1e30}
-.theme-modal .theme-area-list{padding:6px 4px 5px;flex:0 1 auto;overflow:auto;scrollbar-width:thin;border-bottom:1px solid #40536b}
-.theme-modal .theme-area-list button{display:flex;align-items:center;gap:4px;line-height:1.25;font-weight:650;background:transparent;color:var(--plot-accent);min-height:31px}
-.theme-modal .theme-nav svg{width:12px;height:12px;color:var(--plot-accent);flex:none}
-.theme-modal .theme-area-list button span{word-break:keep-all;overflow-wrap:anywhere}
-/* The title is outside the scrolling subtopic list, so scrolled text
-   cannot show through a gap above it. Keep scroll without a visible bar. */
-.theme-modal.plot-board-theme .theme-nav>.theme-group-heading{
-  position:static;flex:none;margin:0;padding:4px 6px;background:#0e1e30;border:0;
+.theme-modal.plot-compact.plot-board-theme .plot-design{gap:4px}
+.theme-modal.plot-compact.plot-board-theme .plot-workroom-content.theme-workspace{
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
 }
-.theme-modal .theme-group-list{
-  padding:0 4px 5px;min-height:0;flex:1 1 0;overflow-x:hidden;overflow-y:auto;
-  overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none;
+.theme-modal .theme-nav{display:grid;grid-template-rows:auto auto;gap:4px;min-width:0}
+.theme-modal :is(.theme-area-list,.theme-group-list){
+  display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;overscroll-behavior-inline:contain;touch-action:pan-x;
 }
-.theme-modal .theme-group-list::-webkit-scrollbar{display:none;width:0;height:0}
-.theme-modal .theme-group-list button{line-height:1.35;word-break:keep-all;overflow-wrap:anywhere;min-height:31px}
+.theme-modal :is(.theme-area-list,.theme-group-list)::-webkit-scrollbar{display:none}
+.theme-modal .theme-area-list{padding:1px 0}
+.theme-modal .theme-area-list .theme-area{
+  display:flex;flex:1 0 47px;max-width:69px;aspect-ratio:1;min-height:0;
+  flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  padding:2px 1px;border:1px solid #49627a;border-radius:7px;
+  background:linear-gradient(145deg,#203b55,#142b42);color:#e5eff9;
+}
+.theme-modal .theme-area svg{width:clamp(19px,5vw,27px);height:clamp(19px,5vw,27px);color:#e2c181}
+.theme-modal .theme-area span{font-size:clamp(8px,2.25vw,11px);line-height:1.15;text-align:center;word-break:keep-all;overflow-wrap:anywhere}
+.theme-modal .theme-area[aria-pressed=true]{background:linear-gradient(#f8dda0,#e4b86e);border-color:#ffe8aa;color:#13293e}
+.theme-modal .theme-area[aria-pressed=true] svg{color:#243951}
+.theme-modal .theme-group-list{padding:1px 0 2px}
+.theme-modal .theme-group-list .theme-group{
+  flex:0 0 auto;min-height:29px;max-width:none;padding:3px 8px;border-radius:6px;
+  font-size:clamp(11px,2.8vw,13px);white-space:nowrap;line-height:1.3;
+  background:#1a3047;color:#edf3fa;border:1px solid #425d74;
+}
+.theme-modal .theme-group-list .theme-group[aria-pressed=true]{background:#e2c181;color:#172c45;border-color:#fae0a6}
 .theme-modal .theme-right{min-height:0;scrollbar-width:thin}
 .theme-modal .theme-right::after{display:none!important}
 .theme-modal .theme-mode{display:flex;align-items:stretch;gap:5px;margin-bottom:8px}
@@ -117,18 +129,57 @@ dialog.theme-modal.plot-workroom.plot-board-theme{
  .theme-modal .theme-questions .theme-choice{flex-basis:calc(50% - 5px)}
 }
 @media(max-height:560px){
- .theme-modal .theme-area-list{max-height:55%}
  .theme-modal .theme-selection>.theme-summary-cell{padding-block:0}
 }
 
 /* Keep the white summary legible and avoid oversized final grid tiles. */
 @media(max-width:600px){
- .theme-modal .theme-area-list button{padding-inline:4px;gap:3px;font-size:clamp(10px,2.8vw,12px)}
- .theme-modal .theme-area-list button span{letter-spacing:-.035em}
- .theme-modal .theme-area-list button svg{width:11px;height:11px}
  .theme-modal .theme-issues:has(>.theme-choice:nth-child(3n+1):last-child)>.theme-choice:nth-last-child(-n+4){flex-basis:calc(50% - 5px)}
 }
 @media(min-width:601px){
  .theme-modal .theme-issues:has(>.theme-choice:nth-child(4n+1):last-child)>.theme-choice:nth-last-child(-n+5){flex-basis:calc(33.33% - 5px)}
  .theme-modal .theme-issues:has(>.theme-choice:nth-child(4n+1):last-child)>.theme-choice:nth-last-child(-n+2){flex-basis:calc(50% - 5px)}
+}
+
+
+/* Independent two-column stacks; narrow nested lists fall back to one
+   column so film analysis and long Korean titles stay readable. */
+.theme-modal .theme-fold-content{container-type:inline-size}
+.theme-modal .theme-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:start}
+.theme-modal .theme-column{display:flex;flex-direction:column;min-width:0;gap:5px}
+.theme-modal .theme-column>.theme-fold{margin:0}
+.theme-modal .theme-column:empty{display:none}
+.theme-modal .theme-columns:has(>.theme-column:empty){grid-template-columns:minmax(0,1fr)}
+@container (max-width:250px){
+ .theme-modal .theme-columns{grid-template-columns:minmax(0,1fr)}
+}
+/* Gold = main research tool; clear blue = nested group; light paper =
+   specific work/scene. Color also changes the header and indentation. */
+.theme-modal .theme-fold>summary{border-radius:7px;background:#20364c}
+.theme-modal .theme-fold[open]>summary{border-radius:7px 7px 0 0}
+.theme-modal .theme-fold-content .theme-fold{border-color:#597d9a;background:#183149}
+.theme-modal .theme-fold-content .theme-fold>summary{background:#284c68;color:#c4e7fc}
+.theme-modal .theme-fold-content .theme-fold>summary svg{color:#c4e7fc}
+.theme-modal .theme-fold-content .theme-fold-content .theme-fold>summary{background:#365d79;color:#e0f2ff}
+.theme-modal .theme-fold[data-kind=film]{background:#e4edf5;border-color:#84a6c0;color:#19334c}
+.theme-modal .theme-fold[data-kind=film]>summary,
+.theme-modal .theme-fold-content .theme-fold[data-kind=film]>summary{background:#cddeed;color:#193850}
+.theme-modal .theme-fold[data-kind=film]>summary svg,
+.theme-modal .theme-fold-content .theme-fold[data-kind=film]>summary svg{color:#315d7e}
+.theme-modal .theme-fold[data-kind=film]>.theme-fold-content{border-color:#a1bbce;color:#19334c}
+.theme-modal .theme-fold[data-kind=film] h4{color:#2b5777}
+.theme-modal .theme-fold[data-kind=film] p{color:#19334c}
+.theme-modal .theme-fold[data-kind=film] .theme-related{background:#f6faff;border-color:#a2b9cc;color:#193950}
+.theme-modal .theme-fold summary span{overflow-wrap:anywhere;word-break:keep-all}
+.theme-modal .theme-research:not(:empty){margin-top:10px}
+.theme-modal.plot-board-theme>footer{gap:5px}
+.theme-modal.plot-board-theme>footer>.theme-history{
+  display:grid;place-items:center;width:40px;min-width:34px;min-height:40px;padding:0;flex:0 0 40px;
+}
+.theme-modal .theme-redo svg{transform:scaleX(-1)}
+.theme-modal.plot-board-theme>footer>.plot-reset{margin-right:auto}
+@media(max-width:360px){
+ .theme-modal.plot-board-theme>footer>.theme-history{flex-basis:34px;width:34px}
+ .theme-modal.plot-board-theme>footer>button{padding-inline:7px}
+ .theme-modal.plot-board-theme>footer>button:last-child{min-width:64px}
 }

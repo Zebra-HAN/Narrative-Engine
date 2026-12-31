@@ -942,6 +942,7 @@
       const choose = button('문제의식 · 주제 질문 찾기', () => {
         narrativeThemePicker.open({
           current: currentValue(),
+          confirmReset,
           apply(value) {
             draft.values[item.id] = value;
             const next = narrativeThemePicker.partsFor(value);
@@ -1400,7 +1401,7 @@
       dots.forEach((dot, index) => dot.setAttribute('aria-pressed', index === statusPage));
       grip.setAttribute('aria-expanded', statusOpen);
       memoButton.setAttribute('aria-expanded', memoOpen);
-      if (hasItemTools()) measureStatus();
+      // The writing reserve is measured outside the fold interaction.
     }
 
     const titleField = element('div', undefined, 'blueprint-title-field');
@@ -1512,7 +1513,7 @@
   }, true);
 
   function measureStatus() {
-    if ((!statusOpen && !screen.hasAttribute('data-item-tools')) || status.querySelector('.is-dragging')) return;
+    if (!statusOpen || status.querySelector('.is-dragging')) return;
     const main = status.querySelector('#blueprint-status-main');
     if (!screen.hasAttribute('data-item-tools') && main?.getAnimations().length) return;
     const inner = main?.querySelector('.blueprint-status-inner');
@@ -1521,7 +1522,7 @@
     const style = getComputedStyle(status);
     const inset = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth']
       .reduce((total, key) => total + parseFloat(style[key]), 0);
-    screen.style.setProperty('--blueprint-top-reserve', Math.min((statusOpen ? inner.scrollHeight : 0) + tools.offsetHeight + inset, screen.clientHeight * .55, 310) + 'px');
+    screen.style.setProperty('--blueprint-top-reserve', Math.min(inner.scrollHeight + tools.offsetHeight + inset, screen.clientHeight * .55, 310) + 'px');
   }
 
   window.addEventListener('resize', measureStatus);

@@ -1600,13 +1600,13 @@ ul.blueprint-principle-content { padding-inline-start: 26px; }
 }
 #screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) #blueprint-scroll-lead {
   display: block;
-  height: 45cqh;
+  height: 12cqh;
 }
 #screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) #blueprint-view {
   min-height: 100%;
   align-content: start;
   padding-top: calc(var(--blueprint-top-reserve, 0px) + .65rem);
-  padding-bottom: calc(max(50cqh, var(--blueprint-footer-space)) + 1rem);
+  padding-bottom: calc(var(--blueprint-footer-space) + 12.5cqh + .5rem);
 }
 
 #screen-story-blueprint:is([data-page="editor"], [data-page="research-stage"]) #blueprint-footer {

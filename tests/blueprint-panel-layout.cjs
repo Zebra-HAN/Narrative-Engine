@@ -68,11 +68,7 @@ const { chromium } = require('playwright');
         await status.locator('.blueprint-status-tools').click({ position: { x: 80, y: 14 } });
         assert.equal(await screen.locator('#blueprint-status-main').evaluate(node => node.inert), true);
         const foldedLayout = await layout();
-        if (name === '단편 7단계') {
-          const gap = (await heading().boundingBox()).y - ((await status.boundingBox()).y + (await status.boundingBox()).height);
-          assert(gap >= 0 && gap < 35, 'folded header uses a compact gap: ' + gap);
-          assert(foldedLayout[2] < before[2]);
-        } else assert.deepEqual(foldedLayout, before);
+        assert.deepEqual(foldedLayout, before, 'folding the header must not move the writing surface');
         assert.equal(await page.evaluate(() => window.panelSounds.length), 1);
         const foldedTop = await status.boundingBox();
         assert(name === '단편 7단계' ? foldedTop.height < 47 : foldedTop.height >= 47);
@@ -108,17 +104,14 @@ const { chromium } = require('playwright');
         assert.equal(await strip.getAttribute('aria-expanded'), 'true');
 
         const samples = await body.evaluate(node => {
-          const page = node.querySelector('.blueprint-step');
-          const first = page.querySelector('h3');
-          const last = page.querySelector('.blueprint-edit-item:last-of-type') || page.lastElementChild;
-          const middle = node.getBoundingClientRect().top + node.clientHeight / 2;
-          function position(target, edge) {
-            node.scrollTop += target.getBoundingClientRect()[edge] - middle;
-            return Math.abs(target.getBoundingClientRect()[edge] - middle);
-          }
-          return [position(first, 'top'), position(last, 'bottom')];
+          const lead = node.querySelector('#blueprint-scroll-lead');
+          const view = node.querySelector('#blueprint-view');
+          const footer = document.getElementById('blueprint-footer');
+          return {height:node.clientHeight,lead:lead.offsetHeight,
+            tail:parseFloat(getComputedStyle(view).paddingBottom)-footer.offsetHeight};
         });
-        assert(samples.every(value => value < 2), JSON.stringify(samples));
+        assert(samples.lead <= samples.height*.13+1, JSON.stringify(samples));
+        assert(samples.tail <= samples.height*.14+12, JSON.stringify(samples));
         await body.evaluate(node => { node.scrollTop = node.scrollHeight; });
         const atEnd = await layout();
         const bounds = await body.boundingBox();

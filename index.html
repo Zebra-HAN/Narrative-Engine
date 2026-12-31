@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#10213b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Narrative Builder — 창조주의 설계도</title>
   <link rel="preload" href="images/core/sub-nav/list_page_new2.webp" as="image" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -17,7 +20,9 @@
   <link rel="stylesheet" href="css/fantasy-top-panel.css" />
   <link rel="stylesheet" href="css/deep-blue-gold-theme.css?v=v26.1221.2201" />
   <style>
-    html,body{background:#ffffff;}
+    html{background:#10213b;}
+    body{background:#10213b;}
+    @media (min-width:601px) and (hover:hover){html,body{background:#ffffff;}}
     #screen-home .home-version {
       position: absolute;
       bottom: calc(12px + env(safe-area-inset-bottom, 0px));
@@ -38,8 +43,8 @@
   </style>
   <link rel="stylesheet" href="css/creator-notebook.css" />
   <link rel="stylesheet" href="css/fun-design.css?v=v26.1221.2337" />
-  <link rel="stylesheet" href="css/theme-design.css?v=v26.1231.1404" />
-  <link rel="stylesheet" href="css/story-blueprint.css?v=v26.1231.1150" />
+  <link rel="stylesheet" href="css/theme-design.css?v=v26.1231.1432" />
+  <link rel="stylesheet" href="css/story-blueprint.css?v=v26.1231.1432" />
   <link rel="stylesheet" href="css/narrative-board.css?v=v26.1231.1404" />
   <link rel="stylesheet" href="css/idea-mine.css" />
   <link rel="stylesheet" href="css/idea-mine-mining.css" />
@@ -79,7 +84,7 @@
     <button class="home-link" id="btn-story-blueprint" data-sound="card"><span class="home-menu-label">서사의 지도</span></button>
     <button class="home-link" id="btn-create" data-sound="card" onclick="goToCreate()"><span class="home-menu-label">창작 여행</span></button>
   </div>
-  <p class="home-version">v26.1231.1404</p>
+  <p class="home-version">v26.1231.1432</p>
 </div>
 
 
@@ -589,8 +594,8 @@
 <script src="data/fun-design.js?v=v26.1221.2337"></script>
 <script src="js/fun-design.js?v=v26.1221.2337"></script>
 <script src="data/theme-design.js?v=v26.1230.1705"></script>
-<script src="js/theme-design.js?v=v26.1231.1214"></script>
-<script src="js/story-blueprint.js?v=v26.1231.1404"></script>
+<script src="js/theme-design.js?v=v26.1231.1432"></script>
+<script src="js/story-blueprint.js?v=v26.1231.1432"></script>
 <dialog id="sculpt07" aria-label="인물 조각" style="width:100vw;height:100%;max-width:100vw;max-height:100%;padding:0;margin:auto;border:0;overflow:hidden"><iframe title="인물 조각실" style="width:100%;height:100%;border:0;display:block"></iframe></dialog>
 
 <dialog id="character-workshop-menu" aria-labelledby="character-workshop-title">
