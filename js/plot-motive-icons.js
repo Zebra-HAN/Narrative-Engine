@@ -292,8 +292,35 @@ const plotMotiveIcons = (() => {
     return svg;
   }
 
+  // Shared labelled actions for the blueprint workrooms. Reuse the catalog
+  // glyphs and the board's three-face die rather than drawing new variations.
+  function lineCubeIcon() {
+    const art = document.createElementNS(namespace, 'svg');
+    art.setAttribute('viewBox','0 0 24 24');
+    art.setAttribute('aria-hidden','true');
+    art.setAttribute('focusable','false');
+    art.classList.add('board-cube');
+    const path = document.createElementNS(namespace,'path');
+    for (const [key,value] of Object.entries({d:'M12 2 22 7.5V17L12 22 2 17V7.5Z M2 7.5 12 13 22 7.5 M12 13V22',fill:'none',stroke:'currentColor','stroke-width':1.5,'stroke-linejoin':'round'})) path.setAttribute(key,value);
+    art.append(path);
+    for (const [cx,cy] of [[12,7],[5.5,11],[8.5,17],[15,15],[19,11],[19,17]]) {
+      const dot = document.createElementNS(namespace,'circle');
+      for (const [key,value] of Object.entries({cx,cy,r:.85,fill:'currentColor',stroke:'none'})) dot.setAttribute(key,value);
+      art.append(dot);
+    }
+    return art;
+  }
+  function action(button, kind) {
+    const label = document.createElement('span');
+    label.textContent = button.textContent;
+    label.className = 'plot-action-label';
+    button.classList.add('plot-action-icon', 'plot-action-' + kind);
+    button.replaceChildren(kind === 'random' ? lineCubeIcon() : icon({reset:'rotate-ccw',apply:'clipboard-check',selected:'list-checks',all:'layers'}[kind]), label);
+    return button;
+  }
+
   return {
-    icon,
+    icon, action, lineCubeIcon,
     choice: id => icon(byId[id] ?? valueIcons[id]),
     group: (role, index) => icon(groups[role][index]),
     supportingGroup: label => icon(supportingGroups[label]),

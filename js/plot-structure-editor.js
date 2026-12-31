@@ -108,11 +108,12 @@ const plotStructure = (() => {
       body.value = '';
     });
     reset.classList.add('plot-reset');
+    plotMotiveIcons.action(reset,'reset');
     const commit = () => {
       popup.close();
       apply(block.plot, body.value, null, undefined, null, name.value.trim());
     };
-    footer.append(reset, button('취소', () => popup.close()), button('적용', commit));
+    footer.append(reset, button('취소', () => popup.close()), plotMotiveIcons.action(button('적용', commit),'apply'));
     popup.append(header, fields, footer);
     const initial = JSON.stringify([name.value, body.value]);
     attachDialogSwipe(popup, () => {
@@ -1023,6 +1024,7 @@ const plotStructure = (() => {
         if (await confirmReset('이 블록의 선택과 입력 내용을 초기화할까요?')) resetDraft();
       });
       reset.classList.add('plot-reset');
+      plotMotiveIcons.action(reset,'reset');
       footer.append(reset);
       if (catalog) footer.append(randomPick);
     }
@@ -1080,6 +1082,7 @@ const plotStructure = (() => {
     const applyButton = button('적용', () => {
       confirmApply(pendingResult && linkedBlock ? {id:linkedBlock.id,...pendingResult} : null);
     });
+    plotMotiveIcons.action(applyButton,'apply');
     footer.append(button('취소',()=>popup.close()), applyButton);
     paint();popup.append(header,diagram,content,footer);
     const editState = () => JSON.stringify([draft, entries, body.value, name.value,outcomeValue,stageSelected]);

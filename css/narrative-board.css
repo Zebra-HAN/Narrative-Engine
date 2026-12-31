@@ -1088,3 +1088,22 @@ dialog.board-roll-preview[open] {display:grid;grid-template-rows:auto minmax(0,1
 .narrative-board-block.roll-active {background:linear-gradient(125deg,color-mix(in srgb,var(--board-accent) 25%,#152b40),#132a40);box-shadow:inset 0 0 0 2px var(--board-accent);}
 .narrative-board-block:not(.is-extra).is-selected {outline:none;}
 .narrative-board-block:not(.is-extra) button:focus:not(:focus-visible){outline:none;}
+
+/* Shared blueprint action glyphs. The muted red signals reset without
+   dominating the gold/blue/green primary action colours. */
+.plot-workroom .plot-action-icon,.board-roll-preview .plot-action-icon {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  white-space:nowrap;
+}
+.plot-workroom .plot-action-icon svg,.board-roll-preview .plot-action-icon svg {
+  width:17px;height:17px;flex:0 0 auto;fill:none;stroke:currentColor;
+  stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;
+}
+dialog.plot-workroom.plot-board-theme>footer>button.plot-action-reset,
+.narrative-board-dialog .board-tools button.plot-action-reset {
+  background:linear-gradient(#422d37,#352631);color:#eab8b2;border-color:#76515a;
+}
+@media(max-width:390px){
+  .plot-workroom>footer>.plot-action-icon{gap:3px;padding-inline:6px}
+  .plot-workroom>footer>.plot-action-icon svg{width:14px;height:14px}
+}

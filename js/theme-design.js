@@ -138,6 +138,7 @@ const narrativeThemePicker = (() => {
     const footer=n('footer'),reset=button('초기화',resetSelection,'plot-reset'),cancel=button('취소',()=>modal.close()),commit=button('적용',()=>{apply(value);modal.close()});
     const undo=iconButton('undo-2','뒤로가기',()=>restore(past,future),'theme-history theme-undo');
     const redo=iconButton('undo-2','다시 앞으로',()=>restore(future,past),'theme-history theme-redo');
+    plotMotiveIcons.action(reset,'reset');plotMotiveIcons.action(commit,'apply');
     footer.append(reset,undo,redo,cancel,commit);modal.append(header,design,body,footer);
     modal.addEventListener('close',()=>{modal._swipeCleanup?.();modal.remove()},{once:true});
     function syncCommit(){commit.disabled=!value.trim()&&!original.trim()}

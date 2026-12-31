@@ -463,6 +463,7 @@ const narrativeBoard = (() => {
     const undoButton = decorate(button('', () => restore(undo, redo)), '실행 취소', 'undo');
     const redoButton = decorate(button('', () => restore(redo, undo)), '다시 실행', 'redo');
     const reset = decorate(button('', showReset), '초기화', 'reset', true);
+    reset.classList.add('plot-action-reset');
     const randomButton = decorate(button('', randomize), '무작위 뽑기', 'dice', true);
     const close = decorate(button('', () => dialog.close()), '닫기', 'close');
     close.className = 'narrative-board-close';
@@ -483,12 +484,7 @@ const narrativeBoard = (() => {
     const presets = element('div', undefined, 'board-presets');
     const draw = element('div', undefined, 'board-draw');
     const cubeFaces = '<g transform="translate(73 16)" stroke-width="2" stroke-linejoin="round"><path fill="#ffe3a2" d="M0 28 47 4 94 28 47 53Z"/><path fill="#c69249" d="M0 28 47 53V105L0 78Z"/><path fill="#885831" d="M94 28 47 53V105L94 78Z"/><g stroke="none" fill="#1a2c40"><ellipse cx="47" cy="28" rx="8" ry="5"/><g transform="skewY(27)"><circle cx="12" cy="42" r="5"/><circle cx="24" cy="54" r="5"/><circle cx="36" cy="66" r="5"/></g></g><g fill="#ffe3a2"><circle cx="59" cy="61" r="4"/><circle cx="70.5" cy="66.5" r="4"/><circle cx="82" cy="49" r="4"/><circle cx="59" cy="84" r="4"/><circle cx="82" cy="72" r="4"/></g></g>';
-    function lineCubeIcon() {
-      const art = svg('svg', {viewBox:'0 0 24 24', 'aria-hidden':'true', class:'board-cube'});
-      art.append(svg('path',{d:'M12 2 22 7.5V17L12 22 2 17V7.5Z M2 7.5 12 13 22 7.5 M12 13V22',fill:'none',stroke:'currentColor','stroke-width':1.5,'stroke-linejoin':'round'}));
-      for (const [cx,cy] of [[12,7],[5.5,11],[8.5,17],[15,15],[19,11],[19,17]]) art.append(svg('circle',{cx,cy,r:.85,fill:'currentColor'}));
-      return art;
-    }
+    const lineCubeIcon = plotMotiveIcons.lineCubeIcon;
     function cubeIcon() {
       const icon = svg('svg', {viewBox:'69 15 102 110', 'aria-hidden':'true', stroke:'#eac881', class:'board-cube'});
       icon.innerHTML = cubeFaces;
@@ -627,10 +623,10 @@ const narrativeBoard = (() => {
       }
       const reroll = button('다시 뽑기',refresh);
       reroll.prepend(lineCubeIcon());
-      bar.append(button('취소',()=>preview.close()),reroll,button('적용',()=>{
+      bar.append(button('취소',()=>preview.close()),reroll,plotMotiveIcons.action(button('적용',()=>{
         change(()=>targets.forEach(({b},i)=>{ if (choices[i]) Object.assign(b,choices[i]); }));
         preview.close();
-      }));
+      }),'apply'));
       const heading = element('h3','무작위 뽑기');
       heading.prepend(cubeIcon());
       preview.append(heading,list,bar);
