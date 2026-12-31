@@ -916,17 +916,39 @@
       const heading = element('div', undefined, 'blueprint-item-heading');
       const title = element('h4', item.title);
       const question = element('p', item.question, 'blueprint-question');
-      const input = textarea(item.title, text(draft, item.id), '직접 작성하거나 아래에서 질문을 선택하세요.', value => {
-        draft.values[item.id] = value;
-        updateProgress();
-      });
+      const fields = element('div', undefined, 'theme-main-fields');
+      const controls = {};
+      const parts = narrativeThemePicker.partsFor(text(draft, item.id));
+      const definitions = [
+        ['heading', '선택 항목', '선택한 항목 또는 직접 입력'],
+        ['issue', '문제의식', '발견한 문제를 적어 보세요.'],
+        ['question', '주제 질문', '작품이 남기고 싶은 질문을 적어 보세요.']
+      ];
+      const currentValue = () => narrativeThemePicker.compose(controls.heading.value, controls.issue.value, controls.question.value);
+      for (const [key, label, placeholder] of definitions) {
+        const field = element('label', undefined, 'theme-main-field');
+        const input = textarea(label, parts[key], placeholder, () => {
+          draft.values[item.id] = currentValue();
+          updateProgress();
+        });
+        if (key === 'heading') {
+          input.rows = 1;
+          input.classList.add('theme-main-title');
+        }
+        controls[key] = input;
+        field.append(element('span', label, 'theme-main-caption'), input);
+        fields.append(field);
+      }
       const choose = button('문제의식 · 주제 질문 찾기', () => {
         narrativeThemePicker.open({
-          current: input.value,
+          current: currentValue(),
           apply(value) {
             draft.values[item.id] = value;
-            input.value = value;
-            resizeInput(input);
+            const next = narrativeThemePicker.partsFor(value);
+            for (const [key, input] of Object.entries(controls)) {
+              input.value = next[key];
+              resizeInput(input);
+            }
             updateProgress();
             persistDraft();
           }
@@ -934,7 +956,7 @@
       }, 'theme-open');
       choose.setAttribute('aria-haspopup', 'dialog');
       heading.append(title, question);
-      section.append(heading, input, choose);
+      section.append(heading, fields, choose);
       return section;
     }
     const section = element('section', undefined, 'blueprint-item blueprint-edit-item');

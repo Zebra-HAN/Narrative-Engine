@@ -23,23 +23,45 @@ const narrativeThemePicker = (() => {
     const text=String(value??'');
     return legacyCard(text)?text.replace(/^\s*(?:\d{2}[.·]\d{2}|\d{4})\s*(?:[·—:]\s*)?/,''):text;
   }
+  // One stored string keeps old drafts, archive exports and transfers compatible.
+  // Explicit field labels also allow a selection title to be saved on its own.
   function compose(heading,p,q){
-    return p.trim()||q.trim()?[heading,p.trim()&&'문제의식 — '+p,q.trim()&&'주제 질문 — '+q].filter(Boolean).join('\n'):'';
+    return [heading.trim()&&'선택 항목 — '+heading,p.trim()&&'문제의식 — '+p,q.trim()&&'주제 질문 — '+q].filter(Boolean).join('\n');
   }
-  const format=(c,q=c.q,p=c.p)=>compose(titleFor(c),p,q);
+  const selectionTitle=(c,asVariant=false)=>label(c)+(asVariant?' · 응용':'');
+  const format=(c,q=c.q,p=c.p,asVariant=false)=>compose(selectionTitle(c,asVariant),p,q);
+  const oldFormat=(c,q=c.q,p=c.p)=>[titleFor(c),p&&'문제의식 — '+p,q&&'주제 질문 — '+q].filter(Boolean).join('\n');
   function parseValue(value){
     const rows=displayValue(value).split('\n');
     const parts={heading:'',issue:'',question:''};
     let field='heading', structured=false;
     for(const line of rows){
-      const match=line.match(/^(문제의식|주제 질문)\s*[—–:：]\s*(.*)$/);
-      if(match){field=match[1]==='문제의식'?'issue':'question';structured=true;parts[field]+=(parts[field]?'\n':'')+match[2]}
+      const match=line.match(/^(선택 항목|문제의식|주제 질문)\s*[—–:：]\s*(.*)$/);
+      if(match){field=match[1]==='선택 항목'?'heading':match[1]==='문제의식'?'issue':'question';structured=true;parts[field]+=(parts[field]?'\n':'')+match[2]}
       else parts[field]+=(parts[field]?'\n':'')+line;
     }
     if(!structured){
       const manual=parts.heading;parts.heading='';
       parts[manual.trim().endsWith('?')?'question':'issue']=manual;
     }
+    return parts;
+  }
+  function resolveSelection(value,parts=parseValue(value)){
+    const clean=displayValue(value),legacy=legacyCard(value);
+    let selected=legacy||cards.find(c=>clean===format(c)||clean===oldFormat(c)||
+      (c.example&&(clean===format(c,c.example,c.context||c.p,true)||clean===oldFormat(c,c.example,c.context||c.p))))||null;
+    if(!selected&&parts.heading){
+      const named=cards.filter(c=>[titleFor(c),selectionTitle(c),selectionTitle(c,true)].includes(parts.heading));
+      selected=named.find(c=>parts.question===c.q||c.example&&parts.question===c.example)||(named.length===1?named[0]:null);
+    }
+    const variant=!!(selected?.example&&(parts.heading===selectionTitle(selected,true)||parts.question===selected.example));
+    return {selected,variant};
+  }
+  function partsFor(value){
+    const parts=parseValue(value),{selected,variant}=resolveSelection(value,parts);
+    // Old open-question selections used a generic "탐구" title. Display the
+    // actual chosen item, even for drafts stored before the three-field layout.
+    if(selected&&parts.heading===titleFor(selected))parts.heading=selectionTitle(selected,variant);
     return parts;
   }
   const keys=new Map(cards.map(c=>[c.i,norm([c.n,c.a,c.g,label(c),c.p,c.q,c.focus,c.cmp,c.example,c.oldq,...c.o.flat(),...c.w.map(w=>w[0]),...routes.filter(r=>r.b.some(b=>b[0]===c.i)).map(r=>r.t+' '+r.k)].join(' '))]));
@@ -57,13 +79,8 @@ const narrativeThemePicker = (() => {
   }
   function open({current,apply}){
     const original=String(current||'');
-    let value=displayValue(original), parts=parseValue(value);
-    let selected=legacyCard(original)||cards.find(c=>value===format(c)||(c.example&&value===format(c,c.example,c.context||c.p)))||null;
-    if(!selected&&parts.heading){
-      const named=cards.filter(c=>titleFor(c)===parts.heading);
-      if(named.length===1)selected=named[0];
-    }
-    let variant=!!(selected?.example&&value===format(selected,selected.example,selected.context||selected.p));
+    let parts=partsFor(original), value=original?compose(parts.heading,parts.issue,parts.question):'';
+    let {selected,variant}=resolveSelection(original);
     let area=selected?.a||groups[0].area, group=selected?.g||groups[0].items[0], mode=selected&&!selected.p?'question':'issue';
     let query='',limit=24;
     const modal=n('dialog',null,'theme-modal plot-workroom plot-compact plot-board-theme plot-motive');
@@ -88,7 +105,8 @@ const narrativeThemePicker = (() => {
     design.append(summary,preview);
     const body=n('div',null,'plot-workroom-content theme-workspace'),sidebar=n('nav',null,'plot-categories theme-nav'),right=n('div',null,'plot-options-pane theme-right');
     sidebar.setAttribute('aria-label','주제 분류');
-    const areaList=n('div',null,'theme-area-list'),groupList=n('div',null,'theme-group-list');sidebar.append(areaList,groupList);
+    const areaList=n('div',null,'theme-area-list'),groupHeading=n('div',null,'plot-category-heading theme-group-heading'),groupList=n('div',null,'theme-group-list');
+    sidebar.append(areaList,groupHeading,groupList);
     const searchBar=n('div',null,'theme-search'),search=n('input'),clearSearch=iconButton('x','검색 해제',()=>{search.value=query='';limit=24;searchBar.hidden=true;paintNavigation();paintChoices(true)});
     search.type='search';search.placeholder='전체 질문 검색';search.setAttribute('aria-label','전체 질문 검색');searchBar.append(search,clearSearch);searchBar.hidden=true;
     search.addEventListener('input',()=>{query=search.value.trim();limit=24;paintNavigation();paintChoices(true)});
@@ -103,24 +121,28 @@ const narrativeThemePicker = (() => {
     function toggleSearch(){searchBar.hidden=!searchBar.hidden;if(!searchBar.hidden){search.focus({preventScroll:true})}else if(query){query=search.value='';paintNavigation();paintChoices(true)}}
     function paintPreview(){
       summary.replaceChildren();
-      const cells=[['분야',selected?.a],['세부 주제',selected?.g],['선택 항목',selected?label(selected)+(variant?' · 응용':''):null]];
+      parts=partsFor(value);
+      const cells=[['분야',selected?.a],['세부 주제',selected?.g],['선택 항목',parts.heading||(selected?selectionTitle(selected,variant):null)]];
       for(const [h,v] of cells){
         const cell=n('div',null,'plot-node theme-summary-cell'),name=n('strong',v||'미선택');
         name.title=v||'미선택';
         cell.append(n('span',h),name);summary.append(cell);
       }
-      parts=parseValue(value);
       issueEdit.value=parts.issue;
       questionEdit.value=parts.question;
       issueEdit.scrollTop=questionEdit.scrollTop=0;
       syncCommit();
     }
     function paintNavigation(){
-      areaList.replaceChildren(n('div','분류','theme-nav-label'));
+      areaList.replaceChildren();
       for(const g of groups){const b=mark(button('',()=>{area=g.area;group=g.items[0];query=search.value='';limit=24;paintNavigation();paintChoices(true)},'theme-area'),!query&&area===g.area);b.title=g.area;b.append(icon(g.icon),n('span',g.area));areaList.append(b)}
       const g=groups.find(x=>x.area===area);
-      groupList.replaceChildren(n('div',g.area,'plot-category-heading'));
+      const changed=groupHeading.textContent!==g.area;
+      const scrollTop=changed?0:groupList.scrollTop;
+      groupHeading.textContent=g.area;
+      groupList.replaceChildren();
       for(const name of g.items){const b=mark(button(name,()=>{group=name;query=search.value='';limit=24;paintNavigation();paintChoices(true)},'theme-group'),!query&&group===name);groupList.append(b)}
+      groupList.scrollTop=scrollTop;
     }
     function matches(){
       if(query){const q=norm(query),terms=query.split(/\s+/).map(norm);return cards.filter(c=>/^(원)?\d{4}$/.test(q)?q.startsWith('원')?c.o.some(([id])=>norm(id)===q.slice(1)):c.i===q:terms.every(t=>keys.get(c.i).includes(t)))}
@@ -149,7 +171,7 @@ const narrativeThemePicker = (() => {
     }
     function choose(c,asVariant=false,seek=false){
       selected=c;variant=asVariant;
-      value=format(c,variant?c.example:c.q,variant?(c.context||c.p):c.p);
+      value=format(c,variant?c.example:c.q,variant?(c.context||c.p):c.p,variant);
       if(seek||c.a!==area||c.g!==group||(!c.p&&mode==='issue')){
         area=c.a;group=c.g;if(!c.p)mode='question';query=search.value='';limit=24;paintNavigation();
       }
@@ -203,5 +225,5 @@ const narrativeThemePicker = (() => {
     });
     close.focus({preventScroll:true});
   }
-  return {open,displayValue};
+  return {open,displayValue,partsFor,compose};
 })();
