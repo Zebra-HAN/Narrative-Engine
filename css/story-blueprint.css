@@ -2318,8 +2318,10 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   color: #ffe3a4;
 }
 
-/* Fill the existing icon frame: remove its inner padding and zoom the white
-   source margins, without changing the frame geometry or original WebP files. */
+/* Fill the original square frame without changing the saved artwork.
+   Each icon has a separately inspected crop/center so that source white
+   margins do not show as a second frame. White inside the illustration
+   itself is retained. Uniform scaling preserves the artwork proportions. */
 #screen-story-blueprint .blueprint-item-art.is-dedicated {
   padding: 0;
   overflow: hidden;
@@ -2327,18 +2329,54 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
 #screen-story-blueprint .blueprint-item-art.is-dedicated img {
   object-fit: contain;
   border-radius: 0;
-  transform: scale(1.12);
+  transform: translate(var(--art-x, 0%), var(--art-y, 0%)) scale(var(--art-scale, 1));
   transform-origin: center;
 }
-/* The last icon sheet has a wider white inset. */
-#screen-story-blueprint .blueprint-item-art.is-dedicated img:is(
-  [src*="/items/22-"], [src*="/items/23-"], [src*="/items/24-"], [src*="/items/25-"],
-  [src*="/items/26-"], [src*="/items/27-"], [src*="/items/28-"], [src*="/items/29-"],
-  [src*="/items/30-"], [src*="/items/31-"], [src*="/items/32-"], [src*="/items/33-"],
-  [src*="/items/34-"], [src*="/items/35-"], [src*="/items/36-"]
-) { transform: scale(1.23); }
-/* The feather is already drawn nearly edge to edge. */
-#screen-story-blueprint .blueprint-item-art.is-dedicated img[src*="/items/37-"] { transform: scale(1.04); }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/01-current-state.webp"] { --art-scale: 1.17073; --art-x: 2.4390%; --art-y: 0.0000%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/02-desire-constraint.webp"] { --art-scale: 1.21519; --art-x: 1.2658%; --art-y: -0.6329%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/03-character-introduction.webp"] { --art-scale: 1.19255; --art-x: -0.6211%; --art-y: 2.4845%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/04-conflict-point.webp"] { --art-scale: 1.28000; --art-x: 0.0000%; --art-y: 5.3333%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/05-value-demonstration.webp"] { --art-scale: 1.15663; --art-x: -0.6024%; --art-y: 1.2048%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/06-trigger-event.webp"] { --art-scale: 1.23077; --art-x: 0.0000%; --art-y: 1.9231%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/07-new-goal-task.webp"] { --art-scale: 1.23077; --art-x: 1.2821%; --art-y: 1.9231%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/08-reaction-motivation.webp"] { --art-scale: 1.26316; --art-x: 0.6579%; --art-y: -2.6316%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/09-resolve-to-act.webp"] { --art-scale: 1.15663; --art-x: 0.0000%; --art-y: 0.0000%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/10-pressure-obstacle.webp"] { --art-scale: 1.17073; --art-x: 0.0000%; --art-y: 0.0000%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/11-narrowed-options.webp"] { --art-scale: 1.15663; --art-x: 0.0000%; --art-y: 0.0000%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/12-solution-clue.webp"] { --art-scale: 1.26316; --art-x: 0.0000%; --art-y: -3.9474%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/13-next-attempt.webp"] { --art-scale: 1.17791; --art-x: 1.2270%; --art-y: 1.8405%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/14-attempt-result.webp"] { --art-scale: 1.17073; --art-x: -1.2195%; --art-y: 0.0000%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/15-experience-accumulation.webp"] { --art-scale: 1.16364; --art-x: -0.6061%; --art-y: 0.0000%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/16-ability-application.webp"] { --art-scale: 1.17073; --art-x: 0.0000%; --art-y: -1.2195%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/17-achievement.webp"] { --art-scale: 1.20755; --art-x: 0.0000%; --art-y: -1.8868%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/18-inner-conflict.webp"] { --art-scale: 1.15663; --art-x: 0.0000%; --art-y: 0.6024%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/19-attitude-to-conflict.webp"] { --art-scale: 1.17073; --art-x: 0.0000%; --art-y: -1.2195%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/20-problem-root.webp"] { --art-scale: 1.18519; --art-x: 0.6173%; --art-y: 0.0000%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/21-new-dilemma.webp"] { --art-scale: 1.22293; --art-x: 0.0000%; --art-y: -0.6369%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/22-truth-test.webp"] { --art-scale: 1.28000; --art-x: -0.6667%; --art-y: -5.3333%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/23-changed-meaning.webp"] { --art-scale: 1.29730; --art-x: -2.7027%; --art-y: -4.0541%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/24-rediscovery.webp"] { --art-scale: 1.28000; --art-x: -0.6667%; --art-y: -4.6667%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/25-new-solution-direction.webp"] { --art-scale: 1.28000; --art-x: 2.6667%; --art-y: -3.3333%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/26-foreshadowing.webp"] { --art-scale: 1.24675; --art-x: 2.5974%; --art-y: -3.2468%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/27-situation-reversal.webp"] { --art-scale: 1.24675; --art-x: -1.2987%; --art-y: 0.0000%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/28-gain-loss.webp"] { --art-scale: 1.28859; --art-x: -2.0134%; --art-y: 0.6711%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/29-remaining-problem.webp"] { --art-scale: 1.26316; --art-x: -0.6579%; --art-y: 1.3158%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/30-acceptance-farewell.webp"] { --art-scale: 1.31507; --art-x: 2.7397%; --art-y: 0.6849%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/31-changed-choice.webp"] { --art-scale: 1.26316; --art-x: 0.6579%; --art-y: 1.3158%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/32-final-obstacle.webp"] { --art-scale: 1.22293; --art-x: -2.5478%; --art-y: 5.0955%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/33-choice-resolution.webp"] { --art-scale: 1.28000; --art-x: -2.6667%; --art-y: 5.3333%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/34-fruit-of-action.webp"] { --art-scale: 1.23871; --art-x: -1.2903%; --art-y: 5.1613%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/35-future-clue.webp"] { --art-scale: 1.27152; --art-x: 0.0000%; --art-y: 4.6358%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/36-changed-daily-life.webp"] { --art-scale: 1.21519; --art-x: 0.0000%; --art-y: 5.0633%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/37-lingering-scene.webp"] { --art-scale: 1.07865; --art-x: 0.0000%; --art-y: 0.0000%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/pre-01-core-concept.webp"] { --art-scale: 1.21519; --art-x: -1.8987%; --art-y: -4.4304%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/pre-02-protagonist.webp"] { --art-scale: 1.17073; --art-x: -2.4390%; --art-y: -1.2195%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/pre-03-character-charm.webp"] { --art-scale: 1.26316; --art-x: -0.6579%; --art-y: -5.9211%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/pre-04-desire-motivation.webp"] { --art-scale: 1.20000; --art-x: -2.5000%; --art-y: -1.2500%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/pre-05-core-conflict.webp"] { --art-scale: 1.28859; --art-x: 0.6711%; --art-y: -6.7114%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/pre-06-core-entertainment.webp"] { --art-scale: 1.35211; --art-x: -3.5211%; --art-y: 1.4085%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/pre-07-destination.webp"] { --art-scale: 1.24675; --art-x: 0.0000%; --art-y: 0.0000%; }
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src$="/pre-08-theme-question.webp"] { --art-scale: 1.21519; --art-x: 1.2658%; --art-y: 1.8987%; }
 
 /* Stage-specific rims match the existing seven phase colors. The pre-design
    gold tag and every other button property remain unchanged. */
