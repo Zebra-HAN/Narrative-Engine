@@ -2318,5 +2318,42 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   color: #ffe3a4;
 }
 
-/* Dedicated square icons retain their entire illustration within the existing frame. */
-#screen-story-blueprint .blueprint-item-art.is-dedicated img { object-fit: contain; border-radius: 0; }
+/* Fill the existing icon frame: remove its inner padding and zoom the white
+   source margins, without changing the frame geometry or original WebP files. */
+#screen-story-blueprint .blueprint-item-art.is-dedicated {
+  padding: 0;
+  overflow: hidden;
+}
+#screen-story-blueprint .blueprint-item-art.is-dedicated img {
+  object-fit: contain;
+  border-radius: 0;
+  transform: scale(1.12);
+  transform-origin: center;
+}
+/* The last icon sheet has a wider white inset. */
+#screen-story-blueprint .blueprint-item-art.is-dedicated img:is(
+  [src*="/items/22-"], [src*="/items/23-"], [src*="/items/24-"], [src*="/items/25-"],
+  [src*="/items/26-"], [src*="/items/27-"], [src*="/items/28-"], [src*="/items/29-"],
+  [src*="/items/30-"], [src*="/items/31-"], [src*="/items/32-"], [src*="/items/33-"],
+  [src*="/items/34-"], [src*="/items/35-"], [src*="/items/36-"]
+) { transform: scale(1.23); }
+/* The feather is already drawn nearly edge to edge. */
+#screen-story-blueprint .blueprint-item-art.is-dedicated img[src*="/items/37-"] { transform: scale(1.04); }
+
+/* Stage-specific rims match the existing seven phase colors. The pre-design
+   gold tag and every other button property remain unchanged. */
+#screen-story-blueprint #blueprint-footer .blueprint-steps-nav #blueprint-nav-introduction { --nav-rim: #a2d0f5; --nav-active-rim: #acdfff; }
+#screen-story-blueprint #blueprint-footer .blueprint-steps-nav #blueprint-nav-incident { --nav-rim: #91d4c0; --nav-active-rim: #a4e6d3; }
+#screen-story-blueprint #blueprint-footer .blueprint-steps-nav #blueprint-nav-development { --nav-rim: #a5c77f; --nav-active-rim: #719e43; }
+#screen-story-blueprint #blueprint-footer .blueprint-steps-nav #blueprint-nav-turn { --nav-rim: #e6c46a; --nav-active-rim: #c69b36; }
+#screen-story-blueprint #blueprint-footer .blueprint-steps-nav #blueprint-nav-crisis { --nav-rim: #dfa097; --nav-active-rim: #ffc1b6; }
+#screen-story-blueprint #blueprint-footer .blueprint-steps-nav #blueprint-nav-climax { --nav-rim: #c0a6df; --nav-active-rim: #e2cef7; }
+#screen-story-blueprint #blueprint-footer .blueprint-steps-nav #blueprint-nav-ending { --nav-rim: #a6b5df; --nav-active-rim: #c9d5ff; }
+#screen-story-blueprint #blueprint-footer .blueprint-steps-nav button:is(
+  #blueprint-nav-introduction, #blueprint-nav-incident, #blueprint-nav-development,
+  #blueprint-nav-turn, #blueprint-nav-crisis, #blueprint-nav-climax, #blueprint-nav-ending
+) { border-color: var(--nav-rim); }
+#screen-story-blueprint #blueprint-footer .blueprint-steps-nav button:is(
+  #blueprint-nav-introduction, #blueprint-nav-incident, #blueprint-nav-development,
+  #blueprint-nav-turn, #blueprint-nav-crisis, #blueprint-nav-climax, #blueprint-nav-ending
+)[aria-current="step"] { border-color: var(--nav-active-rim); }
