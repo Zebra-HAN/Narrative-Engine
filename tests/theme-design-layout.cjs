@@ -33,7 +33,31 @@ const { chromium } = require('playwright');
         return {navBelow:nav.top>=preview.bottom,full:Math.abs(right.width-body.width)<2, split:left.getBoundingClientRect().right<=rightField.getBoundingClientRect().left+1};
       });
       assert(layout.navBelow&&layout.full&&layout.split);
+      const modes=modal.locator('.theme-tabs button');
+      const modeAppearance=()=>modes.evaluateAll(buttons=>buttons.map(b=>({
+        width:b.offsetWidth,height:b.offsetHeight,gradient:getComputedStyle(b).backgroundImage,
+        color:getComputedStyle(b).color,pressed:b.getAttribute('aria-pressed')
+      })));
+      const initialModes=await modeAppearance();
+      assert(initialModes.every(x=>x.gradient.includes('linear-gradient')));
+      assert(Math.abs(initialModes[0].width-initialModes[1].width)<=1);
+      assert.equal(initialModes[0].height,initialModes[1].height);
+      assert.notEqual(initialModes[0].gradient,initialModes[1].gradient);
+      await modes.nth(1).click();
+      const switchedModes=await modeAppearance();
+      assert.equal(switchedModes[1].pressed,'true');
+      assert.equal(switchedModes[1].gradient,initialModes[0].gradient);
+      assert.equal(switchedModes[0].width,initialModes[0].width);
+      await modes.nth(0).click();
+      const groupStyle=await modal.locator('.theme-group[aria-pressed=true]').evaluate(b=>getComputedStyle(b).backgroundColor);
+      assert.equal(groupStyle,'rgb(64, 56, 43)');
+
       await modal.locator('.theme-choice').first().click();
+      const fit=await modal.locator('.theme-result-input').evaluateAll(fields=>fields.map(e=>({
+        inset:e.parentElement.clientWidth-e.clientWidth,
+        height:e.clientHeight,overflow:e.scrollHeight-e.clientHeight
+      })));
+      assert(fit.every(e=>e.inset>=14&&e.height===36&&e.overflow<=1),'preview has stable padded cards and fitted text');
       const pair=modal.locator('.theme-inspector>.theme-columns');
       if(await pair.locator('.theme-column:not(:empty)').count()===2){
         const boxes=await pair.locator('.theme-column').evaluateAll(cols=>cols.map(c=>({x:c.getBoundingClientRect().x,text:c.textContent})));

@@ -110,17 +110,32 @@ const narrativeThemePicker = (() => {
     function fitResult(edit) {
       if (!edit.clientWidth || !edit.clientHeight) return;
       edit.style.overflowY='hidden';
-      edit.style.fontSize='13px';
-      if (!edit.value || edit.scrollHeight<=edit.clientHeight+1) return;
-      let low=6.5,high=13;
-      edit.style.fontSize=low+'px';
-      if(edit.scrollHeight>edit.clientHeight+1){edit.style.overflowY='auto';return}
-      for(let i=0;i<8;i++){
-        const mid=(low+high)/2;
-        edit.style.fontSize=mid+'px';
-        if(edit.scrollHeight<=edit.clientHeight+1)low=mid;else high=mid;
+      edit.style.paddingBlock='0px';
+      edit.style.fontSize='';
+      const available=edit.clientHeight;
+      const maxSize=parseFloat(getComputedStyle(edit).fontSize)||13;
+      const minSize=Math.min(6.5,maxSize);
+      // Measure using the actual wrap width and reserve a little vertical
+      // breathing room. Reposition the text within a fixed-size field.
+      if(edit.value && edit.scrollHeight>available+1){
+        let low=minSize,high=maxSize;
+        edit.style.fontSize=low+'px';
+        if(edit.scrollHeight>available+1){edit.style.overflowY='auto';return}
+        for(let i=0;i<8;i++){
+          const mid=(low+high)/2;
+          edit.style.fontSize=mid+'px';
+          if(edit.scrollHeight<=available+1)low=mid;else high=mid;
+        }
+        edit.style.fontSize=low.toFixed(2)+'px';
       }
-      edit.style.fontSize=low.toFixed(2)+'px';
+      // A temporarily collapsed textarea reveals the true text height even
+      // when scrollHeight was previously clamped to its fixed client height.
+      edit.style.minHeight='0px';
+      edit.style.height='0px';
+      const used=edit.scrollHeight;
+      edit.style.height='';
+      edit.style.minHeight='';
+      edit.style.paddingTop=Math.max(0,Math.floor((available-used)/2))+'px';
       edit.scrollTop=0;
     }
     function fitResults(){fitResult(issueEdit);fitResult(questionEdit)}
