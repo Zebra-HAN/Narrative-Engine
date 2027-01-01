@@ -837,7 +837,58 @@
     ['growth', 'bond'], ['recovery', 'daily']
   ];
 
+  // Dedicated artwork for all 45 items of the short/long blueprint.
+  const dedicatedArtwork = Object.freeze({
+    "concept": "pre-01-core-concept.webp",
+    "hero": "pre-02-protagonist.webp",
+    "character-charm": "pre-03-character-charm.webp",
+    "desire": "pre-04-desire-motivation.webp",
+    "conflict": "pre-05-core-conflict.webp",
+    "appeal": "pre-06-core-entertainment.webp",
+    "ending": "pre-07-destination.webp",
+    "theme-question": "pre-08-theme-question.webp",
+    "S01-01": "01-current-state.webp",
+    "S01-02": "02-desire-constraint.webp",
+    "S01-03": "03-character-introduction.webp",
+    "S02-01": "04-conflict-point.webp",
+    "S02-02": "05-value-demonstration.webp",
+    "S03-01": "06-trigger-event.webp",
+    "S03-02": "07-new-goal-task.webp",
+    "S04-01": "08-reaction-motivation.webp",
+    "S04-02": "09-resolve-to-act.webp",
+    "S05-01": "10-pressure-obstacle.webp",
+    "S05-02": "11-narrowed-options.webp",
+    "S06-01": "12-solution-clue.webp",
+    "S06-02": "13-next-attempt.webp",
+    "S07-01": "14-attempt-result.webp",
+    "S07-02": "15-experience-accumulation.webp",
+    "S08-01": "16-ability-application.webp",
+    "S08-02": "17-achievement.webp",
+    "S09-01": "18-inner-conflict.webp",
+    "S09-02": "19-attitude-to-conflict.webp",
+    "S10-01": "20-problem-root.webp",
+    "S10-02": "21-new-dilemma.webp",
+    "S11-01": "22-truth-test.webp",
+    "S11-02": "23-changed-meaning.webp",
+    "S12-01": "24-rediscovery.webp",
+    "S12-02": "25-new-solution-direction.webp",
+    "S13-01": "26-foreshadowing.webp",
+    "S13-02": "27-situation-reversal.webp",
+    "S14-01": "28-gain-loss.webp",
+    "S14-02": "29-remaining-problem.webp",
+    "S15-01": "30-acceptance-farewell.webp",
+    "S15-02": "31-changed-choice.webp",
+    "S16-01": "32-final-obstacle.webp",
+    "S16-02": "33-choice-resolution.webp",
+    "S17-01": "34-fruit-of-action.webp",
+    "S17-02": "35-future-clue.webp",
+    "S18-01": "36-changed-daily-life.webp",
+    "S18-02": "37-lingering-scene.webp",
+  });
+  const dedicatedArtworkRoot = 'images/core/blueprint/items/';
+
   function itemImage(id) {
+    if (isLongBlueprint(draft?.type) && dedicatedArtwork[id]) return dedicatedArtworkRoot + dedicatedArtwork[id];
     const stage = /^S(\d+)-(\d+)$/.exec(id);
     return travelArt[stage ? longTravelArt[Number(stage[1]) - 1]?.[Number(stage[2]) - 1] : shortTravelArt[id]];
   }
@@ -847,6 +898,7 @@
     const frame = element('div', undefined, 'blueprint-item-art');
     frame.setAttribute('aria-hidden', 'true');
     if (src) {
+      if (src.startsWith(dedicatedArtworkRoot)) frame.classList.add('is-dedicated');
       const image = element('img');
       image.src = src;
       image.loading = 'lazy';
@@ -921,6 +973,7 @@
       const section = element('section', undefined, 'blueprint-item blueprint-edit-item theme-field charm-field');
       section.id = 'blueprint-item-' + item.id;
       const heading = element('div', undefined, 'blueprint-item-heading');
+      if (isLongBlueprint(draft?.type)) heading.append(renderArtwork(item.id, itemImage(item.id)));
       heading.append(element('h4', item.title), element('p', item.question, 'blueprint-question'));
       const selected = element('div', undefined, 'charm-applied');
       narrativeCharacterCharm.renderApplied(selected, draft.values[item.id]);
@@ -985,6 +1038,7 @@
         });
       }, 'theme-open');
       choose.setAttribute('aria-haspopup', 'dialog');
+      if (isLongBlueprint(draft?.type)) heading.append(renderArtwork(item.id, itemImage(item.id)));
       heading.append(title, question);
       section.append(heading, fields, choose);
       return section;

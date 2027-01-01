@@ -2317,3 +2317,6 @@ body:has(#screen-story-blueprint.active) #app-dialog-actions .app-dialog-btn-con
   border-color: #ffe3a4;
   color: #ffe3a4;
 }
+
+/* Dedicated square icons retain their entire illustration within the existing frame. */
+#screen-story-blueprint .blueprint-item-art.is-dedicated img { object-fit: contain; border-radius: 0; }
