@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'narrative-shell-v27.0101.2302';
+const SHELL_CACHE = 'narrative-shell-v27.0102.1451';
 const IMAGE_CACHE = 'narrative-images-v3';
 const BLUEPRINT_ITEM_IMAGES = [
   './images/core/blueprint/items/pre-01-core-concept.webp',
@@ -48,6 +48,7 @@ const BLUEPRINT_ITEM_IMAGES = [
   './images/core/blueprint/items/37-lingering-scene.webp',
 ];
 const SHELL = [
+  './manifest.webmanifest',
   './character-workshop/index.html?v=v26.1231.1506',
   './character-workshop/ui.css?v=v26.1231.1506',
   './character-workshop/ui.js?v=v26.1231.1506',
@@ -86,6 +87,9 @@ self.addEventListener('install', event => {
     caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL.map(path => new Request(path, { cache: 'reload' })))),
     caches.open(IMAGE_CACHE).then(cache => cache.addAll(BLUEPRINT_ITEM_IMAGES.map(path => new Request(path, { cache: 'reload' })))),
     caches.open(IMAGE_CACHE).then(cache => cache.addAll([
+      './images/core/app-icon/job-180.png',
+      './images/core/app-icon/job-192.png',
+      './images/core/app-icon/job-512.png',
       './images/core/home/group_world-1.jpg',
       './images/core/home/group_character-1.jpg',
       './images/core/blueprint/backgrounds/blue-linen-texture.webp',
