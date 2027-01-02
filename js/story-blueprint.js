@@ -276,7 +276,7 @@
   }
 
   function progress(entry, selectedMode, selectedPhases) {
-    const phases = selectedPhases ?? templates[entry.type].phases.filter(phase => !isLongBlueprint(entry.type) || phase.pages);
+    const phases = selectedPhases ?? templates[entry.type].phases.filter(phase => !preDesignV16.enabled(entry) || phase.id !== 'prelude').filter(phase => !isLongBlueprint(entry.type) || phase.pages);
     const items = phases
       .filter(phase => entry.pages[phase.id] !== 0)
       .flatMap(phase => visibleItems(phase, selectedMode))
@@ -697,6 +697,7 @@
       fitViewport();
     } else go('editor', { focusBack: false });
     const target = itemId ? document.getElementById('blueprint-item-' + itemId) : document.getElementById('blueprint-step-' + steps()[index].id);
+    if (itemId && target.closest('.pre16-legacy')) target.closest('.pre16-legacy').open = true;
     const heading = target.querySelector(itemId ? 'h4' : 'h3');
     heading.tabIndex = -1;
     const requested = focusId && document.getElementById(focusId);
@@ -1274,10 +1275,50 @@
       return section;
     }
     if (step.purpose) intro.append(element('p', step.purpose, 'blueprint-question'));
-    if (isLongBlueprint(draft.type) && step === phases()[0]) {
+    if (isLongBlueprint(draft.type) && step === phases()[0] && !preDesignV16.enabled(draft)) {
       intro.append(element('p', '', 'blueprint-question blueprint-v2-prelude-count'));
     }
     if (step.question) intro.append(element('p', step.question, 'blueprint-question'));
+    if (step.id === 'prelude' && preDesignV16.enabled(draft)) {
+      intro.querySelectorAll('.blueprint-question').forEach(p => p.remove());
+      const previous = element('details', undefined, 'pre16-legacy');
+      const oldCount = step.items.filter(item => String(writtenText(draft,item) || '').trim()).length;
+      previous.append(element('summary', '기존 사전 설계 · 공식과 선택 자료' + (oldCount ? ' (' + oldCount + '개 기록)' : '')));
+      const legacyBody = element('div', undefined, 'pre16-legacy-body');
+      // Preserve original IDs, values, formulas, omission flags and selection tools.
+      if (template().formulas) legacyBody.append(referenceList('재미 유형별 참고 공식', template().formulas),
+        referenceList('운용 원칙', template().guidelines));
+      legacyBody.append(...visibleItems(step, mode).map(item => renderItem(item, step.id, updateProgress)));
+      previous.append(legacyBody);
+      const notebook = preDesignV16.mount(draft, {
+        element, button, icon, textarea, persist: persistDraft, confirm: confirmAction, notice: tell,
+        reveal: target => revealInBody(target, true), navigate: () => selectStep(1),
+        hasLegacy: id => step.items.some(item => item.id === id),
+        legacy(id, picker) {
+          previous.open = true;
+          const target = document.getElementById('blueprint-item-' + id);
+          if (!target) return;
+          if (picker && target.querySelector('.theme-open')) target.querySelector('.theme-open').click();
+          else {
+            revealInBody(target, true);
+            if (!picker) {
+              const example = target.querySelector('.blueprint-item-example');
+              if (example && example.getAttribute('aria-expanded') !== 'true') example.click();
+              else if (!example && target.querySelector('.blueprint-examples')) {
+                openExamples.add(step.id);
+                target.querySelector('.blueprint-examples').hidden = false;
+              }
+            }
+          }
+        }
+      });
+      section.append(notebook, previous);
+      return section;
+    }
+    if (preDesignV16.enabled(draft) && step.id !== 'prelude') {
+      const references = preDesignV16.stagePanel(draft, step.id, { element, button, persist: persistDraft });
+      if (references) section.append(references);
+    }
     if (step === phases()[0] && template().formulas) {
       section.append(referenceList('재미 유형별 참고 공식', template().formulas),
         referenceList('운용 원칙', template().guidelines));
@@ -2114,7 +2155,23 @@
       const range = ranges.get(phase.id);
       grid.append(element('h3', range ? `${phase.title} · ${range}` : phase.title));
       let previousNumber;
+      if (phase.id === 'prelude' && preDesignV16.enabled(draft)) {
+        for (const [label, entries] of preDesignV16.grouped(draft)) {
+          grid.append(element('h4', label, 'blueprint-reader-wide'));
+          for (const memo of entries) {
+            const card = button('', () => { reader.close(); selectStep(index); }, 'blueprint-reader-item');
+            card.append(element('strong', memo.pinned ? '★ 꼭 살리기' : label),
+              element('span', preDesignV16.noteText(draft, memo), 'blueprint-reader-text'));
+            grid.append(card);
+          }
+        }
+      } else if (preDesignV16.enabled(draft)) {
+        const reference = preDesignV16.stageReferenceText(draft, phase.id);
+        if (reference) grid.append(element('p', '사전 설계 참조: ' + reference, 'blueprint-reader-wide'));
+      }
       phase.items.forEach(item => {
+        if (phase.id === 'prelude' && preDesignV16.enabled(draft) &&
+          !String(writtenText(draft, item) || '').trim() && !draft.omitted[item.id]) return;
         if (item.stageNumber && previousNumber !== item.stageNumber) {
           previousNumber = item.stageNumber;
           const group = phase.groups.find(group => group.number === previousNumber);
@@ -2159,9 +2216,22 @@
     phases().forEach(phase => {
       const range = ranges.get(phase.id);
       lines.push('', `## ${phase.title}${range ? ' · ' + range : ''}`);
+      if (preDesignV16.enabled(draft)) {
+        if (phase.id === 'prelude') {
+          for (const [label, entries] of preDesignV16.grouped(draft)) {
+            lines.push('', '### ' + label);
+            for (const memo of entries) lines.push('', block(preDesignV16.noteText(draft, memo)) + (memo.id ? '\n> [메모 ' + memo.id + ']' : ''));
+          }
+        } else {
+          const reference = preDesignV16.stageReferenceText(draft, phase.id);
+          if (reference) lines.push('', '사전 설계 참조: ' + escape(reference));
+        }
+      }
       for (const group of phase.groups ?? [{ items: phase.items }]) {
         if (group.title) lines.push('', `### ${group.number} ${group.title}`);
         for (const item of group.items) {
+          if (phase.id === 'prelude' && preDesignV16.enabled(draft) &&
+            !String(writtenText(draft,item) || '').trim() && !draft.omitted[item.id]) continue;
           lines.push('', `${group.title ? '####' : '###'} ${item.title}${draft.omitted[item.id] ? ' · 생략' : ''}`, '', block(writtenText(draft, item)));
         }
       }
@@ -2195,8 +2265,12 @@
       const range = ranges.get(phase.id);
       const entries = (phase.groups ?? [{ items: phase.items }]).flatMap(group => [
         ...(group.title ? [group.number + ' ' + group.title] : []),
-        ...group.items.map(entry => item(entry.title + (draft.omitted[entry.id] ? ' · 생략' : ''), writtenText(draft, entry)))
+        ...group.items.filter(entry => phase.id !== 'prelude' || !preDesignV16.enabled(draft) || String(writtenText(draft, entry) || '').trim() || draft.omitted[entry.id]).map(entry => item(entry.title + (draft.omitted[entry.id] ? ' · 생략' : ''), writtenText(draft, entry)))
       ]);
+      if (preDesignV16.enabled(draft)) {
+        const content = phase.id === 'prelude' ? preDesignV16.exportText(draft) : preDesignV16.stageReferenceText(draft, phase.id);
+        if (content) entries.unshift(phase.id === 'prelude' ? content : '사전 설계 참조: ' + content);
+      }
       const connection = draft.connections[phase.id];
       if (typeof connection === 'string' && connection.trim()) {
         entries.push(item(template().connection?.title ?? '다음 단계와의 연결', connection));
@@ -2324,12 +2398,14 @@
         !validMap(pages, validPage) || !requiredPages.every(id => Object.hasOwn(pages, id)) ||
         (entry.curve !== undefined && !narrativeCurve.isValid(entry.curve, new Set(requiredPages))) ||
         (entry.board !== undefined && !narrativeBoard.isValid(entry.board)) ||
+        (entry.preDesign !== undefined && (!preDesignV16.enabled(entry) || !preDesignV16.valid(entry.preDesign))) ||
         (isLongBlueprint(type) && entry.formulaEntries !== undefined && !narrativeV2Fields.valid(entry.formulaEntries, type))) {
       throw new Error('설계도 복원에 필요한 정보가 누락되었거나 손상되었습니다.');
     }
     return { id, type, title, version, mode: entry.mode, values, omitted, connections, review, memo, pages, createdAt, updatedAt,
       ...(entry.curve === undefined ? {} : { curve: entry.curve }),
       ...(entry.board === undefined ? {} : { board: entry.board }),
+      ...(entry.preDesign === undefined ? {} : { preDesign: entry.preDesign }),
       ...(isLongBlueprint(type) && entry.formulaEntries !== undefined ? { formulaEntries: entry.formulaEntries } : {}) };
   }
 
@@ -2403,9 +2479,9 @@
     const warning = older
       ? element('p', '불러오려는 데이터가 현재 저장된 작품보다 오래되었습니다. 기존 작품을 업데이트하시겠습니까?', 'blueprint-transfer-error')
       : null;
-    // An older text-only transfer must not erase an existing board or curve.
+    // An older transfer must not erase existing records it cannot represent.
     const merged = { ...entry };
-    for (const field of ['board', 'curve']) {
+    for (const field of ['board', 'curve', 'preDesign']) {
       if (entry[field] === undefined && stored?.[field] !== undefined) merged[field] = stored[field];
     }
     const update = button('기존 작품 업데이트', () => {
@@ -2428,8 +2504,8 @@
     message.textContent = dirty ? '이 작품에 저장되지 않은 변경 사항이 있습니다. 별도 작품으로 저장할 수 있습니다.'
       : update.disabled ? '이 작품은 별도 작품으로 저장할 수 있습니다.' : '';
     const summary = element('p', '가져올 데이터 · ' + contentsSummary(entry) +
-      (merged.board !== entry.board || merged.curve !== entry.curve
-        ? ' (업데이트 시 누락된 보드나 곡선은 기존 기록 유지)' : ''));
+      (merged.board !== entry.board || merged.curve !== entry.curve || merged.preDesign !== entry.preDesign
+        ? ' (업데이트 시 누락된 보드·곡선·사전 설계 메모는 기존 기록 유지)' : ''));
     dialog.replaceChildren(title, info, summary, ...(warning ? [warning] : []), message, choice);
     choice.lastElementChild.focus({ preventScroll: true });
   }
