@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'narrative-shell-v27.0102.1800';
+const SHELL_CACHE = 'narrative-shell-v27.0103.0304';
 const IMAGE_CACHE = 'narrative-images-v3';
 const BLUEPRINT_ITEM_IMAGES = [
   './images/core/blueprint/items/pre-01-core-concept.webp',
@@ -87,9 +87,9 @@ self.addEventListener('install', event => {
     caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL.map(path => new Request(path, { cache: 'reload' })))),
     caches.open(IMAGE_CACHE).then(cache => cache.addAll(BLUEPRINT_ITEM_IMAGES.map(path => new Request(path, { cache: 'reload' })))),
     caches.open(IMAGE_CACHE).then(cache => cache.addAll([
-      './images/core/app-icon/job-180.png',
-      './images/core/app-icon/job-192.png',
-      './images/core/app-icon/job-512.png',
+      './images/core/app-icon/castle-guard-180.png',
+      './images/core/app-icon/castle-guard-192.png',
+      './images/core/app-icon/castle-guard-512.webp',
       './images/core/home/group_world-1.jpg',
       './images/core/home/group_character-1.jpg',
       './images/core/blueprint/backgrounds/blue-linen-texture.webp',
